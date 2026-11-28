@@ -23,9 +23,10 @@ from homeassistant.util import dt as dt_util
 
 from .buffer_coordinator import asking_zones
 from .circuit_coordinator import read_outdoor
-from .const import (CONF_SAFETY, CONF_HM_FLOW, CONF_HM_IN, CONF_HM_OUT, CONF_HP_POWER, CONF_HM_COMPRESSOR, CONF_HP_TARGET_ROUND, CONF_HP_WATER_TEMP, CONF_HP_BUFFER, CONF_HP_DEMAND_OUT, CONF_HP_EXERCISE_OUT, CONF_HP_SUMMER_OUT, CONF_HP_RUNNING, CONF_HP_SWITCH, CONF_HP_TARGET_OUT, CONF_OUTDOOR,
+from .const import (CONF_SAFETY, CONF_HM_FLOW, CONF_HM_IN, CONF_HM_OUT, CONF_HP_POWER, CONF_HP_ENERGY, CONF_HM_COMPRESSOR, CONF_HP_TARGET_ROUND, CONF_HP_WATER_TEMP, CONF_HP_BUFFER, CONF_HP_DEMAND_OUT, CONF_HP_EXERCISE_OUT, CONF_HP_SUMMER_OUT, CONF_HP_RUNNING, CONF_HP_SWITCH, CONF_HP_TARGET_OUT, CONF_OUTDOOR,
                     CONF_WOOD, CONF_WOOD_TEMP, CONF_WRITE_CONFIRM, CONF_WRITE_KEEPALIVE, CONF_WRITE_RESTORE, CONF_WRITE_RESTORE_TRIES, CONF_ZONES, DOMAIN, WRITE_CONFIRM_DEFAULT)
 from .core.heat_meter import HeatMeter, HeatMeterConfig, HmSample
+from .core.hp_phases import PhaseMeter, PhSample  # 0.90.0
 from .safety_hub import hub_of, stop_held
 from .core.hp_coord import CircuitNeed, HeatPumpCoordinator, HpConfig, HpDecision, HpInputs
 from .core.wood import WoodConfig, WoodDetector
@@ -140,6 +141,20 @@ def power_unit(hass, entity_id: str | None) -> bool:
     return str(state.attributes.get("unit_of_measurement") or "").strip() in POWER_TO_W
 
 
+def read_energy_kwh(hass, entity_id: str | None) -> float | None:
+    """0.90.0: an electricity counter in kWh (Wh / MWh converted). A counter reports only when it grows, so it is not
+    judged by its age – only unavailable or not a number is None."""
+    state = hass.states.get(entity_id) if entity_id else None
+    if state is None or state.state in ("unavailable", "unknown", ""):
+        return None
+    try:
+        value = float(state.state)
+    except (TypeError, ValueError):
+        return None
+    unit = str(state.attributes.get("unit_of_measurement") or "kWh").strip()
+    return value / 1000 if unit == "Wh" else value * 1000 if unit == "MWh" else value
+
+
 def read_power_w(hass, entity_id: str | None, now: datetime, max_age_s: float) -> float | None:
     state = _fresh_state(hass, entity_id, now, max_age_s)
     if state is None:
@@ -226,6 +241,8 @@ class HpCoordCoordinator(DataUpdateCoordinator[HpDecision]):
         # 0.75.0: the water-side heat meter – only with all three readings given (nothing changes without them)
         self.heat_meter = HeatMeter(HeatMeterConfig.from_conf(data)) \
             if all(data.get(k) for k in (CONF_HM_OUT, CONF_HM_IN, CONF_HM_FLOW)) else None
+        # 0.90.0: the operating phases, the frost loss, the SPF and the tank balance (with the heat meter)
+        self.phases = PhaseMeter(self.heat_meter.cfg.hm_max_gap_s) if self.heat_meter is not None else None
         # 0.77.0: the life-safety latch: the heat pump gets no ON and no heat demand while it holds
         hub = hub_of(hass)
         hub.watch(entry.entry_id, list(data.get(CONF_SAFETY) or []))
@@ -266,23 +283,33 @@ class HpCoordCoordinator(DataUpdateCoordinator[HpDecision]):
             run_state_obj = self.hass.states.get(run_eid) if run_eid else None
             if run_state_obj is not None and str(run_state_obj.attributes.get("unit_of_measurement") or "").strip() == "Hz":
                 compressor = run_eid
-        hm.step(HmSample(now, read_temp_c(self.hass, self.conf.get(CONF_HM_OUT), now, age),
-                         read_temp_c(self.hass, self.conf.get(CONF_HM_IN), now, age),
-                         read_flow_lmin(self.hass, self.conf.get(CONF_HM_FLOW), now, age),
-                         read_power_w(self.hass, power, now, age) if power else None,
-                         self.hp.cfg.hp_running_w, busy, power is not None,
-                         compressor_active=read_compressor_active(self.hass, compressor, now, age) if compressor else None,
-                         compressor_source=bool(compressor)))
-        return {**hm.info, "power_entity": power, "compressor_entity": compressor,
-                "scope": hm.cfg.hm_power_scope, "resolution": hm.cfg.hm_resolution}
+        t_out = read_temp_c(self.hass, self.conf.get(CONF_HM_OUT), now, age)
+        t_in = read_temp_c(self.hass, self.conf.get(CONF_HM_IN), now, age)
+        flow = read_flow_lmin(self.hass, self.conf.get(CONF_HM_FLOW), now, age)
+        p_w = read_power_w(self.hass, power, now, age) if power else None
+        hz = read_compressor_active(self.hass, compressor, now, age) if compressor else None
+        hm.step(HmSample(now, t_out, t_in, flow, p_w, self.hp.cfg.hp_running_w, busy, power is not None,
+                         compressor_active=hz, compressor_source=bool(compressor)))
+        if getattr(self, "phases", None) is not None:  # 0.90.0
+            buf = self.buffer_coordinator()
+            stock = getattr(buf, "stock", None)
+            self.phases.step(PhSample(now, flow, t_out, t_in, p_w, busy, hz, self.hp.cfg.hp_running_w,
+                                      hm.cfg.hm_min_flow, hm.cfg.hm_factor, hm.total_kwh,
+                                      read_energy_kwh(self.hass, self.conf.get(CONF_HP_ENERGY)),
+                                      getattr(stock, "stored_kwh", None)))
+        return HpCoordCoordinator.heat_info(self)  # explicit: the tests step a stand-in object
 
     def heat_info(self) -> dict | None:
         hm = self.heat_meter
         if hm is None:
             return None
-        return {**hm.info, "power_entity": self.power_entity(),
-                "compressor_entity": self.conf.get(CONF_HM_COMPRESSOR), "scope": hm.cfg.hm_power_scope,
-                "resolution": hm.cfg.hm_resolution}
+        out = {**hm.info, "power_entity": self.power_entity(),
+               "compressor_entity": self.conf.get(CONF_HM_COMPRESSOR), "scope": hm.cfg.hm_power_scope,
+               "resolution": hm.cfg.hm_resolution}
+        if getattr(self, "phases", None) is not None:  # 0.90.0
+            out["phases"] = self.phases.info(hm.info.get("cop_today"), hm.info.get("cop_total"))
+            out["energy_entity"] = self.conf.get(CONF_HP_ENERGY)
+        return out
 
     def water_temp(self) -> float | None:
         """0.64.0: the heat pump's own water thermometer (shown on the chart next to the targets)."""
@@ -304,6 +331,8 @@ class HpCoordCoordinator(DataUpdateCoordinator[HpDecision]):
         self.hp.restore(data, dt_util.now())
         if self.heat_meter is not None:
             self.heat_meter.restore(data.get("heat_meter"))  # 0.75.0
+        if getattr(self, "phases", None) is not None:
+            self.phases.restore(data.get("hp_phases"))  # 0.90.0
 
     async def async_save(self) -> None:
         now = dt_util.now()
@@ -311,6 +340,8 @@ class HpCoordCoordinator(DataUpdateCoordinator[HpDecision]):
         data = self.hp.state(now)
         if self.heat_meter is not None:
             data = {**data, "heat_meter": self.heat_meter.state()}
+        if getattr(self, "phases", None) is not None:
+            data = {**data, "hp_phases": self.phases.state()}
         await self._store.async_save(data)
 
     def buffer_coordinator(self):

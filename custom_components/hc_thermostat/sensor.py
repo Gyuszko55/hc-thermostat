@@ -38,7 +38,8 @@ async def async_setup_entry(hass, entry, async_add_entities) -> None:
     if entry.data.get(CONF_ROLE) == "hp_coord":  # 0.55.0
         hp = [HcHpDecision(c), HcHpTarget(c), HcHpRaw(c)]
         if getattr(c, "heat_meter", None) is not None:  # 0.75.0: the water-side heat meter and the COP
-            hp += [HcHmPower(c), HcHmEnergy(c), HcHmEnergyToday(c), HcHpCop(c), HcHpCopToday(c)]
+            hp += [HcHmPower(c), HcHmEnergy(c), HcHmEnergyToday(c), HcHpCop(c), HcHpCopToday(c),
+                   HcHpPhase(c), HcHpFrostLossToday(c), HcHpSpf(c)]  # 0.90.0
         async_add_entities(hp)
         return
     entities = [HcDecision(c), HcHeatNeed(c), HcHeatLoss(c), HcSourceAdvice(c)]
@@ -758,6 +759,89 @@ class HcHpCopToday(_HmSensor):
         i = self._info
         return {"heat_kwh": i.get("today_kwh"), "electric_kwh": i.get("today_el_kwh"),
                 "coverage_pct": i.get("coverage_pct")}
+
+
+class _PhSensor(HcEntity, SensorEntity):
+    """0.90.0: the heat pump's phases, frost loss and SPF (core/hp_phases.py) – diagnostics only."""
+
+    @property
+    def _ph(self) -> dict:
+        return (self.coordinator.heat_info() or {}).get("phases") or {}
+
+
+class HcHpPhase(_PhSensor):
+    """What the heat pump does now: heating, defrost, circulation (frost protection), standby or unknown."""
+
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = ["heating", "defrost", "circulation", "standby", "unknown"]
+    _attr_icon = "mdi:heat-pump-outline"
+
+    def __init__(self, coordinator) -> None:
+        super().__init__(coordinator, "hp_phase")
+
+    @property
+    def native_value(self) -> str | None:
+        return self._ph.get("phase")
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        day = self._ph.get("day") or {}
+        return {"today_minutes": {p: v.get("min") for p, v in (day.get("phases") or {}).items()},
+                "today_electric_kwh": {p: v.get("el_kwh") for p, v in (day.get("phases") or {}).items()},
+                "electric_share_pct": day.get("el_share_pct"), "tank_balance_today": day.get("tank")}
+
+
+class HcHpFrostLossToday(_PhSensor):
+    """Heat taken off the water today while the unit circulated or defrosted with the compressor standing."""
+
+    _attr_device_class = SensorDeviceClass.ENERGY
+    _attr_native_unit_of_measurement = UnitOfEnergy.KILO_WATT_HOUR
+    _attr_state_class = SensorStateClass.TOTAL_INCREASING
+    _attr_icon = "mdi:snowflake-thermometer"
+    _attr_suggested_display_precision = 2
+
+    def __init__(self, coordinator) -> None:
+        super().__init__(coordinator, "hp_frost_loss_today")
+
+    @property
+    def native_value(self) -> float | None:
+        day = self._ph.get("day") or {}
+        return day.get("frost_loss_kwh")
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        y = self._ph.get("yesterday") or {}
+        return {"yesterday_kwh": y.get("frost_loss_kwh"), "yesterday": y.get("key"),
+                "month_kwh": (self._ph.get("month") or {}).get("frost_loss_kwh"),
+                "season_kwh": (self._ph.get("season") or {}).get("frost_loss_kwh")}
+
+
+class HcHpSpf(_PhSensor):
+    """The heating season's SPF: heat given off over all the electricity (compressor, circulation, defrost, standby);
+    unavailable with too little coverage or electricity – never a nice false number."""
+
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_icon = "mdi:chart-bell-curve-cumulative"
+    _attr_suggested_display_precision = 2
+
+    def __init__(self, coordinator) -> None:
+        super().__init__(coordinator, "hp_spf")
+
+    @property
+    def native_value(self) -> float | None:
+        return (self._ph.get("season") or {}).get("spf")
+
+    @property
+    def available(self) -> bool:
+        return super().available and self.native_value is not None
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        se, mo, da = (self._ph.get(k) or {} for k in ("season", "month", "day"))
+        return {"season": se.get("key"), "coverage_pct": se.get("coverage_pct"), "heat_kwh": se.get("heat_kwh"),
+                "electric_kwh": se.get("el_kwh"), "electric_share_pct": se.get("el_share_pct"),
+                "gap_frost_pct": se.get("gap_frost_pct"), "month_spf": mo.get("spf"), "today_spf": da.get("spf"),
+                "scope": "the power meter's scope (whole unit or compressor)"}
 
 
 class HcCentralDecision(HcEntity, SensorEntity):

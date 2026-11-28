@@ -44,7 +44,11 @@ def test_goals_change_only_regulation():
     assert thrift == {"pre_change_s": 3600.0, "coast_window_s": 2700.0}
     assert goal_changes("recommended", {**BOILER, "cycle_s": 600.0}) == {"cycle_s": 900.0}
     assert goal_changes("fewer_switching", {**BOILER, "control": "external"}) == {}
-    assert goal_changes("fewer_switching", {**BOILER, "system": "floor_single", "cycle_s": 6000.0})["cycle_s"] == 7200.0
+    # applied again, or already further that way: nothing changes (live: 30 → 45 → 60 min when it stacked)
+    assert goal_changes("fewer_switching", {**BOILER, **few}) == {}
+    assert goal_changes("fewer_switching", {**BOILER, "cycle_s": 2700.0, "min_on_s": 600.0, "min_off_s": 600.0}) == {}
+    assert goal_changes("steadier", {**BOILER, **steady}) == {}
+    assert goal_changes("fewer_switching", {**BOILER, "system": "floor_single"})["cycle_s"] == 5400.0
 
 
 def test_expectation_is_a_rough_scale():
@@ -63,6 +67,10 @@ def test_advice_from_the_numbers():
     text = advice_text(items, "hu", 7)
     assert "naponta kb. 30 indítás, ezek 70 %-a 5 percnél" in text and "2 alkalommal" in text and "{" not in text
     assert advice_text(advise({"days": 7, "starts_day": 10}, BOILER), "en", 7) == "Nothing to do from the last days' numbers."
+    done = advise({"days": 7, "starts_day": 30, "short_runs_pct": 80}, {**BOILER, "cycle_s": 2700.0, "min_on_s": 600.0,
+                                                                         "min_off_s": 600.0})
+    assert done[0]["id"] == "many_short_set" and "goal" not in done[0]
+    assert "már be van állítva" in advice_text(done, "hu", 7) and "5 percnél" in advice_text(done, "hu", 7)
     hot = advise({"days": 3, "overheated_h_day": 3.25}, BOILER)
     assert hot[0]["id"] == "often_hot" and hot[0]["goal"] == "thriftier"
     assert "átlagosan 3,2 órát" in advice_text(hot, "hu", 3)
@@ -70,6 +78,10 @@ def test_advice_from_the_numbers():
     assert advise({"days": 3, "overheated_h_day": 9.0, "starts_day": 40, "short_runs_pct": 90}, shadow) == []
     assert advice_text([], "hu", 3, shadow=True).startswith("Árnyék módban")
     assert [i["id"] for i in advise({"days": 3, "quiet_gaps": 1, "longest_gap_h": 1.0}, shadow)] == ["sensor_quiet"]
+    flat = {**BOILER, "system": "radiator_trv", "heat_source": "district_heating"}
+    text = advice_text(advise({"days": 3, "cold_h_day": 2.5}, flat), "hu", 3)
+    assert "szelepfejeket" in text and "kazán" not in text
+    assert advise({"days": 3, "cold_h_day": 3.0}, {**BOILER, "heat_source": "electric_heater", "system": "room_unit"})[0]["id"] == "often_cold_room"
 
 
 def test_runs_and_gaps():

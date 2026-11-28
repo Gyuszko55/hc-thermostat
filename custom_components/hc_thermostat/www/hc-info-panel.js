@@ -1327,7 +1327,31 @@ class HcInfoPanel extends HTMLElement {
       [hu ? "Aktuális COP" : "Current COP", h.cop != null ? `${this._num(h.cop, 2)}${h.cop_raw != null ? ` (${hu ? "pillanatnyi" : "momentary"} ${this._num(h.cop_raw, 2)})` : ""}` : `– ${why[h.cop_reason] || h.cop_reason || ""}`, h.cop != null],
       [hu ? "Hőenergia ma / összes" : "Heat today / total", `${this._num(h.today_kwh, 2)} / ${this._num(h.total_kwh, 1)} kWh`],
       [hu ? "COP ma / összes" : "COP today / total", `${h.cop_today != null ? this._num(h.cop_today, 2) : "–"} / ${h.cop_total != null ? this._num(h.cop_total, 2) : "–"}${h.coverage_pct != null ? ` · ${hu ? "lefedettség" : "coverage"} ${h.coverage_pct} %` : ""}`],
+      ...this._phaseRows(h.phases),
     ];
+  }
+
+  // 0.90.0: the phases, the frost loss, the SPF and the tank balance (diagnostics only)
+  _phaseRows(p) {
+    const hu = this._hu;
+    if (!p) return [];
+    const names = hu ? { heating: "fűt", defrost: "leolvaszt", circulation: "keringet (fagyvédelem)", standby: "készenlét", unknown: "ismeretlen" }
+                     : { heating: "heating", defrost: "defrost", circulation: "circulation (frost protection)", standby: "standby", unknown: "unknown" };
+    const d = p.day || {}, m = p.month || {}, se = p.season || {};
+    const spf = (x) => x && x.spf != null ? this._num(x.spf, 2) : "–";
+    const ph = d.phases || {};
+    const mins = Object.keys(names).filter((k) => ph[k] && ph[k].min > 0).map((k) => `${names[k]} ${ph[k].min} ${hu ? "p" : "min"}${ph[k].el_kwh > 0 ? ` / ${this._num(ph[k].el_kwh, 2)} kWh` : ""}`).join(" · ");
+    const rows = [
+      [hu ? "Üzemszakasz most" : "Phase now", names[p.phase] || p.phase || "–"],
+      [hu ? "Ma szakaszonként" : "Today by phase", mins || "–"],
+      [hu ? "Fagyvédelmi veszteség ma / hó / szezon" : "Frost loss today / month / season", `${this._num(d.frost_loss_kwh, 2)} / ${this._num(m.frost_loss_kwh, 1)} / ${this._num(se.frost_loss_kwh, 1)} kWh`],
+      [hu ? "SPF ma / hó / szezon" : "SPF today / month / season", `${spf(d)} / ${spf(m)} / ${spf(se)}${se.coverage_pct != null ? ` · ${hu ? "lefedettség" : "coverage"} ${se.coverage_pct} %` : ""}`],
+    ];
+    if (se.gap_frost_pct != null) rows.push([hu ? "COP → SPF különbség" : "COP → SPF gap", hu ? `${se.gap_frost_pct} %-a keringetés és leolvasztás` : `${se.gap_frost_pct} % of it circulation and defrost`]);
+    if (d.tank) rows.push([hu ? "Puffermérleg ma" : "Tank balance today", hu
+      ? `be ${this._num(d.tank.heat_in_kwh, 1)} − fagyvédelem ${this._num(d.tank.frost_loss_kwh, 1)} − tárolt változás ${this._num(d.tank.stored_change_kwh, 1)} = házba + tároló/cső veszteség ${this._num(d.tank.to_house_and_losses_kwh, 1)} kWh`
+      : `in ${this._num(d.tank.heat_in_kwh, 1)} − frost ${this._num(d.tank.frost_loss_kwh, 1)} − stored change ${this._num(d.tank.stored_change_kwh, 1)} = house + tank/pipe losses ${this._num(d.tank.to_house_and_losses_kwh, 1)} kWh`]);
+    return rows;
   }
 
   // 0.54.0: a mixing circuit from a buffer tank (shadow): the raw and the given-out flow target, the hold, its zones
@@ -1396,17 +1420,15 @@ class HcInfoPanel extends HTMLElement {
     const t = this._t, d = this._d;
     PANEL_LANG = this._hu ? "hu" : "en";
     const list = this._list || [];
-    // 0.53.0: a member of another instance's house is listed right after that house (and its rooms), not on its own
+    // 0.89.2: one tab per home – the rooms, TRV heads and the other heat sources of a house are picked on its
+    // drawing and in "Heat sources in the house" (0.53.0 listed every one of them up here as well)
     const byHost = {};
     for (const e of list) if (e.house && list.some((h) => h.entry_id === e.house)) (byHost[e.house] = byHost[e.house] || []).push(e);
-    const memberPick = (host) => (byHost[host.entry_id] || []).map((m) => `<button class="pick memberpick ${m.entry_id === this._sel ? "sel" : ""}" data-entry="${esc(m.entry_id)}">
-      <b>${esc(m.title)}</b><small>${esc(t.memberOf.replace("{src}", (SOURCE[this._hu ? "hu" : "en"][m.heat_source] || m.role || "") + (m.mode === "active" ? "" : " · " + t.shadow)).replace("{host}", host.title))}</small></button>`).join("");
-    const pick = list.filter((e) => !(e.house && byHost[e.house]?.includes(e))).map((e) => `<button class="pick ${e.entry_id === this._sel && !this._trv && !this._room ? "sel" : ""}" data-entry="${esc(e.entry_id)}">
-      <b>${esc(e.title)}</b><small>${esc((SOURCE[this._hu ? "hu" : "en"][e.heat_source] || e.role || "") + (e.mode === "active" ? " · " + t.live : " · " + t.shadow))}</small></button>`
-      + (e.trvs || []).map((h) => `<button class="pick trvpick ${e.entry_id === this._sel && this._trv === h.entity_id ? "sel" : ""}" data-entry="${esc(e.entry_id)}" data-trv="${esc(h.entity_id)}">
-      <b>${esc(h.name)} → ${esc(e.title)}</b><small>${esc(t.trvHead)}</small></button>`).join("")
-      + (e.rooms || []).map((r) => `<button class="pick roompick ${e.entry_id === this._sel && this._room === r.key && !this._trv ? "sel" : ""}" data-entry="${esc(e.entry_id)}" data-room="${esc(r.key)}">
-      <b>${esc(r.name)} → ${esc(e.title)}</b><small>${esc(r.trv ? t.roomTrv : t.roomBoiler)}</small></button>`).join("") + memberPick(e)).join("");
+    const pick = list.filter((e) => !(e.house && byHost[e.house]?.includes(e))).map((e) => {
+      const mine = e.entry_id === this._sel || (byHost[e.entry_id] || []).some((m) => m.entry_id === this._sel);
+      return `<button class="pick ${mine ? "sel" : ""}" data-entry="${esc(e.entry_id)}">
+      <b>${esc(e.title)}</b><small>${esc((SOURCE[this._hu ? "hu" : "en"][e.heat_source] || e.role || "") + (e.mode === "active" ? " · " + t.live : " · " + t.shadow))}</small></button>`;
+    }).join("");
     let main = "";
     if (!list.length) main = `<div class="empty">${esc(this._err || t.noinst)}</div>`;
     else if (d) {
@@ -1748,9 +1770,6 @@ table.mx tr.off td { opacity:.38; }
 .pick { border:1px solid rgba(255,255,255,.4); background:transparent; color:inherit; border-radius:10px; padding:4px 10px; cursor:pointer; text-align:left; }
 .pick small { display:block; opacity:.75; font-size:11px; }
 .pick.sel { background:rgba(255,255,255,.22); border-color:#fff; }
-.pick.trvpick { border-style:dashed; }
-.pick.roompick { border-style:dotted; }
-.pick.memberpick { border-style:double; border-width:3px; }
 .hsrc { display:block; width:100%; text-align:left; background:transparent; color:inherit; border:1px solid var(--divider-color); border-radius:8px; padding:5px 8px; margin:0 0 5px; cursor:pointer; font:inherit; }
 .hsrc small { display:block; opacity:.75; font-size:12px; }
 .hsrc.sel { border-color:var(--primary-color); background:color-mix(in srgb, var(--primary-color) 12%, transparent); }

@@ -41,7 +41,7 @@ export const OV_TXT = {
     hst: { no_data: "a hőforrás teljesítménymérője / lángjele nem ad adatot", uncommanded_burn: "parancs nélkül ég", overheating: "túlfűt", no_response: "a kazán nem reagál a relére", no_flame: "nem gyújt be", heating_fault: "fűtési hiba (sokáig fűt, a ház mégis hűl)", short_cycling: "taktol" }, hstLbl: "hőforrás-figyelés", plant: "KAZÁNHÁZ", demanded: "igényelt (a hőszivattyúnak)", capSt: { off: "nincs korlát", ok: "a puffer elég meleg", limited: "a puffer korlátozza a keverő célját", cold: "hideg a puffer – a minimum sem jön ki", stale: "az utolsó jó pufferérték szerint", no_data: "nincs pufferadat – nem korlátoz" }, outside: "KÜLTÉR", house: "HELYISÉGEK",
     coil: "csőkígyó", mixer: "keverő + szivattyú", layer: "Puffer", hpLong: "Levegő–víz hőszivattyú", coilCharge: "csőkígyós töltés", woodBoiler: "Fatüzelésű kazán",
     dhw: "HMV", dhwPump: "HMV-szivattyú", dhwHeater: "villanyfűtés", dhwTank: "HMV (bojler)", dhwFrom: "melegvíz a pufferből", mixerPump: "keverőszelep + szivattyú", pumpLbl: "Keringető szivattyú", pumpPlc: "szivattyú (PLC)", flowMeas: "mért előremenő", pumpEnable: "HC szerint engedély:", radS: "radiátor", floorS: "padlófűtés",
-    legend: "Jelmagyarázat", legFlow: "Előremenő (meleg víz)", legReturn: "Visszatérő (hűlt víz)", legPump: "Keringető szivattyú", legValve: "Keverőszelep (háromjáratú)", legSensor: "Hőmérséklet-érzékelő",
+    legend: "Jelmagyarázat", legFlow: "Előremenő (meleg víz)", legReturn: "Visszatérő (hűlt víz)", legPump: "Keringető szivattyú", legValve: "Keverőszelep (háromjáratú)", legSensor: "Hőmérséklet-érzékelő", legTrv: "Szelepfej (TRV)",
     control: "Vezérlés", coilNote: "A hőszivattyú a puffert csőkígyón keresztül fűti", woodNote: "A fatüzelés közvetlenül a puffert tölti, elsőbbséggel", direct: "közvetlenül", normal: "normál görbe", corrected: "helyiséghiánnyal",
     limits: "korlátok", now: "most", given: "kiadott cél", outdoorAxis: "kinti hőmérséklet (°C)", flowAxis: "előremenő (°C)",
     deficit: "helyiséghiány", lowWaits: "alacsony töltöttség, de nincs helyiségi igény: nem indít",
@@ -78,7 +78,7 @@ export const OV_TXT = {
     hst: { no_data: "the source's power / flame reading gives no data", uncommanded_burn: "burns without command", overheating: "overheating", no_response: "the boiler does not answer the relay", no_flame: "no ignition", heating_fault: "heating fault (long heating, the house still cools)", short_cycling: "short cycling" }, hstLbl: "source watch", plant: "PLANT ROOM", demanded: "demanded (for the heat pump)", capSt: { off: "no cap", ok: "the tank is warm enough", limited: "the tank caps the mixer's target", cold: "tank too cold – not even the minimum", stale: "by the last good tank reading", no_data: "no tank reading – not capping" }, outside: "OUTDOORS", house: "ROOMS",
     coil: "coil", mixer: "mixer + pump", layer: "Tank", hpLong: "Air-to-water heat pump", coilCharge: "coil charging", woodBoiler: "Wood boiler",
     dhw: "DHW", dhwPump: "DHW pump", dhwHeater: "electric heater", dhwTank: "Hot water (DHW tank)", dhwFrom: "hot water from the tank", mixerPump: "mixing valve + pump", pumpLbl: "Circulation pump", pumpPlc: "pump (PLC)", flowMeas: "measured flow", pumpEnable: "HC enable:", radS: "radiators", floorS: "floor heating",
-    legend: "Legend", legFlow: "Flow (hot water)", legReturn: "Return (cooled water)", legPump: "Circulation pump", legValve: "Mixing valve (three-way)", legSensor: "Temperature sensor",
+    legend: "Legend", legFlow: "Flow (hot water)", legReturn: "Return (cooled water)", legPump: "Circulation pump", legValve: "Mixing valve (three-way)", legSensor: "Temperature sensor", legTrv: "TRV head",
     control: "Control", coilNote: "The heat pump heats the tank through a coil", woodNote: "Wood charges the tank directly, first", direct: "direct", normal: "normal curve", corrected: "with room deficit",
     limits: "limits", now: "now", given: "given-out target", outdoorAxis: "outdoor temperature (°C)", flowAxis: "flow (°C)",
     deficit: "room deficit", lowWaits: "low charge, but no room asks: no start",
@@ -614,11 +614,17 @@ function pipeTemps(i, right, y, lang, T) {
 }
 
 function renderPlainSchematic(m, opts) {
+  // 0.90.1: drawn with the buffer house's elements (renderSchematic): device boxes with a flame / fan, thermometer
+  // labels on the pipes, arrowed flow and return pipes into every room, room cards with icons, legend and control box
   const lang = opts.lang === "en" ? "en" : "hu", T = OV_TXT[lang];
-  const g = [];
+  const g = [], defs = [];
+  const uid = String(m.zones[0]?.entry_id || "p").replace(/[^a-z0-9]/gi, "").slice(-8);
   const key = (i) => (i ? `data-key="member:${esc(i.entry_id)}"` : "");
-  const pipe = (d, hot, on) => `<path d="${d}" class="sp ${hot ? "sf" : "sr"} ${on ? "son" : ""}"/>`;
-  const box = (x, y, w, h, t) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" class="sbox"/><text x="${x + 10}" y="${y + 18}" class="slab">${esc(t)}</text>`;
+  const pipe = (d, hot, on) => `<path d="${d}" class="sp ${hot ? "sf" : "sr"} ${on ? "son" : ""}" marker-end="url(#${hot ? "af" : "ar"}${uid})"/>`;
+  const line = (d, hot, on) => `<path d="${d}" class="sp ${hot ? "sf" : "sr"} ${on ? "son" : ""}"/>`;
+  const box = (x, y, w, h, t) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="12" class="sbox"/><text x="${x + 14}" y="${y + 24}" class="shead">${esc(t)}</text>`;
+  const icon = (name, x, y, sc = 1) => `<path transform="translate(${x},${y}) scale(${sc})" d="${ICO[name] || ICO.home}" class="sico"/>`;
+  const sensor = (x, y) => `<circle cx="${x}" cy="${y}" r="5.5" class="ssen"/>`;
   const kindOf = (i) => i.heat_source || "onoff_boiler";
   const runs = (i) => !!(i.actual ?? i.decision?.output);
   const units = m.zones.filter((z) => ROOM_UNITS.includes(kindOf(z)));
@@ -630,7 +636,7 @@ function renderPlainSchematic(m, opts) {
       const lead = !!r.leading, heated = r.heated !== false;
       return { name: r.name, temp: lead ? num(i.decision?.indoor) ?? num(r.temperature) : num(r.temperature),
         target: heated ? (lead ? num(i.decision?.target) : num(r.target) ?? num(i.decision?.target)) : null,
-        on: heated && runs(i), sub: heated ? "" : T.unheated, key: i,
+        on: heated && runs(i), heated, sub: heated ? "" : T.unheated, key: i,
         heads: (r.trvs || []).map((e) => ({ name: r.names?.[e] || e, ...((r.heads || {})[e] || {}) })), asking: !!r.asking };
     });
   };
@@ -640,49 +646,85 @@ function renderPlainSchematic(m, opts) {
     ...(zonesOnly.length ? [{ title: T.direct, rooms: zonesOnly.map((z) => ({ ...roomsOf(z)[0], key: z })) }] : []),
   ];
   const acs = units.filter((u) => kindOf(u) === "air_conditioner"), hpsOut = sources.filter((i) => kindOf(i) === "heat_pump");
-  const outN = acs.length + hpsOut.length;
-  const px = 200, pw = sources.length ? 230 : 0, rx0 = (pw ? px + pw : 190) + 24, colW = 200;
-  const W = Math.max(760, rx0 + cols.length * colW + 10);
+  const outdoor = [...hpsOut, ...acs];
+  const maint = opts.depth === "maint";
+  // columns: outdoors | plant room | the rooms
+  const OX = 10, OW = 200, PX = 230, PW = sources.length ? 320 : 0, SP = maint ? 236 : 210;
+  const RB = (PW ? PX + PW : OX + OW) + 70, RH = 58, colW = 280, cw = 256;
+  const W = Math.max(900, RB + cols.length * colW + 20);
   const maxRooms = Math.max(1, ...cols.map((c) => c.rooms.length));
-  const maint = opts.depth === "maint", SP = maint ? 112 : 96, BH = maint ? 96 : 80;  // 0.79.3: room for the maintenance lines
-  const H = Math.max(260, 110 + Math.max(maxRooms * 46, sources.length * SP, outN * 70) + 30);
-  // outdoors: the outdoor temperature, AC outdoor units, a heat pump's outdoor unit
-  g.push(box(10, 40, 170, Math.max(150, 70 + outN * 70), T.outside));
-  if (isNum(m.outdoor)) g.push(`<text x="20" y="${40 + 40}" class="sval">${esc(`${T.outdoor} ${deg(m.outdoor, lang)}`)}</text>`);
-  [...hpsOut, ...acs].forEach((u, j) => {
-    const y = 95 + j * 70, on = runs(u);
-    g.push(`<g class="hs" ${key(u)}><rect x="30" y="${y}" width="130" height="56" rx="6" class="sdev ${on ? "on" : ""}"/><circle cx="52" cy="${y + 28}" r="15" class="sfan"/><text x="112" y="${y + 24}" class="ssm" text-anchor="middle">${esc(T.kinds[kindOf(u)] || "")}</text><text x="112" y="${y + 41}" class="ssm" text-anchor="middle">${esc(on ? T.runs : T.stands)}</text></g>`);
+  const H = Math.max(300, 110 + sources.length * SP, 120 + maxRooms * RH + 20, 110 + outdoor.length * 150);
+  g.push(box(OX, 40, OW, H - 50, T.outside));
+  if (isNum(m.outdoor)) g.push(`<text x="${OX + 14}" y="${86}" class="sval">${esc(`${T.outdoor} ${deg(m.outdoor, lang)}`)}</text>`);
+  // outdoor units: the buffer house's heat pump box (fan and grille)
+  outdoor.forEach((u, j) => {
+    const hy = 130 + j * 150, on = runs(u), nm = T.kinds[kindOf(u)] || "";
+    g.push(`<g class="hs" ${key(u)}><text x="${OX + OW / 2}" y="${hy - 24}" class="sname" text-anchor="middle">${esc(nm)}</text>
+      <text x="${OX + OW / 2}" y="${hy - 8}" class="ssm" text-anchor="middle">${esc(on ? T.runs : T.stands)}</text>
+      <rect x="${OX + 18}" y="${hy}" width="${OW - 36}" height="84" rx="8" class="sdev ${on ? "on" : ""}"/>
+      <circle cx="${OX + 58}" cy="${hy + 42}" r="25" class="sfan"/><circle cx="${OX + 58}" cy="${hy + 42}" r="5" class="sfanh"/>
+      <path d="M${OX + 98},${hy + 20} h60 M${OX + 98},${hy + 32} h60 M${OX + 98},${hy + 44} h60 M${OX + 98},${hy + 56} h60 M${OX + 98},${hy + 68} h60" class="sgr"/></g>`);
   });
-  // plant room: each water heating source
-  if (pw) {
-    g.push(box(px, 40, pw, H - 60, T.plant));
+  // the plant room: each water heating source as the buffer house's boiler (door, flame), thermometers on its pipes
+  const srcY = (j) => 110 + j * SP;
+  if (PW) {
+    g.push(box(PX, 40, PW, H - 50, T.plant));
     sources.forEach((i, j) => {
-      const y = 70 + j * SP, on = runs(i), k = kindOf(i), d = i.decision || {};
-      const burner = ["onoff_boiler", "modulating_boiler", "pellet_boiler"].includes(k);
-      g.push(`<g class="hs" ${key(i)}><rect x="${px + 20}" y="${y}" width="${pw - 40}" height="${BH}" rx="8" class="sdev ${on ? "on" : ""}"/>
-        <text x="${px + 32}" y="${y + 20}" class="sname">${esc(T.kinds[k] || k)}</text><text x="${px + 32}" y="${y + 37}" class="ssm">${esc(short(i.title))}</text>
-        <text x="${px + 32}" y="${y + 56}" class="sval">${esc(`${on ? (burner ? T.burning : T.runs) : (burner ? T.idle : T.stands)}${isNum(num(d.flow_setpoint)) ? ` · ${T.flowTarget} ${deg(num(d.flow_setpoint), lang)}` : ""}`)}</text>
-        ${maint ? `<text x="${px + 32}" y="${y + 73}" class="smaint">${esc(`${PART_TXT[lang].demandS} ${isNum(num(d.demand)) ? `${fx(num(d.demand) * 100, lang, 0)} %` : "–"}${d.reason ? ` · ${d.reason}` : ""}`)}</text><text x="${px + 32}" y="${y + 88}" class="smaint">${esc(`${PART_TXT[lang].cmdS} ${d.output ? T.on : T.offv}${i.actual === true || i.actual === false ? ` · ${PART_TXT[lang].kind.fb} ${i.actual ? T.on : T.offv}` : ""}`)}</text>` : ""}
-        ${pipeTemps(i, px + pw - 32, y, lang, T)}
-        ${on && burner ? `<path transform="translate(${px + pw - 44},${y + 46}) scale(1.4)" d="M0,-12 C6,-5 10,-1 8,5 C6,11 -6,11 -8,5 C-10,-1 -4,-2 -2,-8 C0,-4 2,-3 0,-12Z" class="sflame"/>` : ""}</g>`);
+      const y = srcY(j), on = runs(i), k = kindOf(i), d = i.decision || {}, bx = PX + 30, bw = 120, bh = 130;
+      const burner = ["onoff_boiler", "modulating_boiler", "pellet_boiler", "electric_boiler"].includes(k);
+      const ms = i.measures || {}, fl = num(ms.flow_temp), rt = num(ms.return_temp);
+      const body = k === "heat_pump"
+        ? `<circle cx="${bx + bw / 2}" cy="${y + 52}" r="26" class="sfan"/><circle cx="${bx + bw / 2}" cy="${y + 52}" r="5" class="sfanh"/>`
+        : `<rect x="${bx + 22}" y="${y + 22}" width="${bw - 44}" height="58" rx="4" class="sdoor"/><rect x="${bx + 22}" y="${y + 92}" width="${bw - 44}" height="22" rx="4" class="sdoor"/>
+          ${on && burner ? `<path transform="translate(${bx + bw / 2},${y + 56}) scale(1.6)" d="M0,-12 C6,-5 10,-1 8,5 C6,11 -6,11 -8,5 C-10,-1 -4,-2 -2,-8 C0,-4 2,-3 0,-12Z" class="sflame"/>` : ""}`;
+      // the thermometer sits on its pipe, its label above (flow) or below (return) the pipe
+      const lbl = (sy, name, val, cls, title, up) => { const ty = up ? sy - 50 : sy + 16, sx = bx + bw + 34;
+        return `${sensor(sx, sy)}<path d="M${sx},${up ? sy - 6 : sy + 6} V${up ? ty + 34 : ty}" class="sld"/><rect x="${sx - 20}" y="${ty}" width="112" height="34" rx="6" class="slbl"/><text x="${sx - 12}" y="${ty + 14}" class="ssm">${esc(name)}</text><text x="${sx - 12}" y="${ty + 29}" class="${cls}"><title>${esc(title)}</title>${esc(val)}</text>`; };
+      g.push(`<g class="hs" ${key(i)}><text x="${bx + bw / 2}" y="${y - 10}" class="sname" text-anchor="middle">${esc(T.kinds[k] || k)}</text>
+        <rect x="${bx}" y="${y}" width="${bw}" height="${bh}" rx="6" class="sdev ${on ? "on" : ""}"/>${body}
+        <text x="${bx + bw / 2}" y="${y + bh + 18}" class="ssm" text-anchor="middle">${esc(on ? (burner ? T.burning : T.runs) : (burner ? T.idle : T.stands))}</text>
+        <text x="${bx + bw / 2}" y="${y + bh + 34}" class="ssh" text-anchor="middle">${esc(short(i.title))}${isNum(num(d.flow_setpoint)) ? ` · ${esc(T.flowTarget)} ${esc(deg(num(d.flow_setpoint), lang))}` : ""}</text>
+        ${maint ? `<text x="${bx + bw / 2}" y="${y + bh + 52}" class="smaint" text-anchor="middle">${esc(`${PART_TXT[lang].demandS} ${isNum(num(d.demand)) ? `${fx(num(d.demand) * 100, lang, 0)} %` : "–"}${d.reason ? ` · ${d.reason}` : ""}`)}</text><text x="${bx + bw / 2}" y="${y + bh + 68}" class="smaint" text-anchor="middle">${esc(`${PART_TXT[lang].cmdS} ${d.output ? T.on : T.offv}${i.actual === true || i.actual === false ? ` · ${PART_TXT[lang].kind.fb} ${i.actual ? T.on : T.offv}` : ""}`)}</text>` : ""}
+        ${isNum(fl) ? lbl(y + 52, T.flowM, `→ ${deg(fl, lang)}`, "stf", T.flowM, true) : ""}${isNum(rt) ? lbl(y + 96, T.returnM, `← ${deg(rt, lang)}`, "str", T.returnM, false) : ""}</g>`);
     });
   }
-  // the rooms per source
+  // the rooms: per heat source a column of room cards, flow and return to each
+  g.push(box(RB - 10, 40, cols.length * colW + 10, H - 50, T.house));
+  let srcK = 0;
   cols.forEach((col, k) => {
-    const cx = rx0 + k * colW, cw = colW - 14;
-    g.push(`<text x="${cx + cw / 2}" y="62" class="slab" text-anchor="middle">${esc(col.title)}</text>`);
-    if (col.src) {
-      const j = sources.indexOf(col.src), on = runs(col.src), sy = 70 + j * SP;
-      g.push(pipe(`M${px + pw - 20},${sy + 30} H${px + pw + 6 + k * 4} V${84 + k * 4} H${cx + 24} V110`, true, on));
-      // 0.78.2: the return back to the source, and the measured flow / return temperatures on the pipes
-      g.push(pipe(`M${cx + 8},110 V${98 + k * 4} H${px + pw + 16 + k * 4} V${sy + 54} H${px + pw - 20}`, false, on));
+    const cx = RB + 6 + k * colW;
+    g.push(`<text x="${cx + cw / 2}" y="${88}" class="slab" text-anchor="middle">${esc(col.title)}</text>`);
+    const ys = col.rooms.map((_, j) => 104 + j * RH);
+    if (col.src && ys.length) {
+      const j = sources.indexOf(col.src), on = runs(col.src), y = srcY(j), bx = PX + 30, bw = 120;
+      const fx0 = PX + PW - 6 + srcK * 8, rx0 = PX + PW + 16 + srcK * 8;
+      srcK += 1;
+      g.push(line(`M${bx + bw},${y + 52} H${fx0} V${ys[0] + 16} M${fx0},${y + 52} V${ys[ys.length - 1] + 16}`, true, on));
+      g.push(line(`M${rx0},${Math.min(ys[0] + 34, y + 96)} V${Math.max(ys[ys.length - 1] + 34, y + 96)}`, false, on), pipe(`M${rx0},${y + 96} H${bx + bw}`, false, on));
+      col.rooms.forEach((r, jj) => {
+        const ry = ys[jj], live = r.heated && on;
+        g.push(pipe(`M${fx0},${ry + 16} H${cx}`, true, live), pipe(`M${cx},${ry + 34} H${rx0}`, false, live));
+      });
     }
     col.rooms.forEach((r, j) => {
-      const y = 110 + j * 46;
-      g.push(`<g class="hs" ${key(r.key)}><title>${esc(r.tip || short(r.key?.title || ""))}</title><rect x="${cx}" y="${y}" width="${cw}" height="38" rx="8" class="sroom ${r.on ? "on" : ""}"/><text x="${cx + 10}" y="${y + 16}" class="sname">${esc(r.name)}${r.sub ? `<tspan class="ssh"> · ${esc(r.sub)}</tspan>` : ""}</text><text x="${cx + 10}" y="${y + 31}" class="ssm">${esc(`${deg(r.temp, lang)}${isNum(r.target) ? ` → ${deg(r.target, lang)}` : ""}`)}</text>${trvMark(r, cx + cw, y, lang)}</g>`);
+      const y = ys[j];
+      g.push(`<g class="hs" ${key(r.key)}><title>${esc(r.tip || short(r.key?.title || ""))}</title><rect x="${cx}" y="${y}" width="${cw}" height="${RH - 8}" rx="8" class="sroom ${r.on ? "on" : ""}"/>${icon(roomIcon(r.name), cx + 12, y + 12, 1.1)}
+        <text x="${cx + 46}" y="${y + 20}" class="sname">${esc(r.name)}${r.sub ? `<tspan class="ssh"> · ${esc(r.sub)}</tspan>` : ""}</text><text x="${cx + 46}" y="${y + 38}" class="ssm">${esc(`${deg(r.temp, lang)}${isNum(r.target) ? ` → ${deg(r.target, lang)}` : ""}`)}</text>${trvMark(r, cx + cw, y + 4, lang)}</g>`);
     });
   });
-  return `<svg class="hcsch" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(T.plant)}">${g.join("")}</svg>`;
+  // legend and how it is controlled (as in the buffer house)
+  const LY = H + 10, anyTrv = cols.some((c) => c.rooms.some((r) => (r.heads || []).length));
+  const modes = {}; m.list.forEach((i) => { const t = modeTxt(i, T); modes[t] = (modes[t] || 0) + 1; });
+  const LX2 = OX + W * 0.3;
+  g.push(`<rect x="${OX}" y="${LY}" width="${W * 0.56}" height="104" rx="10" class="sleg"/><text x="${OX + 16}" y="${LY + 24}" class="sname">${esc(T.legend)}</text>
+    ${pipe(`M${OX + 18},${LY + 48} H${OX + 70}`, true, false)}<text x="${OX + 80}" y="${LY + 52}" class="ssm">${esc(T.legFlow)}</text>
+    ${pipe(`M${OX + 18},${LY + 78} H${OX + 70}`, false, false)}<text x="${OX + 80}" y="${LY + 82}" class="ssm">${esc(T.legReturn)}</text>
+    ${sensor(LX2, LY + 40)}<text x="${LX2 + 20}" y="${LY + 44}" class="ssm">${esc(T.legSensor)}</text>
+    ${anyTrv ? `<g class="strv"><path d="M${LX2},${LY + 72} l12,7 v-14 l-12,7 z M${LX2},${LY + 72} l-12,7 v-14 l12,7 z"/></g><text x="${LX2 + 20}" y="${LY + 76}" class="ssm">${esc(T.legTrv)}</text>` : ""}
+    <rect x="${OX + W * 0.58}" y="${LY}" width="${W * 0.42 - 20}" height="104" rx="10" class="sinfo"/>
+    <text x="${OX + W * 0.58 + 18}" y="${LY + 28}" class="ssm">• ${esc(`${T.control}: ${Object.entries(modes).map(([t, n]) => `${t} (${n})`).join(", ")}`)}</text>`);
+  defs.push(`<marker id="af${uid}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10z" fill="#e53935"/></marker><marker id="ar${uid}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10z" fill="#1e88e5"/></marker>`);
+  return `<svg class="hcsch" viewBox="0 0 ${W} ${LY + 114}" role="img" aria-label="${esc(T.plant)}"><defs>${defs.join("")}</defs>${g.join("")}</svg>`;
 }
 
 // 0.79.3: the hydraulic diagram in two depths (a tester's design #7, variant 2) and an info-first part panel.

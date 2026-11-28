@@ -83,6 +83,7 @@ CONF_HM_OUT = "hp_flow_out_temp_entity"  # water flow (outlet) temperature, °C
 CONF_HM_IN = "hp_flow_in_temp_entity"  # water return (inlet) temperature, °C
 CONF_HM_FLOW = "hp_water_flow_entity"  # water flow, l/min
 CONF_HP_POWER = "hp_power_entity"  # electric power, W / kW (when the "runs" signal is not a power reading)
+CONF_HP_ENERGY = "hp_energy_entity"  # 0.90.0: optional electricity counter (kWh) for the period COP / SPF
 CONF_HM_COMPRESSOR = "hm_compressor_entity"  # optional compressor frequency (Hz), preferred over watts for heat production
 CONF_WRITE_KEEPALIVE = "write_keepalive_s"  # 0.56.0: re-send an unchanged value this often (0 = off)
 CONF_WRITE_RESTORE = "write_restore_min"  # 0.73.0: write a lasting conflict again after this many minutes (0 = off)

@@ -566,6 +566,7 @@
               "hp_flow_in_temp_entity": "Víz visszatérő hőmérséklet (Inlet, °C)",
               "hp_water_flow_entity": "Víz térfogatáram (l/perc)",
               "hp_power_entity": "Villamos teljesítmény a COP-hoz (W / kW, opcionális)",
+              "hp_energy_entity": "Villamos energia számláló (kWh, opcionális)",
               "hm_compressor_entity": "Kompresszor frekvenciája (Hz, opcionális)",
               "hm_heat_min_power_w": "Hőtermelési mérés alsó villamos küszöbe (W)",
               "hm_power_scope": "Mit mér a villamos mérő",
@@ -583,6 +584,7 @@
               "hp_flow_in_temp_entity": "A hőszivattyúba visszatérő víz hőmérője.",
               "hp_water_flow_entity": "Vízáram l/perc-ben (L/h és m³/h is átszámolva). Hőteljesítmény = l/perc × ΔT × 0,06977 kW.",
               "hp_power_entity": "Ha a „fut a hőszivattyú” jel nem W/kW teljesítmény (pl. bináris, Hz), itt adható meg külön wattmérő. Üresen: a „fut” jel, ha az teljesítmény; különben nincs COP, a hőmennyiség így is mér.",
+              "hp_energy_entity": "A hőszivattyú fogyasztásának összesített kWh-számlálója (pl. egy Shelly-mérőé). Ha megadod, az időszaki COP és SPF ennek a növekményéből számol – pontosabb, mint a teljesítmény összegzése. Üresen a teljesítményből számol.",
               "hm_compressor_entity": "Kompresszor frekvenciája (Hz). Ha megadod, ez az elsődleges hőtermelési üzemjel; ha nincs friss Hz-adat, nem számol. Üresen a futásjel Hz-ét vagy a villamos küszöböt használja.",
               "hm_heat_min_power_w": "A külön hőtermelési teljesítményküszöb, alapból 200 W. A fagyvédelmi keringetés áramfelvétele alatt nem számol kWh-t; a HC vezérlésének küszöbét nem módosítja.",
               "hm_power_scope": "A teljes kültéri egység (kompresszor, ventilátor, keringető) vagy csak a kompresszor – a COP értelmezéséhez.",
@@ -1747,6 +1749,7 @@
               "hp_flow_in_temp_entity": "Víz visszatérő hőmérséklet (Inlet, °C)",
               "hp_water_flow_entity": "Víz térfogatáram (l/perc)",
               "hp_power_entity": "Villamos teljesítmény a COP-hoz (W / kW, opcionális)",
+              "hp_energy_entity": "Villamos energia számláló (kWh, opcionális)",
               "hm_compressor_entity": "Kompresszor frekvenciája (Hz, opcionális)",
               "hm_heat_min_power_w": "Hőtermelési mérés alsó villamos küszöbe (W)",
               "hm_power_scope": "Mit mér a villamos mérő",
@@ -1764,6 +1767,7 @@
               "hp_flow_in_temp_entity": "A hőszivattyúba visszatérő víz hőmérője.",
               "hp_water_flow_entity": "Vízáram l/perc-ben (L/h és m³/h is átszámolva). Hőteljesítmény = l/perc × ΔT × 0,06977 kW.",
               "hp_power_entity": "Ha a „fut a hőszivattyú” jel nem W/kW teljesítmény (pl. bináris, Hz), itt adható meg külön wattmérő. Üresen: a „fut” jel, ha az teljesítmény; különben nincs COP, a hőmennyiség így is mér.",
+              "hp_energy_entity": "A hőszivattyú fogyasztásának összesített kWh-számlálója (pl. egy Shelly-mérőé). Ha megadod, az időszaki COP és SPF ennek a növekményéből számol – pontosabb, mint a teljesítmény összegzése. Üresen a teljesítményből számol.",
               "hm_compressor_entity": "Kompresszor frekvenciája (Hz). Ha megadod, ez az elsődleges hőtermelési üzemjel; ha nincs friss Hz-adat, nem számol. Üresen a futásjel Hz-ét vagy a villamos küszöböt használja.",
               "hm_heat_min_power_w": "A külön hőtermelési teljesítményküszöb, alapból 200 W. A fagyvédelmi keringetés áramfelvétele alatt nem számol kWh-t; a HC vezérlésének küszöbét nem módosítja.",
               "hm_power_scope": "A teljes kültéri egység (kompresszor, ventilátor, keringető) vagy csak a kompresszor – a COP értelmezéséhez.",
@@ -2454,6 +2458,22 @@
       },
       "lite_flow_pipe": {
         "name": "Előremenő cső"
+      },
+      "hp_phase": {
+        "name": "Hőszivattyú üzemszakasz",
+        "state": {
+          "heating": "Fűt",
+          "defrost": "Leolvaszt",
+          "circulation": "Keringet (fagyvédelem)",
+          "standby": "Készenlét",
+          "unknown": "Ismeretlen"
+        }
+      },
+      "hp_frost_loss_today": {
+        "name": "Hőszivattyú fagyvédelmi veszteség ma"
+      },
+      "hp_spf": {
+        "name": "Hőszivattyú SPF (szezon)"
       }
     },
     "binary_sensor": {

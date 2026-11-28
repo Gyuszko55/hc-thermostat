@@ -114,8 +114,8 @@ async def async_stats(hass, entry, conf: dict) -> dict | None:
         r = runs(series, begin, end)
         if days > 0 and r:
             out["starts_day"] = len(r) / days
-            from .core.tuning import effective
-            min_on = float(effective(conf).get("min_on_s") or 300.0)
+            from .core.matrix import default_timing  # 0.89.3: the recommended run, not today's setting
+            min_on = float(default_timing(conf.get("system") or "", conf.get("heat_source"))["min_on_s"])
             out["short_runs_pct"] = 100.0 * sum(1 for x in r if x < 1.5 * min_on) / len(r)
     if indoor and data.get(indoor):
         g = gaps(_series(data[indoor], "number"), start, end)

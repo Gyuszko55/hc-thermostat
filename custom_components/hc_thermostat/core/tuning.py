@@ -109,18 +109,19 @@ def goal_changes(goal: str, conf: Mapping[str, Any]) -> dict[str, Any]:
     if goal == "recommended":
         return {r.key: r.recommended for r in profile(conf, both=True)}
     if goal in ("fewer_switching", "steadier") and _pwm(conf):
+        # live 0.89.0 (applied twice, the cycle went 30 → 45 → 60 min): the goals aim at a value set from the
+        # system's recommendation, not from the current one – applying a goal again changes nothing, and a setting
+        # already further in the goal's direction stays as it is
         rec = default_timing(system, source)
         floor = "catchup_after_s" in source_defaults(system or None, source)
-        cap = 7200.0 if floor else 3600.0
         if goal == "fewer_switching":
-            want = {"cycle_s": min(cap, _round5(float(eff["cycle_s"]) * 1.5, up=True)),
-                    "min_on_s": _round5(max(float(eff["min_on_s"]) * 1.5, rec["min_on_s"]), up=True),
-                    "min_off_s": _round5(max(float(eff["min_off_s"]) * 1.5, rec["min_off_s"]), up=True)}
-        else:  # shorter cycles, never under half of the recommended (core/readiness.setting_risks)
-            want = {"cycle_s": _round5(max(float(eff["cycle_s"]) / 1.5, rec["cycle_s"] * 0.6, 600.0 if not floor else 1800.0)),
-                    "min_on_s": _round5(max(float(eff["min_on_s"]) / 1.5, rec["min_on_s"] * 0.6, 120.0)),
-                    "min_off_s": _round5(max(float(eff["min_off_s"]) / 1.5, rec["min_off_s"] * 0.6, 120.0))}
-        out.update({k: v for k, v in want.items() if _differs(eff.get(k), v)})
+            want = {k: _round5(rec[k] * 1.5, up=True) for k in TIMING}
+            out.update({k: v for k, v in want.items() if float(eff.get(k) or 0) < v})
+        else:  # shorter, never under the risk limits (core/readiness.setting_risks)
+            want = {"cycle_s": _round5(max(rec["cycle_s"] * 0.67, 1800.0 if floor else 600.0)),
+                    "min_on_s": _round5(max(rec["min_on_s"] * 0.6, 120.0)),
+                    "min_off_s": _round5(max(rec["min_off_s"] * 0.6, 120.0))}
+            out.update({k: v for k, v in want.items() if float(eff.get(k) or 0) > v})
     if goal == "thriftier":
         want = {"pre_change_s": max(float(eff.get("pre_change_s") or 0), 3600.0),
                 "coast_window_s": max(float(eff.get("coast_window_s") or 0), 2700.0)}
@@ -163,12 +164,21 @@ def advise(stats: Mapping[str, Any] | None, conf: Mapping[str, Any]) -> list[dic
                  "step": "sensors"}] if gaps else []
     starts, short = stats.get("starts_day"), stats.get("short_runs_pct")
     if pwm and starts is not None and starts > 24 and (short or 0) >= 50:
-        out.append({"id": "many_short", "args": {"starts": round(starts), "short": round(short or 0),
-                                                 "min_on": int(eff["min_on_s"] // 60)}, "goal": "fewer_switching"})
+        # 0.89.3: "short" is measured against the system's recommended shortest run (the past runs were made under
+        # the settings of then), and once "fewer switching" is set it only says the effect is still to come
+        rec_on = default_timing(conf.get("system") or "", conf.get("heat_source"))["min_on_s"]
+        done = not goal_changes("fewer_switching", conf)
+        out.append({"id": "many_short_set" if done else "many_short",
+                    "args": {"starts": round(starts), "short": round(short or 0), "min_on": int(rec_on // 60)},
+                    **({} if done else {"goal": "fewer_switching"})})
     cold = stats.get("cold_h_day")
     if cold is not None and cold > 2.0:
-        out.append({"id": "often_cold", "args": {"hours": round(cold, 1)},
-                    "step": "settings" if pwm else "check"})
+        source, system = conf.get("heat_source"), conf.get("system")
+        # where to look first depends on what makes the heat (no boiler dial in a flat with TRV heads)
+        kind = ("often_cold_room" if source in ("electric_heater", "storage_heater", "air_conditioner") or system == "room_unit"
+                else "often_cold_trv" if system == "radiator_trv" or source in ("district_heating", "external_heat")
+                else "often_cold")
+        out.append({"id": kind, "args": {"hours": round(cold, 1)}, "step": "settings" if pwm else "check"})
     hot = stats.get("overheated_h_day")
     if hot is not None and hot > 2.0:
         out.append({"id": "often_hot", "args": {"hours": round(hot, 1)}, "goal": "thriftier"})
@@ -217,9 +227,15 @@ ADVICE = {
     "hu": {
         "many_short": "Sok rövid menet: naponta kb. {starts} indítás, ezek {short} %-a {min_on} percnél alig hosszabb. "
                       "Javaslat: „Mire törekedjen a fűtés?” → Kevesebb kapcsolás.",
+        "many_short_set": "Sok rövid menet volt az elmúlt napokban (naponta kb. {starts}, {short} %-uk {min_on} percnél alig "
+                          "hosszabb). A Kevesebb kapcsolás már be van állítva – a hatása pár napon belül látszik.",
         "often_cold": "Gyakran a cél alatt: naponta átlagosan {hours} órát volt 0,3 °C-nál hidegebb a célnál. "
                       "Nézd meg a kazán gombját / a radiátorokat, majd a Szakértői beállításokban a szabályozás erősségét "
                       "és az optimális indítást.",
+        "often_cold_trv": "Gyakran a cél alatt: naponta átlagosan {hours} órát volt 0,3 °C-nál hidegebb a célnál. "
+                          "Nézd meg a szelepfejeket (nyitnak-e, jó helyen mér-e a hőmérő) és a radiátorokat (légtelenítés).",
+        "often_cold_room": "Gyakran a cél alatt: naponta átlagosan {hours} órát volt 0,3 °C-nál hidegebb a célnál. "
+                           "Lehet, hogy a fűtőtest teljesítménye kevés a helyiséghez; nézd meg az elhelyezését és a beállított fokozatát.",
         "often_hot": "Gyakran túlfűt: naponta átlagosan {hours} órát volt 0,5 °C-nál melegebb a célnál. "
                      "Javaslat: „Mire törekedjen a fűtés?” → Takarékosabb.",
         "sensor_quiet": "A benti hőmérő {gaps} alkalommal elérhetetlen volt fél óránál tovább (a leghosszabb {hours} óra). "
@@ -231,8 +247,14 @@ ADVICE = {
     "en": {
         "many_short": "Many short runs: about {starts} starts a day, {short} % of them barely longer than {min_on} minutes. "
                       "Suggestion: \"What should the heating aim for?\" → Fewer switching.",
+        "many_short_set": "Many short runs in the last days (about {starts} a day, {short} % barely longer than {min_on} "
+                          "minutes). Fewer switching is already set – its effect shows within a few days.",
         "often_cold": "Often below the target: on average {hours} hours a day more than 0.3 °C under it. Check the "
                       "boiler's dial / the radiators, then the regulation strength and the optimal start in the expert settings.",
+        "often_cold_trv": "Often below the target: on average {hours} hours a day more than 0.3 °C under it. Check the "
+                          "TRV heads (do they open, does the thermometer measure in the right place) and bleed the radiators.",
+        "often_cold_room": "Often below the target: on average {hours} hours a day more than 0.3 °C under it. The heater may "
+                           "be too small for the room; check where it stands and its power setting.",
         "often_hot": "Often overheating: on average {hours} hours a day more than 0.5 °C above the target. "
                      "Suggestion: \"What should the heating aim for?\" → Thriftier.",
         "sensor_quiet": "The indoor thermometer was unavailable {gaps} times for over half an hour (the longest {hours} hours). Check its "

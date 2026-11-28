@@ -661,6 +661,16 @@ demand, the ON/OFF request and the flow target.
   day's electricity on the same intervals, with its coverage. With whole-degree thermometers a ΔT of 3 °C is ± 33 %
   – the panel shows it. The counter is kept over restarts; it starts at 0 only with a new instance (a total can be
   corrected in Developer tools → Statistics). The heat pump chart shows the COP on a right axis (switchable).
+- **Phases, frost loss and SPF** (0.90.0, with the heat meter; diagnostics only – the regulation does not change):
+  every reading is *heating* (the compressor runs), *defrost*, *circulation* (water flows, the compressor stands – the
+  unit's frost protection), *standby* or *unknown*. The electricity of every interval counts, by phase; while water
+  flows backwards through a cold unit the heat taken off it is the **frost loss**. **SPF** = heat given off / *all*
+  the electricity (compressor, circulation, defrost, standby) for the day, the month and the heating season (from
+  1 September), shown only with ≥ 80 % coverage and ≥ 0.5 kWh; next to it how much of the COP → SPF gap the
+  circulation and defrost explain. With the buffer tank's volume a day's **tank balance**: heat in − frost loss − the
+  change of the stored heat = heat to the house together with the tank's and the pipes' losses (telling those two
+  apart needs heat meters on the circuits). Optional *electricity counter* (kWh): the period figures then count its
+  growth instead of adding up the power. Sensors: *phase*, *frost loss today*, *SPF (season)*; rows in the HC info panel.
 
 ### Writing the targets: supervised trial, one writer
 

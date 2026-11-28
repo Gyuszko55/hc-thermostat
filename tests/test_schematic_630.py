@@ -98,7 +98,8 @@ def test_no_hot_water_no_tank_and_english():
     s = _render(_house(dhw=False), "en")
     assert "DHW" not in s and "PLANT ROOM" in s and "Legend" in s and "Tank 1 (top)" in s
     plain = _render([_zone("a", "HC A", [])])
-    assert "Jelmagyarázat" not in plain  # an ordinary house keeps its simple drawing
+    # 0.90.1: an ordinary house is drawn with the buffer house's elements too – legend and control box included
+    assert "Jelmagyarázat" in plain and "HELYISÉGEK" in plain and "marker-end" in plain
 
 
 def test_entity_fields_and_setup_plan():

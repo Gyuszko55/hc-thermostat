@@ -566,6 +566,7 @@
               "hp_flow_in_temp_entity": "Water return temperature (inlet, °C)",
               "hp_water_flow_entity": "Water flow (l/min)",
               "hp_power_entity": "Electric power for the COP (W / kW, optional)",
+              "hp_energy_entity": "Electricity counter (kWh, optional)",
               "hm_compressor_entity": "Compressor frequency (Hz, optional)",
               "hm_heat_min_power_w": "Minimum electric power for heat production (W)",
               "hm_power_scope": "What the power meter measures",
@@ -583,6 +584,7 @@
               "hp_flow_in_temp_entity": "The thermometer of the water returning to the heat pump.",
               "hp_water_flow_entity": "Water flow in l/min (L/h and m³/h converted). Heat = l/min × ΔT × 0.06977 kW.",
               "hp_power_entity": "When the “heat pump runs” signal is not a W/kW power (binary, Hz …), give a separate power meter here. Empty: the “runs” signal when it is a power; otherwise no COP, the heat is measured anyway.",
+              "hp_energy_entity": "The heat pump's total kWh counter (e.g. a Shelly meter's). Given, the period COP and the SPF count its growth – more exact than adding up the power. Empty: from the power.",
               "hm_compressor_entity": "Compressor frequency (Hz). Preferred for heat metering; stale Hz stops metering, with no silent power fallback. If empty, reuse an Hz running signal or electric power.",
               "hm_heat_min_power_w": "Separate heat-meter production threshold, 200 W by default. Exclude pump-only frost circulation without altering the HP control threshold.",
               "hm_power_scope": "The whole outdoor unit (compressor, fan, pump) or the compressor only – for reading the COP.",
@@ -1747,6 +1749,7 @@
               "hp_flow_in_temp_entity": "Water return temperature (inlet, °C)",
               "hp_water_flow_entity": "Water flow (l/min)",
               "hp_power_entity": "Electric power for the COP (W / kW, optional)",
+              "hp_energy_entity": "Electricity counter (kWh, optional)",
               "hm_compressor_entity": "Compressor frequency (Hz, optional)",
               "hm_heat_min_power_w": "Minimum electric power for heat production (W)",
               "hm_power_scope": "What the power meter measures",
@@ -1764,6 +1767,7 @@
               "hp_flow_in_temp_entity": "The thermometer of the water returning to the heat pump.",
               "hp_water_flow_entity": "Water flow in l/min (L/h and m³/h converted). Heat = l/min × ΔT × 0.06977 kW.",
               "hp_power_entity": "When the “heat pump runs” signal is not a W/kW power (binary, Hz …), give a separate power meter here. Empty: the “runs” signal when it is a power; otherwise no COP, the heat is measured anyway.",
+              "hp_energy_entity": "The heat pump's total kWh counter (e.g. a Shelly meter's). Given, the period COP and the SPF count its growth – more exact than adding up the power. Empty: from the power.",
               "hm_compressor_entity": "Compressor frequency (Hz). Preferred for heat metering; stale Hz stops metering, with no silent power fallback. If empty, reuse an Hz running signal or electric power.",
               "hm_heat_min_power_w": "Separate heat-meter production threshold, 200 W by default. Exclude pump-only frost circulation without altering the HP control threshold.",
               "hm_power_scope": "The whole outdoor unit (compressor, fan, pump) or the compressor only – for reading the COP.",
@@ -2454,6 +2458,22 @@
       },
       "lite_flow_pipe": {
         "name": "Flow pipe"
+      },
+      "hp_phase": {
+        "name": "Heat pump phase",
+        "state": {
+          "heating": "Heating",
+          "defrost": "Defrost",
+          "circulation": "Circulation (frost protection)",
+          "standby": "Standby",
+          "unknown": "Unknown"
+        }
+      },
+      "hp_frost_loss_today": {
+        "name": "Heat pump frost loss today"
+      },
+      "hp_spf": {
+        "name": "Heat pump SPF (season)"
       }
     },
     "binary_sensor": {

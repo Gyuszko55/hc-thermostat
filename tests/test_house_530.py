@@ -196,6 +196,7 @@ def test_translations_and_the_panels_carry_the_house():
     view = (ROOT / "www" / "hc-house-view.js").read_text(encoding="utf-8")
     assert "x.members" in view and "member:" in view and "it.heated === false" in view and "plant" in view
     panel = (ROOT / "www" / "hc-info-panel.js").read_text(encoding="utf-8")
-    assert "house_members" in panel and "memberpick" in panel and "_houseSources" in panel
+    assert "house_members" in panel and "_houseSources" in panel
+    assert "memberpick" not in panel and "one tab per home" in panel  # 0.89.2: members and rooms are picked on the drawing
     wizard = (ROOT / "www" / "hc-wizard-panel.js").read_text(encoding="utf-8")
     assert "data-rm-unheated" in wizard

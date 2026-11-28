@@ -1,5 +1,50 @@
 # Changelog
 
+## 0.90.1 – 2026-11-28
+
+- **One drawing kit for the hydraulic diagram.** A house without a buffer tank (a boiler with its rooms, air
+  conditioners, heaters) is drawn with the buffer house's elements: the boiler as a device box with its door and flame
+  (a heat pump with its fan), the measured flow and return thermometers sitting on their pipes with labels, arrowed
+  flow and return pipes into every room, room cards with icons, the outdoor units as the heat pump box, a
+  *ROOMS* frame, and the legend and control box at the bottom.
+
+## 0.90.0 – 2026-11-28
+
+**Heat pump: phases, frost loss and SPF** (`core/hp_phases.py`; diagnostics only, the regulation does not change).
+
+- **Operating phases:** heating, defrost, circulation (water flows, the compressor stands – the unit's frost
+  protection), standby and unknown, from the heat meter's readings, the compressor frequency or the power. Minutes and
+  electricity by phase for the day, the month and the heating season (from 1 September), kept over restarts.
+- **Frost loss:** the heat taken off the water while it flows backwards through a cold unit (circulation, defrost) –
+  flow × (T_in − T_out) × 0.06977; the heat meter keeps counting only produced heat.
+- **SPF:** heat given off over *all* the electricity (compressor, circulation, defrost, standby), shown only with
+  ≥ 80 % coverage and ≥ 0.5 kWh; with how much of the COP → SPF gap the circulation and defrost explain.
+- **Tank balance** (with the tank's volume): heat in − frost loss − the change of the stored heat = heat to the house
+  together with the tank's and the pipes' losses.
+- **Electricity counter** (optional, kWh): the period figures count its growth instead of adding up the power.
+- New sensors: *heat pump phase*, *frost loss today*, *SPF (season)*; rows in the HC info panel's heat meter part.
+
+## 0.89.3 – 2026-11-28
+
+- The "many short runs" advice measures the last days' runs against the system's recommended shortest run (they were
+  made under the settings of then), and once "fewer switching" is set it says the effect is still to come instead of
+  suggesting it again.
+
+## 0.89.2 – 2026-11-28
+
+- **HC info panel: one tab per home.** The top bar no longer lists every room, TRV head and the house's other heat
+  sources as tabs of their own; a home's tab stays selected while one of them is open. Rooms and heads are picked on
+  the drawing, the other heat sources in "Heat sources in the house"; the home's tab goes back to the house.
+
+## 0.89.1 – 2026-11-28
+
+- **A goal applied twice no longer stacks.** "Fewer switching" and "steadier" aim at values set from the system's
+  recommendation (1.5 × the recommended cycle, run and pause; or the shorter, never-risky ones) instead of from the
+  current setting; applying a goal again – or to a setting already further that way – changes nothing. (Live: applied
+  twice, a 30 min cycle went to 45 and then to 60 min.)
+- "Often below the target" advises by what makes the heat: the boiler's dial and the radiators; the TRV heads and
+  bleeding the radiators for TRV-only flats and district heating; the heater's size and setting for room units.
+
 ## 0.89.0 – 2026-11-28
 
 **Recommendations for laymen – nothing is ever written by itself** (`core/tuning.py`).
