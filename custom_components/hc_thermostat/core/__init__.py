@@ -4,4 +4,4 @@
 it. Its version is the integration's version.
 """
 
-__version__ = "0.90.2"
+__version__ = "0.91.0"

@@ -715,7 +715,7 @@
     "step": {
       "init": {
         "title": "HC Thermostat",
-        "description": "{status}Mit szeretnél módosítani?",
+        "description": "{status}Mit szeretnél módosítani? Kényelmesebb: a **HC beállítás** panel az oldalsávban – ugyanez csempékkel, a varázslóval és a pufferes rendszerrel egy helyen.",
         "menu_options": {
           "targets": "Milyen meleg legyen, és mikor? (otthon, éjszaka, távol, szabadság)",
           "presets": "Előbeállítások (Komfort, Eco, Távol… és meddig tartanak)",
@@ -1916,7 +1916,7 @@
       },
       "confirm_changes": {
         "title": "Mi változik: {name}",
-        "description": "Ezek a beállítások változnak a mentéssel:\n\n{changes}\n\nHa ez így jó, nyomd meg a **Küldés** gombot. Ha nem ezt akartad, zárd be az ablakot – akkor semmi nem változik. A mostani beállítás megmarad az előzményekben, a menü „Visszaállítás” pontjából bármikor visszahozható."
+        "description": "Ezek a beállítások változnak a mentéssel:\n\n{changes}\n\nHa ez így jó, nyomd meg a **Küldés** gombot. Ha nem ezt akartad, nyomd meg a **Mégse** gombot vagy zárd be az ablakot – akkor semmi nem változik. A mostani beállítás megmarad az előzményekben, a menü „Visszaállítás” pontjából bármikor visszahozható."
       },
       "restore": {
         "title": "Visszaállítás: {name}",
@@ -1927,7 +1927,7 @@
       },
       "restore_confirm": {
         "title": "Visszaállítás: {name}",
-        "description": "A visszaállítás ezeket változtatja meg:\n\n{changes}\n\n{mode_note} A mostani beállítás is bekerül az előzményekbe, így a visszaállítás is visszavonható. **Küldés** = visszaállítás; az ablak bezárása = semmi nem változik."
+        "description": "A visszaállítás ezeket változtatja meg:\n\n{changes}\n\n{mode_note} A mostani beállítás is bekerül az előzményekbe, így a visszaállítás is visszavonható. **Küldés** = visszaállítás; a Mégse vagy az ablak bezárása = semmi nem változik."
       },
       "profile": {
         "title": "Ajánlott beállítások: {name}",
@@ -1945,7 +1945,7 @@
       },
       "goal_preview": {
         "title": "Előnézet: {goal}",
-        "description": "{preview}\n\n**Küldés** = mentés (a menü „Visszaállítás” pontjából visszavonható); az ablak bezárása = semmi nem változik."
+        "description": "{preview}\n\n**Küldés** = mentés (a menü „Visszaállítás” pontjából visszavonható); a Mégse vagy az ablak bezárása = semmi nem változik."
       }
     },
     "error": {

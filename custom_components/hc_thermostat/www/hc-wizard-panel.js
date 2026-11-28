@@ -6,6 +6,12 @@
  */
 const T = {
   hu: {
+    hm: { home: "Kezdőlap", homes: "Példányok", open: "Beállítások", info: "Megnyitás a HC info-ban", wizard: "Eszközök és rendszer",
+      wizard_hint: "Hőforrás, rendszer, szabályozás, eszközök és helyiségek – a grafikus varázslóval, levezetett javaslatokkal",
+      back: "Vissza", cancel: "Mégse", submit: "Küldés", saved: "Elmentve.", aborted: "A folyamat leállt:", loading: "Betöltés…",
+      noflow: "A beállítás nem indult el:", roles: { standalone: "termosztát", zone: "zóna", central: "központi kazán", buffer: "puffer",
+      circuit: "keverőkör", hp_coord: "hőszivattyú-koordináció", lite: "HC Lite (relén)" }, live: "élesen fut", tasks: "Mit szeretnél?",
+      single: "Ennek a példánynak egy beállítási lapja van." },
     title: "HC beállítás", steps: ["Mit állítunk be?", "Hőforrás", "Rendszer és szabályozás", "Eszközök", "Kiszámolt beállítások", "Összefoglaló"],
     new_inst: "Új HC-példány", new_hint: "Új termosztát felvétele. Árnyék módban indul: számol, de nem kapcsol, amíg élesre nem állítod.",
     existing: "Meglévő példány átállítása", mode: { shadow: "árnyék", active: "éles" },
@@ -97,6 +103,12 @@ const T = {
     field_bug: "Belső hiba: ennél a kombinációnál ({combo}) nincs beviteli mező ehhez: {field}. Kérlek jelezd – addig a Beállítások → Eszközök és szolgáltatások → HC Thermostat → Integráció hozzáadása úton vehető fel.",
   },
   en: {
+    hm: { home: "Home", homes: "Instances", open: "Settings", info: "Open in HC info", wizard: "Devices and system",
+      wizard_hint: "Heat source, system, control, devices and rooms – with the graphical wizard and worked-out suggestions",
+      back: "Back", cancel: "Cancel", submit: "Submit", saved: "Saved.", aborted: "The flow stopped:", loading: "Loading…",
+      noflow: "The settings did not start:", roles: { standalone: "thermostat", zone: "zone", central: "central boiler", buffer: "buffer tank",
+      circuit: "mixing circuit", hp_coord: "heat pump coordination", lite: "HC Lite (on the relay)" }, live: "running live", tasks: "What would you like to do?",
+      single: "This instance has one settings page." },
     title: "HC setup", steps: ["What to set up", "Heat source", "System and control", "Devices", "Worked-out settings", "Summary"],
     new_inst: "New HC instance", new_hint: "Add a thermostat. It starts in shadow mode: it calculates but switches nothing until you make it live.",
     existing: "Change an existing instance", mode: { shadow: "shadow", active: "live" },
@@ -238,6 +250,8 @@ class HcWizardPanel extends HTMLElement {
     this._s = { entry_id: null, name: "", heat_source: null, system: null, control: null, entities: {}, settings: {} };
     this._derived = null;
     this._done = null;
+    this._view = "home";  // 0.91.0: home | inst | flow (the wizard is the step 1..5 pages)
+    this._status = {};
   }
   set hass(h) {
     const first = !this._hass;
@@ -324,6 +338,7 @@ class HcWizardPanel extends HTMLElement {
   async _go(d) {
     if (d > 0 && !this._canNext()) return;
     this._step = Math.max(0, Math.min(5, this._step + d));
+    if (this._step === 0) { this._view = "home"; this._render(); return; }  // 0.91.0: before the first page is home
     if (this._step === 4 && d > 0) await this._derive();
     this._render();
     this.shadowRoot.querySelector(".body")?.scrollTo?.({ top: 0 });
@@ -644,6 +659,9 @@ class HcWizardPanel extends HTMLElement {
       .sum div { display:flex; gap:10px; padding:6px 0; border-bottom:1px solid var(--divider-color); flex-wrap:wrap; }
       .sum > div > span:first-child { min-width:200px; color: var(--secondary-text-color); }
       label.live { display:flex; gap:8px; align-items:center; } label.live input { width:auto; }
+      .opt .st { color: var(--secondary-text-color); font-size:12px; } .opt.inst b { padding-right:56px; }
+      .crumb { display:flex; gap:8px; align-items:center; flex-wrap:wrap; } .crumb a { color: var(--primary-color); cursor:pointer; text-decoration:none; }
+      .status { color: var(--secondary-text-color); } .fdesc { min-width:0; } .fbtn { display:flex; justify-content:flex-end; gap:10px; flex-wrap:wrap; }
       @media (max-width: 520px) { td.k { width:auto; } .sum > div > span:first-child { min-width:0; width:100%; } }
       @media (prefers-reduced-motion: reduce) { * { transition:none !important; } }`;
     const head = `<div class="bar"><ha-menu-button></ha-menu-button><span>${t.title}</span></div>`;
@@ -652,12 +670,181 @@ class HcWizardPanel extends HTMLElement {
     else if (!this._start) body = `<p class="hint">…</p>`;
     else if (this._sysMode && this._sys) body = `<div id="sysroot" style="display:grid;gap:18px">${this._sys.html()}</div>`;
     else if (this._done) body = this._renderDone();
+    else if (this._view === "inst") body = this._renderInst();
+    else if (this._view === "flow") body = this._renderFlow();
+    else if (this._step === 0) body = this._renderHome();
     else body = this._renderStep();
     this.shadowRoot.innerHTML = `<style>${css}</style>${head}<div class="wrap body">${body}</div>`;
     const mb = this.shadowRoot.querySelector("ha-menu-button");
     if (mb) { mb.hass = this._hass; mb.narrow = this._narrow; }
     if (this._sysMode && this._sys) { this._sys.bind(this.shadowRoot); return; }
     this._bind();
+    this._bindHome();
+  }
+
+  // ---------- 0.91.0: one place – home, an instance's tasks, and the settings flow run inside the panel ----------
+  get _hu() { return this._lang.startsWith("hu"); }
+  _renderHome() {
+    const t = this._t, h = t.hm, st = this._start, L = this._hu ? "hu" : "en";
+    const entries = st.entries || [];
+    if (!this._statusAsked) { this._statusAsked = true; this._loadStatus(entries); }
+    const tile = (e) => {
+      const sub = e.role === "standalone" || e.role === "zone"
+        ? `${(t.sources[e.heat_source] || [e.heat_source || ""])[0]}${e.control ? ` · ${(t.controls[e.control] || [e.control])[0]}` : ""}`
+        : (h.roles[e.role] || e.role);
+      return `<button class="opt inst" data-inst="${esc(e.entry_id)}"><span class="mode">${esc(t.mode[e.mode] || e.mode)}</span>
+        <ha-icon icon="${SOURCE_ICON[e.heat_source] || (e.role === "buffer" ? "mdi:storage-tank-outline" : e.role === "circuit" ? "mdi:valve" : e.role === "hp_coord" ? "mdi:heat-pump-outline" : "mdi:thermostat")}"></ha-icon>
+        <b>${esc(e.title)}</b><small>${esc(sub)}</small><span class="st">${esc(this._status[e.entry_id] || (e.mode === "active" ? h.live : "…"))}</span></button>`;
+    };
+    return `<h1>${esc(t.title)}</h1><div class="grid">
+      <button class="opt" id="wiz-new"><ha-icon icon="mdi:plus-circle-outline"></ha-icon><b>${t.new_inst}</b><small>${t.new_hint}</small></button>
+      ${SYS ? `<button class="opt" id="sysopen"><ha-icon icon="mdi:water-boiler"></ha-icon><b>${esc(SYS.SYS_TXT[L].title)}</b><small>${esc(SYS.SYS_TXT[L].hint)}</small></button>` : ""}
+      </div><h1 style="font-size:18px">${esc(h.homes)}</h1><div class="grid">${entries.map(tile).join("")}</div>`;
+  }
+  async _loadStatus(entries) {
+    for (const e of entries) {
+      if (e.mode === "active" || e.role === "lite") continue;
+      try {
+        const r = await this._hass.callWS({ type: "hc_thermostat/readiness", entry_id: e.entry_id, language: this._hu ? "hu" : "en" });
+        if (r && r.head) { this._status[e.entry_id] = r.head; if (this._view === "home" && this._step === 0 && !this._done) this._render(); }
+      } catch (err) { /* a status line never stops the page */ }
+    }
+  }
+  async _tr() {
+    if (this._R) return this._R;
+    const R = {};
+    for (const category of ["options", "selector"]) {
+      try {
+        const res = await this._hass.callWS({ type: "frontend/get_translations", language: this._lang, category, integration: ["hc_thermostat"] });
+        Object.assign(R, res.resources || {});
+      } catch (e) { /* labels fall back to the field names */ }
+    }
+    this._R = R;
+    return R;
+  }
+  _fill(text, ph) { return String(text || "").replace(/\{(\w+)\}/g, (m, k) => (ph && ph[k] != null ? String(ph[k]) : m)); }
+  _entry(id) { return (this._start?.entries || []).find((e) => e.entry_id === id) || null; }
+  _adv() { return !!this._hass?.userData?.showAdvanced; }
+  async _flowStart(id) {
+    return this._hass.callApi("POST", "config/config_entries/options/flow", { handler: id, show_advanced_options: this._adv() });
+  }
+  async _flowDrop(fid) { try { await this._hass.callApi("DELETE", `config/config_entries/options/flow/${fid}`); } catch (e) { /* gone already */ } }
+  async _openInst(id) {
+    this._view = "inst"; this._inst = id; this._tiles = null; this._instStatus = ""; this._flowErr = null; this._render();
+    await this._tr();
+    try {
+      const r = await this._flowStart(id);
+      if (r.type === "menu") {
+        this._tiles = r.menu_options || [];
+        this._instStatus = (r.description_placeholders || {}).status || "";
+        await this._flowDrop(r.flow_id);
+      } else { this._setFlow(r); return; }  // an instance without a menu: its one settings page at once
+    } catch (e) { this._flowErr = e.message || String(e); }
+    this._render();
+  }
+  async _openTile(step) {
+    this._flowErr = null;
+    try {
+      const r0 = await this._flowStart(this._inst);
+      const r = r0.type === "menu" ? await this._hass.callApi("POST", `config/config_entries/options/flow/${r0.flow_id}`, { next_step_id: step }) : r0;
+      this._setFlow(r);
+    } catch (e) { this._flowErr = e.message || String(e); this._render(); }
+  }
+  _defaults(schema) {
+    const out = {};
+    for (const f of schema || []) {
+      if (f.type === "expandable") { out[f.name] = this._defaults(f.schema); continue; }
+      if (f.default !== undefined) out[f.name] = f.default;
+      else if (f.description && f.description.suggested_value !== undefined && f.description.suggested_value !== null) out[f.name] = f.description.suggested_value;
+    }
+    return out;
+  }
+  _setFlow(r) {
+    if (r.type === "menu") { this._flowDrop(r.flow_id); this._openInst(this._inst); return; }  // a read-only page went back to the menu
+    this._flow = r;
+    if (r.type === "form") this._flowData = this._defaults(r.data_schema);
+    this._view = "flow";
+    this._render();
+  }
+  _renderInst() {
+    const t = this._t, h = t.hm, e = this._entry(this._inst), R = this._R || {};
+    const base = "component.hc_thermostat.options.step.init.menu_options.";
+    const crumb = `<div class="crumb"><a id="home">${esc(h.home)}</a><span>›</span><b>${esc(e?.title || "")}</b></div>`;
+    if (this._flowErr) return crumb + `<p class="err">${esc(h.noflow)} ${esc(this._flowErr)}</p>`;
+    if (!this._tiles) return crumb + `<p class="hint">${esc(h.loading)}</p>`;
+    const status = this._instStatus ? `<div class="card status"><ha-markdown breaks id="istatus"></ha-markdown></div>` : "";
+    const wiz = e && e.role === "standalone" ? `<button class="opt" id="wiz-edit"><ha-icon icon="mdi:auto-fix"></ha-icon><b>${esc(h.wizard)}</b><small>${esc(h.wizard_hint)}</small></button>` : "";
+    return crumb + `<h1>${esc(e?.title || "")}</h1>${status}<div class="nav" style="justify-content:flex-start"><a class="btn ghost" href="/hc-info">${esc(h.info)}</a></div>
+      <h1 style="font-size:18px">${esc(h.tasks)}</h1><div class="grid">${this._tiles.map((k) => `<button class="opt" data-tile="${esc(k)}"><b>${esc(R[base + k] || k)}</b></button>`).join("")}${wiz}</div>`;
+  }
+  _renderFlow() {
+    const t = this._t, h = t.hm, f = this._flow || {}, e = this._entry(this._inst), R = this._R || {};
+    const base = `component.hc_thermostat.options.step.${f.step_id}`;
+    const crumb = `<div class="crumb"><a id="home">${esc(h.home)}</a><span>›</span><a id="toinst">${esc(e?.title || "")}</a></div>`;
+    if (f.type === "create_entry") return crumb + `<div class="card"><ha-icon icon="mdi:check-circle" style="--mdc-icon-size:40px;color:var(--success-color,#43a047)"></ha-icon><h1>${esc(h.saved)}</h1><div class="fbtn"><button class="btn" id="toinst2">${esc(h.back)}</button></div></div>`;
+    if (f.type === "abort") return crumb + `<div class="card"><p class="err">${esc(h.aborted)} ${esc(R[`component.hc_thermostat.options.abort.${f.reason}`] || f.reason || "")}</p><div class="fbtn"><button class="btn" id="toinst2">${esc(h.back)}</button></div></div>`;
+    const title = this._fill(R[`${base}.title`] || "", f.description_placeholders) || (e?.title || "");
+    const baseErr = f.errors && f.errors.base ? `<p class="err">${esc(this._fill(R[`component.hc_thermostat.options.error.${f.errors.base}`] || f.errors.base, f.description_placeholders))}</p>` : "";
+    return crumb + `<div class="card"><h1>${esc(title)}</h1><div class="fdesc"><ha-markdown breaks id="fdesc"></ha-markdown></div><div id="fform"></div>${baseErr}
+      <div class="fbtn"><button class="btn ghost" id="fcancel">${esc(h.cancel)}</button><button class="btn" id="fsubmit" ${this._fbusy ? "disabled" : ""}>${esc(h.submit)}</button></div></div>`;
+  }
+  _mountFlow() {
+    const r = this.shadowRoot, f = this._flow, R = this._R || {};
+    if (!f || f.type !== "form") return;
+    const base = `component.hc_thermostat.options.step.${f.step_id}`;
+    const d = r.getElementById("fdesc");
+    if (d) d.content = this._fill(R[`${base}.description`] || "", f.description_placeholders);
+    const host = r.getElementById("fform");
+    if (!host || !(f.data_schema || []).length) return;
+    const form = document.createElement("ha-form");
+    form.hass = this._hass;
+    form.schema = f.data_schema;
+    form.data = this._flowData || {};
+    const errs = {};
+    for (const [k, v] of Object.entries(f.errors || {})) if (k !== "base") errs[k] = this._fill(R[`component.hc_thermostat.options.error.${v}`] || v, f.description_placeholders);
+    form.error = errs;
+    form.computeLabel = (sch, _data, opt) => {
+      const path = opt?.path || [];
+      if (sch.type === "expandable") return R[`${base}.sections.${sch.name}.name`] || sch.name;
+      return (path.length ? R[`${base}.sections.${path[0]}.data.${sch.name}`] : R[`${base}.data.${sch.name}`]) || sch.name;
+    };
+    const plain = (x) => String(x || "").replace(/\*\*(.+?)\*\*/g, "$1").replace(/\*(.+?)\*/g, "$1");  // the helper line is plain text
+    form.computeHelper = (sch, opt) => {
+      const path = opt?.path || [];
+      if (sch.type === "expandable") return plain(R[`${base}.sections.${sch.name}.description`]);
+      return plain(path.length ? R[`${base}.sections.${path[0]}.data_description.${sch.name}`] : R[`${base}.data_description.${sch.name}`]);
+    };
+    form.localizeValue = (key) => R[`component.hc_thermostat.selector.${key}`] || "";
+    form.addEventListener("value-changed", (ev) => { this._flowData = ev.detail.value; form.data = this._flowData; });
+    host.appendChild(form);
+    this._flowForm = form;
+  }
+  async _flowSubmit() {
+    const f = this._flow;
+    if (!f || this._fbusy) return;
+    this._fbusy = true; this._render();
+    try {
+      const r = await this._hass.callApi("POST", `config/config_entries/options/flow/${f.flow_id}`, this._flowData || {});
+      this._fbusy = false;
+      if (r.type === "create_entry") { this._start = await this._hass.callWS({ type: "hc_thermostat/wizard/start" }).catch(() => this._start); this._status = {}; this._statusAsked = false; }
+      this._setFlow(r);
+    } catch (e) { this._fbusy = false; this._flow = { ...f, errors: { base: e.message || String(e) } }; this._render(); }
+  }
+  _bindHome() {
+    const r = this.shadowRoot;
+    r.querySelectorAll("[data-inst]").forEach((b) => b.addEventListener("click", () => this._openInst(b.dataset.inst)));
+    r.querySelectorAll("[data-tile]").forEach((b) => b.addEventListener("click", () => this._openTile(b.dataset.tile)));
+    r.getElementById("wiz-new")?.addEventListener("click", () => { this._view = "wizard"; this._pickEntry(null); this._step = 1; this._render(); });
+    r.getElementById("wiz-edit")?.addEventListener("click", () => { this._view = "wizard"; this._pickEntry(this._inst); this._step = 1; this._render(); });
+    r.getElementById("home")?.addEventListener("click", () => { if (this._flow?.flow_id && this._flow.type === "form") this._flowDrop(this._flow.flow_id); this._flow = null; this._view = "home"; this._step = 0; this._render(); });
+    const toInst = () => { if (this._flow?.flow_id && this._flow.type === "form") this._flowDrop(this._flow.flow_id); this._flow = null; this._openInst(this._inst); };
+    r.getElementById("toinst")?.addEventListener("click", toInst);
+    r.getElementById("toinst2")?.addEventListener("click", toInst);
+    r.getElementById("fcancel")?.addEventListener("click", toInst);
+    r.getElementById("fsubmit")?.addEventListener("click", () => this._flowSubmit());
+    const st = r.getElementById("istatus");
+    if (st) st.content = this._instStatus;
+    if (this._view === "flow") this._mountFlow();
   }
   _stepsBar() {
     return `<div class="steps">${this._t.steps.map((n, i) => `<span class="${i === this._step ? "on" : i < this._step ? "done" : ""}">${i + 1}. ${n}</span>`).join("")}</div>`;
@@ -744,7 +931,7 @@ class HcWizardPanel extends HTMLElement {
     return `<div class="card"><ha-icon icon="mdi:check-circle" style="--mdc-icon-size:40px;color:var(--success-color,#43a047)"></ha-icon>
       <h1>${this._done.created ? t.done_new : t.done_edit}</h1>${this._readiness()}
       <div class="nav"><a class="btn ghost" href="/config/integrations/integration/hc_thermostat">${t.open_integration}</a>
-      <button class="btn" id="again">${t.again}</button></div></div>`;
+      <button class="btn" id="again">${t.hm.home}</button></div></div>`;
   }
   // 0.83.0: the go-live checklist from the settings alone – what a new instance still lacks
   _readiness() {
@@ -834,7 +1021,7 @@ class HcWizardPanel extends HTMLElement {
     r.getElementById("save")?.addEventListener("click", () => this._save());
     r.getElementById("sysopen")?.addEventListener("click", () => { this._sys = this._sys || new SYS.SystemSetup(this); this._sysMode = true; this._render(); });
     r.getElementById("start_active")?.addEventListener("change", (e) => { s.start_active = e.target.checked; this._render(); });
-    r.getElementById("again")?.addEventListener("click", () => { this._done = null; this._step = 0; this._picked = undefined; this._load(); });
+    r.getElementById("again")?.addEventListener("click", () => { this._done = null; this._step = 0; this._view = "home"; this._picked = undefined; this._status = {}; this._load(); });
     r.querySelectorAll("[data-entry]").forEach((b) => b.addEventListener("click", () => this._pickEntry(b.dataset.entry || null)));
     r.querySelectorAll("[data-source]").forEach((b) => b.addEventListener("click", () => {
       if (s.heat_source !== b.dataset.source) { s.system = null; s.control = null; }

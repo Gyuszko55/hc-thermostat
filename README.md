@@ -801,8 +801,15 @@ state of `nan` or `inf` counts as no reading. When an entity in HC's settings is
 
 ## Settings
 
-**Configure** on an instance opens a menu by task (0.86.0), with a status line on top – what it does now and whether
-it may go live:
+**One place (0.91.0): the *HC setup* panel in the sidebar.** Its home page lists the instances with their status
+("running live", "ready to go live", "not ready yet: 1 blocker"), with **New HC instance** (the graphical wizard)
+and the **buffer system** next to them. An instance opens its tasks as tiles – the same menu as below, plus
+**Devices and system** (the wizard for an existing instance) and a link to its HC info page. Every tile runs the
+instance's own settings flow inside the panel (Home Assistant's own form: the same fields, help lines, "what
+changes" page, checklist and history), so nothing is set up twice. **Configure** on Settings → Devices & services
+stays and opens the same menu, pointing to the panel.
+
+The menu by task (0.86.0), with a status line on top – what it does now and whether it may go live:
 
 - **How warm, and when?** – the targets and the night (weekday and weekend); the most common change.
 - **Presets** – which presets are offered, Comfort and Eco, and how long a preset chosen by hand lasts.

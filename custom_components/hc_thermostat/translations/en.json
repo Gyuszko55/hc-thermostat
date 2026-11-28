@@ -715,7 +715,7 @@
     "step": {
       "init": {
         "title": "HC Thermostat",
-        "description": "{status}What do you want to change?",
+        "description": "{status}What do you want to change? Easier: the **HC setup** panel in the sidebar – the same as tiles, with the wizard and the buffer system in one place.",
         "menu_options": {
           "targets": "How warm, and when? (home, night, away, vacation)",
           "presets": "Presets (Comfort, Eco, Away… and how long they last)",
@@ -1916,7 +1916,7 @@
       },
       "confirm_changes": {
         "title": "What changes: {name}",
-        "description": "Saving changes these settings:\n\n{changes}\n\nIf this is right, press **Submit**. If not, close the window – then nothing changes. The current setting stays in the history; the menu's \"Restore\" item brings it back any time."
+        "description": "Saving changes these settings:\n\n{changes}\n\nIf this is right, press **Submit**. If not, press **Cancel** or close the window – then nothing changes. The current setting stays in the history; the menu's \"Restore\" item brings it back any time."
       },
       "restore": {
         "title": "Restore: {name}",
@@ -1927,7 +1927,7 @@
       },
       "restore_confirm": {
         "title": "Restore: {name}",
-        "description": "Restoring changes these:\n\n{changes}\n\n{mode_note} The current setting goes into the history too, so a restore can be undone as well. **Submit** = restore; closing the window = nothing changes."
+        "description": "Restoring changes these:\n\n{changes}\n\n{mode_note} The current setting goes into the history too, so a restore can be undone as well. **Submit** = restore; Cancel or closing the window = nothing changes."
       },
       "profile": {
         "title": "Recommended settings: {name}",
@@ -1945,7 +1945,7 @@
       },
       "goal_preview": {
         "title": "Preview: {goal}",
-        "description": "{preview}\n\n**Submit** = save (undone from the menu's \"Restore\" item); closing the window = nothing changes."
+        "description": "{preview}\n\n**Submit** = save (undone from the menu's \"Restore\" item); Cancel or closing the window = nothing changes."
       }
     },
     "error": {

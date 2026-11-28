@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.91.0 – 2026-11-28
+
+**The wizard and the settings in one place – the *HC setup* panel.**
+
+- **Home page:** every instance as a tile with its mode and status line (running live / ready to go live / what is
+  missing), plus *New HC instance* (the wizard) and the *buffer system*.
+- **An instance:** its status ("Now: … · Going live: …"), a link to HC info, and its tasks as tiles – how warm and
+  when, presets, why heating, thermometers and windows, rooms, what to aim for, recommended settings, expert
+  settings, another control, restore, go live / back to shadow – and *Devices and system*, the wizard for this
+  instance. An instance without a menu (central boiler, buffer, circuit, heat pump coordination, HC Lite) opens its
+  one settings page at once.
+- **The settings run inside the panel:** each tile starts the instance's own options flow and draws it with Home
+  Assistant's form – the same fields, sections, help lines, errors, the "what changes" page, the checklist and the
+  history as under Settings → Devices & services. Cancel or leaving the page drops the flow; nothing is half saved.
+- The *Configure* menu on the integrations page stays and points to the panel; "Cancel" is named on the comparison
+  pages (in the panel there is no window to close).
+
 ## 0.90.2 – 2026-11-28
 
 From an outside review of 0.90.1:
