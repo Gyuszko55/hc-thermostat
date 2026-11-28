@@ -839,6 +839,7 @@ class HcHpSpf(_PhSensor):
     def extra_state_attributes(self) -> dict:
         se, mo, da = (self._ph.get(k) or {} for k in ("season", "month", "day"))
         return {"season": se.get("key"), "coverage_pct": se.get("coverage_pct"), "heat_kwh": se.get("heat_kwh"),
+                "net_heat_kwh": se.get("net_heat_kwh"), "spf_gross": se.get("spf_gross"),
                 "electric_kwh": se.get("el_kwh"), "electric_share_pct": se.get("el_share_pct"),
                 "gap_frost_pct": se.get("gap_frost_pct"), "month_spf": mo.get("spf"), "today_spf": da.get("spf"),
                 "scope": "the power meter's scope (whole unit or compressor)"}

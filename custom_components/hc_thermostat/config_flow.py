@@ -1354,7 +1354,18 @@ class HcOptionsFlow(OptionsFlow):
         data = {k: v for k, v in self._restore_item["options"].items() if k != CONF_MODE}
         if CONF_MODE in self.config_entry.options:  # the mode (live / shadow) is never restored
             data[CONF_MODE] = self.config_entry.options[CONF_MODE]
+        if self._restore_switches_control(data):
+            # 0.90.2 (review): another control or another output comes back as "another control" does – in shadow
+            # mode, so going live runs the checklist again
+            data[CONF_MODE] = MODE_SHADOW
         return data
+
+    def _restore_switches_control(self, data: dict) -> bool:
+        from .readiness import outputs_of
+        now = {**self.config_entry.data, **self.config_entry.options}
+        then = {**self.config_entry.data, **data}
+        return (now.get(CONF_CONTROL) != then.get(CONF_CONTROL)
+                or sorted(outputs_of(now)) != sorted(outputs_of(then)))
 
     async def async_step_restore_confirm(self, user_input=None):
         data = self._restored()
@@ -1362,8 +1373,14 @@ class HcOptionsFlow(OptionsFlow):
         after = {**self.config_entry.data, **data}
         if user_input is not None:
             return await self._commit(data, sd.changes(before, after, defaults=self._defaults()))
+        hu = _lang_of(self) == "hu"
+        note = (("A visszaállítás más vezérlést vagy kimenetet hoz vissza, ezért a példány **árnyék módba kerül**; "
+                 "élesíteni az ellenőrzőlistán át lehet újra.") if hu else
+                ("The restore brings back another control or output, so the instance goes to **shadow mode**; going "
+                 "live again runs the checklist.")) if self._restore_switches_control(data) else \
+            ("Az üzemmód (éles vagy árnyék) nem változik." if hu else "The mode (live or shadow) does not change.")
         return self.async_show_form(step_id="restore_confirm", data_schema=vol.Schema({}),
-                                    description_placeholders=self._changes_placeholders(before, after))
+                                    description_placeholders={**self._changes_placeholders(before, after), "mode_note": note})
 
     # --- 0.89.0: the system's recommendation; 0.89.0: goals instead of parameters ---------------------------------
     def _val(self, key: str, value, lang: str) -> str:

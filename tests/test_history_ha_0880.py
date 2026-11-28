@@ -97,3 +97,23 @@ def test_the_history_label_and_translations(monkeypatch):
         st = json.loads((BASE / "translations" / f"{lang}.json").read_text())["options"]["step"]
         assert {"confirm_changes", "restore", "restore_confirm"} <= set(st) and "restore" in st["init"]["menu_options"]
         assert "{changes}" in st["confirm_changes"]["description"] and "{changes}" in st["restore_confirm"]["description"]
+        assert "{mode_note}" in st["restore_confirm"]["description"]
+
+
+def test_restoring_another_control_goes_to_shadow(monkeypatch):
+    """Review 0.90.1: a restore that brings back another control or output must not come back live."""
+    old = {"at": "2026-11-27T08:00:00+00:00", "options": {"control": "pid", "actuator_entity": "switch.old_relay"},
+           "changed": ["control"]}
+    flow, saved = _setup(monkeypatch, {"mode": "active", "control": "tpi"}, [old])
+    asyncio.run(flow.async_step_init())
+    asyncio.run(flow.async_step_restore())
+    kind, kw = asyncio.run(flow.async_step_restore({"version": "0"}))
+    assert "árnyék módba kerül" in kw["description_placeholders"]["mode_note"]
+    kind, kw = asyncio.run(flow.async_step_restore_confirm({}))
+    assert kw["data"]["mode"] == "shadow" and kw["data"]["control"] == "pid"
+    # the same control and outputs: the mode stays
+    same = {"at": "2026-11-27T08:00:00+00:00", "options": {"target_comfort": 20.0}, "changed": ["target_comfort"]}
+    flow, _ = _setup(monkeypatch, {"mode": "active", "target_comfort": 21.0}, [same])
+    asyncio.run(flow.async_step_init())
+    asyncio.run(flow.async_step_restore({"version": "0"}))
+    assert asyncio.run(flow.async_step_restore_confirm({}))[1]["data"]["mode"] == "active"

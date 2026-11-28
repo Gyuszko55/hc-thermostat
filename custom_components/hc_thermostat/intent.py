@@ -108,7 +108,28 @@ def answer(hass, query: str | None, language: str) -> str:
     parts = [f"{title}: {s['headline']}."] + list(s["lines"][:2])
     if s.get("note"):
         parts.insert(1, s["note"])
-    return _speech(" ".join(parts), lang)
+    return _speech(discreet(" ".join(parts), lang), lang)
+
+
+# 0.90.2 (review): a voice answer may be heard by anyone near a speaker – it does not say whether anybody is home
+DISCREET = {
+    "hu": [(", mert senki sincs otthon.", ": csökkentett cél."), (", mert szabadságon vagytok.", ": csökkentett cél."),
+           ("senki sincs a helyiségben, ezért csökkentve", "csökkentve"), ("senki sincs otthon", "csökkentett cél"),
+           ("szabadságon vagytok", "csökkentett cél"), ("előbeállítás: távol", "csökkentett előbeállítás"),
+           ("előbeállítás: jelen van", "előbeállítás"), ("Távol előbeállítás", "csökkentett előbeállítás"),
+           ("Szabadság előbeállítás", "csökkentett előbeállítás"), ("hazaérkezésig", "a következő változásig")],
+    "en": [(": nobody is home.", ": a reduced target."), (": you are on vacation.", ": a reduced target."),
+           ("nobody is in the room, so it is set back", "set back"), ("nobody is home", "a reduced target"),
+           ("you are on vacation", "a reduced target"), ("preset: away", "a reduced preset"), ("preset: present", "preset"),
+           ("the Away preset", "a reduced preset"), ("the Vacation preset", "a reduced preset"),
+           ("until someone comes home", "until the next change")],
+}
+
+
+def discreet(text: str, language: str) -> str:
+    for a, b in DISCREET["hu" if language == "hu" else "en"]:
+        text = text.replace(a, b)
+    return text
 
 
 class WhyHeatingHandler(intent.IntentHandler):

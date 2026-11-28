@@ -13,7 +13,7 @@ the growth of an energy counter when one is given), booked to the phase at the s
 flows backwards through a cold unit (defrost, frost circulation: the return warmer than the flow) the heat taken off
 the water is the frost loss: flow × (T_in − T_out) × 0.06977 × factor.
 
-SPF = heat given off (the water-side heat meter, core/heat_meter.py) / all the electricity of the same period – the
+SPF = the net heat (given off by the heat meter, core/heat_meter.py, less the frost loss) / all the electricity of the same period – the
 compressor, circulation, defrost and standby together (within what the power meter measures). It is shown only with
 enough coverage (the time a power reading was valid) and electricity; otherwise None, never a nice false number.
 
@@ -87,7 +87,8 @@ def season_of(now: datetime) -> str:
 def spf(t: dict) -> float | None:
     if not t or t["s"] <= 0 or t["covered_s"] / t["s"] < MIN_COVERAGE or t["el_kwh"] < MIN_EL_KWH:
         return None
-    return round(t["heat_kwh"] / t["el_kwh"], 2)
+    # 0.90.2 (review): the net heat – what defrost and frost circulation took back off the water is deducted
+    return round(max(0.0, t["heat_kwh"] - t["loss_kwh"]) / t["el_kwh"], 2)
 
 
 def summary(t: dict, cop: float | None = None) -> dict:
@@ -99,7 +100,8 @@ def summary(t: dict, cop: float | None = None) -> dict:
     by = {p: {"min": round(v["s"] / 60), "el_kwh": round(v["el_kwh"], 3), "loss_kwh": round(v["loss_kwh"], 3)}
           for p, v in t["phases"].items()}
     out = {"spf": spf(t), "coverage_pct": round(100 * t["covered_s"] / t["s"]) if t["s"] > 0 else None,
-           "heat_kwh": round(t["heat_kwh"], 3), "el_kwh": round(el, 3), "frost_loss_kwh": round(t["loss_kwh"], 3),
+           "heat_kwh": round(t["heat_kwh"], 3), "net_heat_kwh": round(max(0.0, t["heat_kwh"] - t["loss_kwh"]), 3),
+           "spf_gross": (round(t["heat_kwh"] / t["el_kwh"], 2) if spf(t) is not None else None), "el_kwh": round(el, 3), "frost_loss_kwh": round(t["loss_kwh"], 3),
            "phases": by}
     if el > 0:
         non = {p: t["phases"][p]["el_kwh"] for p in ("circulation", "defrost", "standby")}

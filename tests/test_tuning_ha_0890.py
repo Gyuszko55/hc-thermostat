@@ -93,7 +93,7 @@ def test_a_goal_shows_a_preview_with_the_estimate_then_saves(monkeypatch):
 
 
 def test_the_check_page_carries_the_advice(monkeypatch):
-    flow, _ = _flow(monkeypatch, {"mode": "active"}, {"days": 7, "starts_day": 30.0, "short_runs_pct": 80})
+    flow, _ = _flow(monkeypatch, {"mode": "active"}, {"days": 7, "starts_day": 60.0, "short_runs_pct": 80})
     th._CACHE.clear()
     kw = asyncio.run(flow.async_step_check())[1]
     assert "Sok rövid menet" in kw["description_placeholders"]["advice"]

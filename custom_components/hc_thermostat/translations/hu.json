@@ -1927,7 +1927,7 @@
       },
       "restore_confirm": {
         "title": "Visszaállítás: {name}",
-        "description": "A visszaállítás ezeket változtatja meg:\n\n{changes}\n\nAz üzemmód (éles vagy árnyék) nem változik. A mostani beállítás is bekerül az előzményekbe, így a visszaállítás is visszavonható. **Küldés** = visszaállítás; az ablak bezárása = semmi nem változik."
+        "description": "A visszaállítás ezeket változtatja meg:\n\n{changes}\n\n{mode_note} A mostani beállítás is bekerül az előzményekbe, így a visszaállítás is visszavonható. **Küldés** = visszaállítás; az ablak bezárása = semmi nem változik."
       },
       "profile": {
         "title": "Ajánlott beállítások: {name}",

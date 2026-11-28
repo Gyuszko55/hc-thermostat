@@ -1927,7 +1927,7 @@
       },
       "restore_confirm": {
         "title": "Restore: {name}",
-        "description": "Restoring changes these:\n\n{changes}\n\nThe mode (live or shadow) does not change. The current setting goes into the history too, so a restore can be undone as well. **Submit** = restore; closing the window = nothing changes."
+        "description": "Restoring changes these:\n\n{changes}\n\n{mode_note} The current setting goes into the history too, so a restore can be undone as well. **Submit** = restore; closing the window = nothing changes."
       },
       "profile": {
         "title": "Recommended settings: {name}",

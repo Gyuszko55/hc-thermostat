@@ -45,7 +45,9 @@ def test_frost_loss_electricity_and_spf():
     assert day["phases"]["heating"]["min"] == 61 and day["phases"]["circulation"]["min"] == 59
     assert abs(day["el_kwh"] - (1.5 + 0.06)) < 0.02
     assert abs(day["frost_loss_kwh"] - 20 * 1 * 0.06977) < 0.03  # ≈ 1.4 kWh taken off the tank
-    assert day["spf"] == round(4.5 / day["el_kwh"], 2) and day["coverage_pct"] == 100
+    # review: the SPF is the net heat – what frost circulation took off the water is deducted
+    assert day["spf"] == round((4.5 - day["frost_loss_kwh"]) / day["el_kwh"], 2) and day["coverage_pct"] == 100
+    assert day["spf_gross"] == round(4.5 / day["el_kwh"], 2) and day["spf_gross"] > day["spf"]
     gap = summary(m.periods["day"][1], cop=3.0)
     assert gap["gap_frost_pct"] == 100 and gap["el_share_pct"]["circulation"] == 4
 

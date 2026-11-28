@@ -61,16 +61,19 @@ def test_expectation_is_a_rough_scale():
 def test_advice_from_the_numbers():
     assert advise({"days": 1.0, "starts_day": 40, "short_runs_pct": 90}, BOILER) == []
     assert advice_text([], "hu", 1.0).startswith("Még kevés az adat")
-    items = advise({"days": 7, "starts_day": 30.4, "short_runs_pct": 70, "cold_h_day": 2.5, "overheated_h_day": 0.4,
+    items = advise({"days": 7, "starts_day": 60.4, "short_runs_pct": 70, "cold_h_day": 2.5, "overheated_h_day": 0.4,
                     "quiet_gaps": 2, "longest_gap_h": 3.25}, BOILER)
     assert [i["id"] for i in items] == ["many_short", "often_cold", "sensor_quiet"]
     text = advice_text(items, "hu", 7)
-    assert "naponta kb. 30 indítás, ezek 70 %-a 5 percnél" in text and "2 alkalommal" in text and "{" not in text
+    assert "naponta kb. 60 indítás, ezek 70 %-a 5 percnél" in text and "2 alkalommal" in text and "{" not in text
     assert advice_text(advise({"days": 7, "starts_day": 10}, BOILER), "en", 7) == "Nothing to do from the last days' numbers."
-    done = advise({"days": 7, "starts_day": 30, "short_runs_pct": 80}, {**BOILER, "cycle_s": 2700.0, "min_on_s": 600.0,
+    done = advise({"days": 7, "starts_day": 60, "short_runs_pct": 80}, {**BOILER, "cycle_s": 2700.0, "min_on_s": 600.0,
                                                                          "min_off_s": 600.0})
     assert done[0]["id"] == "many_short_set" and "goal" not in done[0]
     assert "már be van állítva" in advice_text(done, "hu", 7) and "5 percnél" in advice_text(done, "hu", 7)
+    # review: at the recommended timing, 30 starts a day of short runs is TPI as designed; a shorter cycle is a choice
+    assert advise({"days": 7, "starts_day": 30, "short_runs_pct": 90}, BOILER) == []
+    assert advise({"days": 7, "starts_day": 80, "short_runs_pct": 90}, {**BOILER, "cycle_s": 600.0}) == []
     hot = advise({"days": 3, "overheated_h_day": 3.25}, BOILER)
     assert hot[0]["id"] == "often_hot" and hot[0]["goal"] == "thriftier"
     assert "átlagosan 3,2 órát" in advice_text(hot, "hu", 3)

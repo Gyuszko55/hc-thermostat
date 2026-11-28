@@ -69,7 +69,7 @@ let C = {
 let HVAC = "heat";          // heat | cool (cool only with src "hp")
 let TOKEN = "";
 let REV = 0;                // +1 on every settings change, so a second writer (HC, the web page) sees a change
-let SV = "0.82.7";          // the script's version; its web set-up comes from the same release (0.82.2: not @main)
+let SV = "0.90.2";          // the script's version; its web set-up comes from the same release (0.82.2: not @main)
 let UI_SRC = "https://cdn.jsdelivr.net/gh/Gyuszko55/hc-thermostat@v" + SV + "/guard/shelly/hc_lite_ui.js";
 let MODE = "auto";          // auto | away | off
 let HOLD = null;            // {sp: 21.5, until: unixtime | -1 (next program change), at: "day"|"night", p: preset, s: who}
@@ -244,8 +244,12 @@ function tempId() {
   if (st.tid_for !== C.sensor_id || up() - st.tid_t >= 300) { // checked again every 5 minutes (a pairing may change)
     st.tid_for = C.sensor_id; st.tid_t = up(); st.tid = C.sensor_id; st.swarn = false;
     if (!isObj(C.sensor_id, 69, 2)) {
+      // 0.90.2 (review): the set id is not a thermometer (a fresh pairing renumbers) - take another one only when
+      // the relay holds exactly one; with several (an outdoor one too) a wrong pick would heat on - no reading then
       st.swarn = true; st.tid = -1;
-      for (let i = 200; i < 230 && st.tid < 0; i++) if (isObj(i, 69, 2)) st.tid = i;
+      let n = 0, one = -1;
+      for (let i = 200; i < 230; i++) if (isObj(i, 69, 2)) { n++; one = i; }
+      if (n === 1) st.tid = one;
     }
   }
   return st.tid;

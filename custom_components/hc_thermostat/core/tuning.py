@@ -163,7 +163,13 @@ def advise(stats: Mapping[str, Any] | None, conf: Mapping[str, Any]) -> list[dic
         return [{"id": "sensor_quiet", "args": {"gaps": int(gaps), "hours": round(stats.get("longest_gap_h") or 0, 1)},
                  "step": "sensors"}] if gaps else []
     starts, short = stats.get("starts_day"), stats.get("short_runs_pct")
-    if pwm and starts is not None and starts > 24 and (short or 0) >= 50:
+    rec_t = default_timing(conf.get("system") or "", conf.get("heat_source"))
+    # 0.90.2 (review): short runs at low demand are TPI working as designed – only a real excess counts (over half
+    # of what the recommended cycle could start at most a day), and a cycle set shorter than recommended (the
+    # "steadier" goal) is a choice the advice does not argue with
+    many = 0.5 * 86400 / rec_t["cycle_s"]
+    if pwm and starts is not None and starts > many and (short or 0) >= 50 \
+            and float(eff.get("cycle_s") or 0) >= rec_t["cycle_s"]:
         # 0.89.3: "short" is measured against the system's recommended shortest run (the past runs were made under
         # the settings of then), and once "fewer switching" is set it only says the effect is still to come
         rec_on = default_timing(conf.get("system") or "", conf.get("heat_source"))["min_on_s"]

@@ -111,3 +111,10 @@ def test_0871_starting_follows_the_ha_start(monkeypatch):
     room = {"reason": "follow", "temperature": None, "target": 21.0, "heating": False, "enabled": True}
     hass = SimpleNamespace(data={coord.HA_STARTED: now}, config=SimpleNamespace(language="hu"))
     assert climate._room_summary(room, True, hass)["summary_headline"] == "Vár"
+
+
+def test_the_voice_answer_does_not_tell_whether_anybody_is_home():
+    """Review 0.90.1: the spoken answer leaves presence out."""
+    t = hc_intent.discreet("Kazán HC: Nem fűt. A cél 17 °C, mert senki sincs otthon. Komfort hazaérkezésig.", "hu")
+    assert "otthon" not in t and "hazaérkezés" not in t and "csökkentett cél" in t
+    assert "nobody" not in hc_intent.discreet("The target is 17 °C: nobody is home.", "en")

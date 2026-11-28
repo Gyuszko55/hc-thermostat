@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.90.2 – 2026-11-28
+
+From an outside review of 0.90.1:
+
+- **Restoring an earlier setting** that brings back another control or another output (relay, external thermostat,
+  flow setpoint, TRV heads) puts the instance in shadow mode, as "another device drives the heating" does – going live
+  runs the checklist again. The comparison page says so.
+- **SPF from the net heat:** what defrost and frost circulation took back off the water is deducted; the gross
+  figure stays as an attribute (`spf_gross`, `net_heat_kwh`).
+- **HC Lite** (relay script 0.90.2): when the set thermometer is gone (a fresh pairing renumbers), the relay takes
+  another one only if it holds exactly one; with several (an outdoor one too) it has no reading rather than a wrong
+  one. Upload the script again (`guard/upload_shelly.py <ip> --lite`) to get it.
+- **"Many short runs"** only for a real excess (over half of what the recommended cycle could start a day) – short
+  runs at low demand are TPI working as designed – and not when the cycle was set shorter on purpose ("steadier").
+- **Assist** does not tell whether anybody is home: the spoken answer says "a reduced target" instead of away /
+  vacation / until someone comes home (the info panel and the card keep the exact words).
+
 ## 0.90.1 – 2026-11-28
 
 - **One drawing kit for the hydraulic diagram.** A house without a buffer tank (a boiler with its rooms, air
