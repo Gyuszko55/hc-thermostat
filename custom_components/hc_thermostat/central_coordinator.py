@@ -26,7 +26,9 @@ from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
 
+from .calls import call_service  # 0.93.1: a time limit on every output write
 from .const import CONF_BOILER, CONF_FLOW, CONF_MODE, CONF_PUMP, CONF_ZONES, DOMAIN, MODE_ACTIVE, MODE_SHADOW
+from .core.output_guard import snap_number
 from .core.central import CentralBoiler, CentralConfig, CentralDecision, ZoneState, feedback_open
 from .executor import KeepAlive
 from .failsafe import StepFailsafe
@@ -211,6 +213,7 @@ class CentralCoordinator(DataUpdateCoordinator[CentralDecision]):
             value = float(state.attributes.get("min", 0) or 0)
         else:  # 0.45.0: a flow setpoint number in °F gets °F
             value = from_c(value, state.attributes.get("unit_of_measurement"))
+        value = snap_number(state.attributes, value)  # 0.93.1 (review): on the entity's step, as it will show it
         # 0.92.0 (audit HC-024): compared with what the entity shows now, not only with HC's last write – a setpoint
         # changed by hand or by the boiler is written back (tenths are still not chased)
         try:
@@ -221,7 +224,7 @@ class CentralCoordinator(DataUpdateCoordinator[CentralDecision]):
             self._last_flow = value
             return
         try:
-            await self.hass.services.async_call(flow.split(".", 1)[0], "set_value", {"entity_id": flow, "value": value}, blocking=True)
+            await call_service(self.hass, flow.split(".", 1)[0], "set_value", {"entity_id": flow, "value": value}, blocking=True)
             self._last_flow = value
             self.flow_error = None
         except Exception as err:  # A failed call must not stop the next decision.
@@ -237,7 +240,7 @@ class CentralCoordinator(DataUpdateCoordinator[CentralDecision]):
         want = "on" if on else "off"
         if state.state != want:
             try:
-                await self.hass.services.async_call("homeassistant", f"turn_{want}", {"entity_id": pump}, blocking=True)
+                await call_service(self.hass, "homeassistant", f"turn_{want}", {"entity_id": pump}, blocking=True)
             except Exception:  # A failed call must not stop the next decision.
                 _LOGGER.exception("Could not switch the pump")
 
@@ -260,7 +263,7 @@ class CentralCoordinator(DataUpdateCoordinator[CentralDecision]):
         want = "on" if on else "off"
         if state.state != want or (on and self.keep_alive.due(now)):
             try:
-                await self.hass.services.async_call("homeassistant", f"turn_{want}", {"entity_id": boiler}, blocking=True)
+                await call_service(self.hass, "homeassistant", f"turn_{want}", {"entity_id": boiler}, blocking=True)
                 if on:
                     self.keep_alive.sent(now)
             except Exception as err:  # A failed call must not stop the next decision.

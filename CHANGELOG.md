@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.93.1 – 2026-11-29
+
+**Fixes from an external review of v0.93.0.**
+
+- **Flow setpoints on the entity's step.** Since 0.92.0 HC compares the flow setpoint with what the entity shows; an
+  entity on whole degrees showed 46 for a 45.5 °C target (or 45 for 45.7 when it truncates), and HC wrote it again
+  every 30 s. The target is now put on the entity's own step and within its min / max before it is compared and
+  written – for the heating curve (executor) and the central modulating boiler alike (one write instead of 20 in
+  20 steps).
+- **The safety input wakes every instance at once – really.** The state listener of the shared safety latch was not
+  marked as an event-loop callback, so Home Assistant ran it in a worker thread, where creating the refresh tasks
+  failed: the stop still came, but at the next 30 s step instead of at once (0.92.1, HC-125). Now `@callback`.
+- **A time limit on every output write.** A service call that never answers (a stuck integration) held the whole
+  decision step. Relay, flow, boiler, pump, buffer, managed thermostat and TRV writes now give up after 15 s: a failed
+  write as any other (fault sensor, Repairs), and the next step tries again (`calls.py`).
+- **HC Lite:** the web page's program over http only from a real private address (10.x, 172.16–31.x, 192.168.x) or a
+  `.local` name – not a host name that starts with "10." and not all of 172. The script's version is 0.93.1.
+- Kept: the local guard (`hc_guard.js`) still takes no reading whose age it cannot tell (no time sync) – the cautious
+  way on the relay that switches the boiler (0.78.2).
+
 ## 0.93.0 – 2026-11-29
 
 **The energy rating, building and system apart (ideas from a fellow member's Energetics Monitor).**

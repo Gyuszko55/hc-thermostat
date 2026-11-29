@@ -6,6 +6,7 @@ from __future__ import annotations
 from datetime import datetime
 import logging
 
+from homeassistant.core import callback
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
@@ -61,6 +62,7 @@ class SafetyHub:
         except Exception:  # noqa: BLE001 – without the event the 30 s step still checks
             _LOGGER.debug("Could not listen to the safety inputs", exc_info=True)
 
+    @callback  # 0.93.1 (review): in the event loop – unmarked, HA ran it in a worker thread and async_create_task failed there
     def _changed(self, event) -> None:
         new = event.data.get("new_state")
         if new is None or new.state not in ALARM_STATES:

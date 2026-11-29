@@ -14,6 +14,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
 
+from .calls import call_service  # 0.93.1: a time limit on every output write
 from .failsafe import log_failure
 from .const import (
     CONF_ACTUATOR, CONF_KEEP_ALIVE_SCRIPT, CONF_BOILER_LIMIT, CONF_BOILER_PRICE, CONF_BOILER_PRICE_MANUAL, CONF_COP_HIGH, CONF_COP_LOW,
@@ -1433,7 +1434,7 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
                     before = getattr(wl, "_last", {}).get(head)
                     wl.note(head, value, dt_util.utcnow())
                     noted = True
-                    await self.hass.services.async_call("climate", "set_temperature",
+                    await call_service(self.hass, "climate", "set_temperature",
                                                         {"entity_id": head, "temperature": value}, blocking=True)
                     self.trv_targets.written(head, plan.target, room_base, now)
                 except Exception:  # A head that does not answer must not stop the next decision.
@@ -1515,7 +1516,7 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
                 on = next((o for o in self._EXT_ON if o in opts), None)
                 # offline: the head goes back by itself on the next value – no select written every cycle
                 if on is not None and st.state not in (on, self._EXT_OFFLINE):
-                    await self.hass.services.async_call(sel.split(".", 1)[0], "select_option",
+                    await call_service(self.hass, sel.split(".", 1)[0], "select_option",
                                                         {"entity_id": sel, "option": on}, blocking=True)
                     switched = True
             value = round(float(temp), 1)
@@ -1524,7 +1525,7 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
             if (prev is not None and round(abs(prev[1] - value), 1) < 0.1
                     and (now - prev[0]).total_seconds() < self.EXT_EVERY_S):
                 return switched
-            await self.hass.services.async_call(num.split(".", 1)[0], "set_value", {"entity_id": num, "value": value},
+            await call_service(self.hass, num.split(".", 1)[0], "set_value", {"entity_id": num, "value": value},
                                                 blocking=True)
             last[head] = (now, value)
         except Exception:  # noqa: BLE001 – a head that does not answer must not stop the next decision

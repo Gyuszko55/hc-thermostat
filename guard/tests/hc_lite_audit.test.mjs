@@ -47,3 +47,19 @@ test("HC-097: the web page's program only from https, or http on the home networ
   post(s, { ui_src: "http://192.168.1.10:8123/local/hc_lite_ui.js" });
   assert.match(String(page()), /192\.168\.1\.10/);
 });
+
+test("0.93.1: http only from a real private address – not a host name that starts with 10., not all of 172", () => {
+  const s = sim();
+  s.setTemp(20.0); s.run(20);
+  const page = () => String(s.http("GET", { query: "page=1" }).body);
+  post(s, { ui_src: "http://10.example.com/x.js" });
+  assert.doesNotMatch(page(), /10\.example/);
+  post(s, { ui_src: "http://172.67.1.1/x.js" });
+  assert.doesNotMatch(page(), /172\.67/);
+  post(s, { ui_src: "http://172.20.0.5/x.js" });
+  assert.match(page(), /172\.20\.0\.5/);
+  post(s, { ui_src: "http://10.0.0.9:8123/local/x.js" });
+  assert.match(page(), /10\.0\.0\.9/);
+  post(s, { ui_src: "http://hc.local/x.js" });
+  assert.match(page(), /hc\.local/);
+});

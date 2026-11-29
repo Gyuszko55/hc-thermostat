@@ -18,6 +18,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
 
+from .calls import call_service  # 0.93.1: a time limit on every output write
 from .const import (CONF_BOILER, CONF_BUFFER_BOTTOM, CONF_BUFFER_CHARGE, CONF_BUFFER_LOWER, CONF_BUFFER_TOP,
                     CONF_BUFFER_UPPER, CONF_MODE, CONF_ZONES, DOMAIN, MODE_ACTIVE, MODE_SHADOW)
 from .core.buffer import BufferCharger, BufferConfig, BufferDecision, fresh
@@ -180,7 +181,7 @@ class BufferCoordinator(DataUpdateCoordinator[BufferDecision]):
         want = "on" if on else "off"
         if state.state != want:
             try:
-                await self.hass.services.async_call("homeassistant", f"turn_{want}", {"entity_id": source}, blocking=True)
+                await call_service(self.hass, "homeassistant", f"turn_{want}", {"entity_id": source}, blocking=True)
             except Exception as err:  # A failed call must not stop the next decision.
                 if getattr(self, "_src_streak", 0) == 0:
                     _LOGGER.exception("Could not switch the buffer's heat source")

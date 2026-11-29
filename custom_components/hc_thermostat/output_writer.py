@@ -10,6 +10,7 @@ import logging
 from homeassistant.components import persistent_notification as pn
 from homeassistant.helpers import issue_registry as ir
 
+from .calls import call_service  # 0.93.1: a time limit on every output write
 from .core.output_guard import MODES, OutputGuard, effective, round_target
 from .const import DOMAIN
 from .units import CELSIUS, climate_temp_c, from_c, state_value_c, system_unit, to_c
@@ -108,17 +109,17 @@ class OutputWriter:
                 mode = "off" if want < 0.5 else self._heat_mode(state)
                 if mode is None:
                     raise ValueError(f"{eid} has no heating mode (heat / heat_cool / auto): not switched on")
-                await hass.services.async_call("climate", "set_hvac_mode", {"entity_id": eid, "hvac_mode": mode}, blocking=True)
+                await call_service(hass, "climate", "set_hvac_mode", {"entity_id": eid, "hvac_mode": mode}, blocking=True)
             else:
-                await hass.services.async_call("homeassistant", "turn_on" if want >= 0.5 else "turn_off", {"entity_id": eid}, blocking=True)
+                await call_service(hass, "homeassistant", "turn_on" if want >= 0.5 else "turn_off", {"entity_id": eid}, blocking=True)
             return
         if dom == "climate":
             value = self._climate_value(state, want)
-            await hass.services.async_call("climate", "set_temperature", {"entity_id": eid, "temperature": value}, blocking=True)
+            await call_service(hass, "climate", "set_temperature", {"entity_id": eid, "temperature": value}, blocking=True)
             self.sent = value
             return
         value = self._number_value(state, want)
-        await hass.services.async_call(dom, "set_value", {"entity_id": eid, "value": value}, blocking=True)
+        await call_service(hass, dom, "set_value", {"entity_id": eid, "value": value}, blocking=True)
         self.sent = value
 
     async def apply(self, now: datetime, want: float | bool | None, writing: bool, uptime_s: float,

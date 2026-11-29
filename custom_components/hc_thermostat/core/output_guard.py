@@ -201,3 +201,17 @@ def round_target(value: float, step: float, mode: str = "device") -> float:
     if mode in ("half_up", "whole_up"):
         return round(math.ceil(round(value / step, 6)) * step, 3)
     return round(round(value / step) * step, 3)
+
+
+def snap_number(attrs: dict, value: float) -> float:
+    """0.93.1 (review): a number setpoint as the entity can hold it – on its own step (to the nearest), within its
+    min / max. HC compares and writes this, so a device on whole degrees is not rewritten every step for 45.5 °C."""
+    step = attrs.get("step")
+    step = float(step) if isinstance(step, (int, float)) and step > 0 else 0.0
+    value = round_target(float(value), step, "device")
+    lo, hi = attrs.get("min"), attrs.get("max")
+    if isinstance(lo, (int, float)):
+        value = max(float(lo), value)
+    if isinstance(hi, (int, float)):
+        value = min(float(hi), value)
+    return value

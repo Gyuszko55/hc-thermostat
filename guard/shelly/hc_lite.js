@@ -69,7 +69,7 @@ let C = {
 let HVAC = "heat";          // heat | cool (cool only with src "hp")
 let TOKEN = "";
 let REV = 0;                // +1 on every settings change, so a second writer (HC, the web page) sees a change
-let SV = "0.93.0";          // the script's version; its web set-up comes from the same release (0.82.2: not @main)
+let SV = "0.93.1";          // the script's version; its web set-up comes from the same release (0.82.2: not @main)
 let UI_SRC = "https://cdn.jsdelivr.net/gh/Gyuszko55/hc-thermostat@v" + SV + "/guard/shelly/hc_lite_ui.js";
 let MODE = "auto";          // auto | away | off
 let HOLD = null;            // {sp: 21.5, until: unixtime | -1 (next program change), at: "day"|"night", p: preset, s: who}
@@ -286,8 +286,18 @@ function uiSrcOk(u) {
   if (u.indexOf("https://") === 0) return true;
   if (u.indexOf("http://") !== 0) return false;
   let h = u.slice(7).split("/")[0].split(":")[0];
-  return h.indexOf("192.168.") === 0 || h.indexOf("10.") === 0 || h.indexOf("172.") === 0 ||
-    (h.length > 6 && h.slice(h.length - 6) === ".local");
+  if (h.length > 6 && h.slice(h.length - 6) === ".local") return true;
+  // 0.93.1 (review): only a real private address: 10.x, 172.16-31.x, 192.168.x (not "10.example.com", not all of 172)
+  let p = h.split(".");
+  if (p.length !== 4) return false;
+  let n = [];
+  for (let i = 0; i < 4; i++) {
+    if (p[i].length < 1 || p[i].length > 3) return false;
+    for (let j = 0; j < p[i].length; j++) { let c = p[i].charCodeAt(j); if (c < 48 || c > 57) return false; }
+    n.push(Number(p[i]));
+    if (n[i] > 255) return false;
+  }
+  return n[0] === 10 || (n[0] === 172 && n[1] >= 16 && n[1] <= 31) || (n[0] === 192 && n[1] === 168);
 }
 
 function swDone(on, prev) {

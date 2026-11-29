@@ -8,10 +8,12 @@ from typing import Any
 
 from homeassistant.util import dt as dt_util
 
+from .calls import call_service  # 0.93.1: a time limit on every output write
 from .const import DOMAIN, MODE_ACTIVE
 from .core.adapters import GenericAdapter, adapter_for
 from .core.fancoil import fan_at_level, fan_level
 from .core.model import Decision, Reason
+from .core.output_guard import snap_number
 from .core.target_source import WriteLog
 from .units import CELSIUS, from_c, system_unit, to_c
 
@@ -121,11 +123,11 @@ class Executor:
             # review): the relay goes ON only through the script, run to its end (a failing script is a failed relay
             # part, not a relay switched on without its timer)
             if state.state != want or self.keep_alive.due(decision.now):
-                await self._hass.services.async_call("script", self._keep_script.split(".", 1)[1], {}, blocking=True)
+                await call_service(self._hass, "script", self._keep_script.split(".", 1)[1], {}, blocking=True)
                 self.keep_alive.sent(decision.now)
             return
         if state.state != want or (want == "on" and self.keep_alive.due(decision.now)):
-            await self._hass.services.async_call(
+            await call_service(self._hass, 
                 "homeassistant", f"turn_{want}", {"entity_id": self._actuator}, blocking=True
             )
             if want == "on":
@@ -167,7 +169,7 @@ class Executor:
             before = getattr(log, "_modes", {}).get(self._external)
             log.note_mode(self._external, hvac, now)
             try:
-                await self._hass.services.async_call(
+                await call_service(self._hass, 
                     "climate", "set_hvac_mode", {"entity_id": self._external, "hvac_mode": hvac}, blocking=True
                 )
             except Exception:
@@ -178,7 +180,7 @@ class Executor:
             before = getattr(log, "_last", {}).get(self._external)
             log.note(self._external, to_c(target, unit), now)  # the followers compare in °C
             try:
-                await self._hass.services.async_call(
+                await call_service(self._hass, 
                     "climate", "set_temperature", {"entity_id": self._external, "temperature": target}, blocking=True
                 )
             except Exception:
@@ -197,12 +199,12 @@ class Executor:
         pct = int(details["fan_pct"])
         if pct <= 0:
             if state.state != "off":
-                await self._hass.services.async_call("fan", "turn_off", {"entity_id": self._fan}, blocking=True)
+                await call_service(self._hass, "fan", "turn_off", {"entity_id": self._fan}, blocking=True)
             return
         step = state.attributes.get("percentage_step")
         level, pct = fan_level(pct, step if isinstance(step, (int, float)) else None)
         if state.state != "on" or not fan_at_level(state.attributes.get("percentage"), level, step if isinstance(step, (int, float)) else None):
-            await self._hass.services.async_call("fan", "set_percentage", {"entity_id": self._fan, "percentage": pct}, blocking=True)
+            await call_service(self._hass, "fan", "set_percentage", {"entity_id": self._fan, "percentage": pct}, blocking=True)
 
     async def _apply_discharge(self, decision: Decision) -> None:
         """Storage heater: the discharge fan / damper follows the decision."""
@@ -212,7 +214,7 @@ class Executor:
         state = self._hass.states.get(self._discharge)
         want = "on" if details["discharge"] else "off"
         if state is not None and state.state in ("on", "off") and state.state != want:
-            await self._hass.services.async_call("homeassistant", f"turn_{want}", {"entity_id": self._discharge}, blocking=True)
+            await call_service(self._hass, "homeassistant", f"turn_{want}", {"entity_id": self._discharge}, blocking=True)
 
     async def _apply_cool_mode(self, decision: Decision) -> None:
         """Floor cooling: the heat pump's cooling switch is on all summer while the instance cools (or may)."""
@@ -221,7 +223,7 @@ class Executor:
         state = self._hass.states.get(self._cool_mode)
         want = "on" if (decision.details or {}).get("mode") == "cool" else "off"
         if state is not None and state.state in ("on", "off") and state.state != want:
-            await self._hass.services.async_call("homeassistant", f"turn_{want}", {"entity_id": self._cool_mode}, blocking=True)
+            await call_service(self._hass, "homeassistant", f"turn_{want}", {"entity_id": self._cool_mode}, blocking=True)
 
     async def _apply_flow(self, decision: Decision) -> None:
         """Heating curve (EXPERIMENTAL): write the flow setpoint; off = the enable switch off, or the lowest value."""
@@ -229,7 +231,7 @@ class Executor:
             state = self._hass.states.get(self._enable)
             want = "on" if decision.output else "off"
             if state is not None and state.state in ("on", "off") and state.state != want:
-                await self._hass.services.async_call("homeassistant", f"turn_{want}", {"entity_id": self._enable}, blocking=True)
+                await call_service(self._hass, "homeassistant", f"turn_{want}", {"entity_id": self._enable}, blocking=True)
         cooling = (decision.details or {}).get("mode") == "cool"
         entity = self._cool_flow if cooling and self._cool_flow else self._flow
         state = self._hass.states.get(entity)
@@ -245,6 +247,7 @@ class Executor:
                 value = float(state.attributes.get("max", 30) or 30)
             else:
                 value = float(state.attributes.get("min", 0) or 0)  # no enable switch: the lowest setpoint means off
+        value = snap_number(state.attributes, value)  # 0.93.1 (review): on the entity's step, as it will show it
         try:  # 0.92.0 (audit HC-024): against what the entity shows now – a setpoint changed elsewhere is written back
             shown = float(state.state)
         except (TypeError, ValueError):
@@ -254,5 +257,5 @@ class Executor:
             self._last_flow = value
             return  # do not chase tenths
         domain = entity.split(".", 1)[0]
-        await self._hass.services.async_call(domain, "set_value", {"entity_id": entity, "value": value}, blocking=True)
+        await call_service(self._hass, domain, "set_value", {"entity_id": entity, "value": value}, blocking=True)
         self._last_flow = value
