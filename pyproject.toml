@@ -8,7 +8,7 @@ build-backend = "setuptools.build_meta"
 name = "hc-core"
 dynamic = ["version"]
 description = "HC Thermostat's heating decision core – runs with or without Home Assistant"
-readme = "docs/hc-core.md"
+readme = "HC_CORE.md"  # 0.92.0 (audit HC-001): at the root, so the public tree has it
 requires-python = ">=3.12"
 license = "AGPL-3.0-only"
 license-files = ["LICENSE", "NOTICE"]

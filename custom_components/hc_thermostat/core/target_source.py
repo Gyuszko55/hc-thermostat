@@ -35,6 +35,15 @@ class WriteLog:
     def note(self, entity: str, value: float, now: datetime) -> None:
         self._last[entity] = (float(value), now)
 
+    def take_back(self, entity: str, previous: tuple | None, mode: bool = False) -> None:
+        """0.92.1 (audit HC-106): a write that failed is not HC's – its note goes back to what was there before (noted
+        before the call, so the change the call causes is never taken for someone else's)."""
+        store = self._modes if mode else self._last
+        if previous is None:
+            store.pop(entity, None)
+        else:
+            store[entity] = previous
+
     def stamp(self, entity: str) -> datetime | None:
         """When the last setpoint was written to this entity (a follower that has seen that write's echo once)."""
         rec = self._last.get(entity)

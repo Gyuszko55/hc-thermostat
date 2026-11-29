@@ -140,6 +140,8 @@ def test_0850_settings_far_from_the_recommended_values_warn():
              "min_on_s": 900, "min_off_s": 900, "floor": True, "floor_limit": 31.0, "curve": True, "flow_max": 50}
     assert [i.id for i in setting_risks(floor)] == ["risk_floor_limit", "risk_flow_max"]  # 1500 s: above 1200 on a floor
     assert [i.id for i in setting_risks({**floor, "cycle_s": 1000})][0] == "risk_cycle_s"
+    # 0.92.0 (audit HC-064): a minimum run longer than the cycle blocks going live
+    assert [(i.id, i.level) for i in setting_risks({**fine, "cycle_s": 600, "min_on_s": 900})][0] == ("cycle_min_on", BLOCK)
     assert [i.id for i in setting_risks({**floor, "electric_floor": True, "floor_limit": 28.0, "flow_max": 40,
                                                "rec": {"cycle_s": 1800.0, "min_on_s": 300.0, "min_off_s": 300.0}})] == ["risk_floor_limit"]
     hp = {"heat_pump": True, "hp_min_on_s": 300, "hp_min_off_s": 600, "guard": True, "guard_every_s": 60, "guard_ttl_s": 90}

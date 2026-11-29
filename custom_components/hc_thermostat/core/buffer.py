@@ -20,6 +20,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import datetime
 
+from .clock import rebase, parse_dt
+
 
 @dataclass
 class BufferConfig:
@@ -64,6 +66,9 @@ class BufferCharger:
     def step(self, now: datetime, top: float | None, bottom: float | None, asking: tuple = (),
              zones_given: bool = False) -> BufferDecision:
         cfg = self.cfg
+        # 0.92.1 (audit HC-118): a clock set back – a switch time in the future would hold a charge past its maximum
+        # or keep a needed charge waiting; as the other controllers, it is rebased (an off waits its pause again)
+        self.last_change = rebase(now, self.last_change, self.output, 0.0)
         since = (now - self.last_change).total_seconds() if self.last_change else None
         done = lambda reason: BufferDecision(now, self.output, reason, top, bottom, tuple(asking),  # noqa: E731
                                              {"buffer_on": cfg.buffer_on, "buffer_off": cfg.buffer_off})
@@ -85,7 +90,10 @@ class BufferCharger:
         if self.output:
             return done("charging")  # until full
         if top > cfg.buffer_on:
-            self.timed_out = False
+            # 0.92.1 (audit HC-170): a timed-out charge keeps its pause even when the top reads warm meanwhile – the
+            # pause is what the timeout asked for (frost too waits it out)
+            if not (self.timed_out and since is not None and since < cfg.buffer_min_off_s):
+                self.timed_out = False
             return done("ready")
         if self.timed_out and since is not None and since < cfg.buffer_min_off_s:
             return done("max_charge")
@@ -104,4 +112,7 @@ class BufferCharger:
     def restore(self, data: dict) -> None:
         self.output = bool(data.get("output", False))
         self.timed_out = bool(data.get("timed_out", False))
-        self.last_change = datetime.fromisoformat(data["last_change"]) if data.get("last_change") else None
+        try:  # 0.92.1 (audit HC-176): a damaged time starts from a clean state, it does not stop the setup
+            self.last_change = parse_dt(data.get("last_change"))
+        except (TypeError, ValueError):
+            self.last_change = None

@@ -15,6 +15,9 @@ from datetime import datetime
 
 ALARM_STATES = ("on", "open", "detected", "wet", "triggered")
 UNKNOWN_STATES = ("unavailable", "unknown", None)
+# 0.92.1 (audit HC-131): the states that mean "quiet"; anything else (an odd state of a custom integration) is no
+# reading – it does not trip, but it keeps the acknowledgement back and is reported, as an unavailable input
+CLEAR_STATES = ("off", "closed", "clear", "dry", "idle", "not_detected", "safe", "ok")
 UNKNOWN_REPORT_S = 600.0  # 0.78.2: an input without a reading this long is a Repairs entry
 
 
@@ -32,7 +35,8 @@ class SafetyLatch:
     def check(self, now: datetime, states: dict[str, str | None]) -> bool:
         """Reads every watched input; trips (and stays tripped) on any alarm. Returns whether the stop holds."""
         self.alarms = sorted(e for e, s in states.items() if s in ALARM_STATES)
-        self.unknown = sorted(e for e, s in states.items() if s in UNKNOWN_STATES)
+        self.unknown = sorted(e for e, s in states.items() if s in UNKNOWN_STATES
+                              or (s not in ALARM_STATES and s not in CLEAR_STATES))
         self.unknown_since = {e: self.unknown_since.get(e, now) for e in self.unknown}
         if self.alarms:
             if not self.tripped:
@@ -66,11 +70,14 @@ class SafetyLatch:
     def restore(self, data: dict | None) -> None:
         if not data:
             return
+        if not isinstance(data, dict):  # 0.92.1 (audit HC-126): a record of another shape is a broken one – safe side
+            self.tripped = True
+            return
         try:
             self.tripped = bool(data.get("tripped"))
             self.since = datetime.fromisoformat(data["since"]) if data.get("since") else None
             self.by = [str(x) for x in data.get("by") or []]
             self.cleared_at = datetime.fromisoformat(data["cleared_at"]) if data.get("cleared_at") else None
             self.cleared_by = data.get("cleared_by")
-        except (TypeError, ValueError, KeyError):
+        except (TypeError, ValueError, KeyError, AttributeError):
             self.tripped = True  # a broken record: stay on the safe side until acknowledged

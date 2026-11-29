@@ -316,7 +316,12 @@ def _options_flow(options, data=None):
     return flow
 
 
-def test_options_start_with_a_menu_and_go_live_only_switches_the_mode():
+def test_options_start_with_a_menu_and_go_live_only_switches_the_mode(monkeypatch):
+    rd = importlib.import_module("hc_thermostat.readiness")
+
+    async def ready(*a, **k):  # 0.92.0: the checklist must run and pass (fail closed)
+        return {"ready": True, "items": []}
+    monkeypatch.setattr(rd, "async_check", ready)
     flow = _options_flow({"mode": "shadow", "target_home": 21.5})
     kind, kw = asyncio.run(flow.async_step_init())
     assert kind == "menu" and kw["menu_options"] == ["targets", "presets", "check", "sensors", "rooms", "goal", "profile", "settings", "change_control", "go_live"]  # 0.86.0: by task

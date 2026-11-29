@@ -203,7 +203,11 @@ def group_by_room(hass, entity_ids: list[str]) -> dict[str, list[str]]:
 
 
 def room_value(values: list[float]) -> float | None:
-    """A room's thermometer group: the mean of the available ones (0.43.0; before: the median)."""
+    """A room's thermometer group: the mean of the available ones (0.43.0; before: the median). 0.92.0 (audit
+    HC-051): with three or more, one far from the others (over 3 °C from their median) is left out of the mean."""
+    if len(values) >= 3:
+        mid = statistics.median(values)
+        values = [v for v in values if abs(v - mid) <= 3.0] or values
     return statistics.fmean(values) if values else None
 
 

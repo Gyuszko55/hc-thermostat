@@ -26,7 +26,7 @@ from .const import (CONF_ACTUATOR, CONF_BOILER, CONF_BUFFER_BOTTOM, CONF_BUFFER_
 from .core.readiness import EntityFact, Facts, evaluate, render
 
 _LOGGER = logging.getLogger(__name__)
-_UNAVAILABLE = ("unavailable",)
+_UNAVAILABLE = ("unavailable", "unknown")  # 0.92.0 (audit HC-033): an entity without a state yet is not ready
 _NO_WATCH: dict = {}
 _HP_OUTS = (CONF_HP_TARGET_OUT, CONF_HP_SWITCH, CONF_HP_DEMAND_OUT, CONF_HP_SUMMER_OUT, CONF_HP_EXERCISE_OUT)
 
@@ -156,14 +156,18 @@ def _entity_fact(hass, key: str, entity_id: str, kind: str, now: datetime, probl
                       problem=problems.get(entity_id))
 
 
-def _hc_conflicts(hass, entry_id: str | None, outs: list[tuple[str, str]]) -> list[tuple[str, str]]:
+def _hc_conflicts(hass, entry_id: str | None, outs: list[tuple[str, str]], conf: dict | None = None) -> list[tuple[str, str]]:
     mine = {e for _, e in outs}
+    zones = set(_list((conf or {}).get(CONF_ZONES))) if (conf or {}).get(CONF_ROLE) == "central" else set()
     found: list[tuple[str, str]] = []
     for other in hass.config_entries.async_entries(DOMAIN):
         if other.entry_id == entry_id:
             continue
-        theirs = {e for _, e in outputs_of({**other.data, **other.options})}
+        oc = {**other.data, **other.options}
+        theirs = {e for _, e in outputs_of(oc)}
         found += [(e, other.title) for e in sorted(mine & theirs)]
+        if zones and oc.get(CONF_ROLE) == "central":  # 0.92.0 (audit HC-077): a zone belongs to one central boiler
+            found += [(e, other.title) for e in sorted(zones & set(_list(oc.get(CONF_ZONES))))]
     return found
 
 
@@ -218,7 +222,7 @@ def static_check(hass, conf: dict, lang: str | None = None, entry_id: str | None
     ents = [_entity_fact(hass, k, e, kind, now, {}) for k, e, kind in inputs_of(conf)]  # no age: nothing ran yet
     ents += [_entity_fact(hass, k, e, _out_kind(k), now, {}) for k, e in outs]
     facts = Facts(role=conf.get(CONF_ROLE, "standalone"), control=conf.get(CONF_CONTROL), entities=ents,
-                  missing=missing_of(hass, conf), hc_conflicts=_hc_conflicts(hass, entry_id, outs),
+                  missing=missing_of(hass, conf), hc_conflicts=_hc_conflicts(hass, entry_id, outs, conf),
                   automations=_automations(hass, outs), static=True)
     return render(evaluate(facts), _lang(hass, lang))
 
@@ -267,7 +271,7 @@ async def async_check(hass: HomeAssistant, entry, lang: str | None = None, conf:
             "ok" if guard_sender.link.problem(now) is None else guard_sender.link.problem(now))
     targets, night = _targets(c) if role in ("standalone", "zone") else (None, None)
     facts = Facts(role=role, live=live, control=conf.get(CONF_CONTROL), entities=ents,
-                  missing=missing_of(hass, conf), hc_conflicts=_hc_conflicts(hass, entry.entry_id, outs),
+                  missing=missing_of(hass, conf), hc_conflicts=_hc_conflicts(hass, entry.entry_id, outs, conf),
                   automations=_automations(hass, outs), decided=getattr(c, "data", None) is not None,
                   shadow_h=shadow_h, step_errors=int(errors), faults_24h=faults, safety=safety, guard=guard,
                   guard_fits=role in ("standalone", "zone") and bool(conf.get(CONF_ACTUATOR))

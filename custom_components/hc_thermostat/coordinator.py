@@ -14,6 +14,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
 
+from .failsafe import log_failure
 from .const import (
     CONF_ACTUATOR, CONF_KEEP_ALIVE_SCRIPT, CONF_BOILER_LIMIT, CONF_BOILER_PRICE, CONF_BOILER_PRICE_MANUAL, CONF_COP_HIGH, CONF_COP_LOW,
     CONF_BOILER_POWER, CONF_ENERGY_FACTOR, CONF_FLOW, CONF_HEAT_ENABLE, CONF_FLAME, CONF_WINDOW_DROP, CONF_OTHER_LIMIT, CONF_OTHER_PRICE, CONF_OTHER_PRICE_MANUAL, CONF_EXTERNAL, CONF_EXTRA_FACTOR, CONF_EXTRA_HEAT, CONF_HEAT_ENERGY, CONF_INDOOR, CONF_MODE, CONF_OUTDOOR, CONF_PRESENCE,
@@ -248,11 +249,21 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
                 or self.mode_since
         if data.get("heat_basis") != self._heat_basis():
             self.supervisor.heat_need.samples.clear()  # Learned under other settings: not comparable.
+            self.supervisor.tau.samples.clear()  # 0.92.0 (audit HC-057): τ was measured against the old balance
+        elif data.get("tau_basis") is not None and data.get("tau_basis") != self._tau_basis():
+            # 0.92.0 (audit HC-057): the loss or the free heat given by hand moved the balance temperature τ is
+            # measured against – its stretches are not comparable any more
+            self.supervisor.tau.samples.clear()
         self.enabled = data.get("enabled", True)
         self.log.extend(data.get("log", []))
         self._outdoor = in_.OutdoorAverage(data.get("outdoor", []))
-        self._counted_extra = float(data.get("counted_extra", 0.0))
-        self._last_extra = data.get("last_extra")
+        try:  # 0.92.1 (audit HC-198): a damaged counter is zero, not an infinite heat for the house
+            ce = float(data.get("counted_extra", 0.0))
+        except (TypeError, ValueError):
+            ce = 0.0
+        self._counted_extra = ce if ce == ce and 0.0 <= ce < 1e7 else 0.0
+        le = data.get("last_extra")
+        self._last_extra = le if isinstance(le, (int, float)) and le == le and abs(le) < 1e9 else None
         self.rooms.restore(data.get("rooms") or {})
         self.trv_targets.restore(data.get("trv") or {})
         self.trv_cal.restore(data.get("trv_cal") or {}, data.get("trv_cal_src"))
@@ -305,6 +316,10 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
         return [conf.get(CONF_HEAT_ENERGY), conf.get(CONF_ENERGY_FACTOR), conf.get(CONF_EXTRA_HEAT),
                 conf.get(CONF_EXTRA_FACTOR), sorted(conf.get(CONF_ZONE_DOORS) or []), conf.get(CONF_ZONE_DIFF)]
 
+    def _tau_basis(self) -> list:
+        """0.92.0: what τ's balance temperature hangs on besides the heat basis – the loss and free heat by hand."""
+        return [float(self.cfg.house_loss_w_k or 0), float(self.cfg.house_gains_kw or 0)]
+
     async def async_save(self) -> None:
         await self._store.async_save({
             "supervisor": self.supervisor.state(),
@@ -314,6 +329,7 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
             "log": list(self.log),
             "outdoor": self._outdoor.state(),
             "heat_basis": self._heat_basis(),
+            "tau_basis": self._tau_basis(),
             "counted_extra": self._counted_extra,
             "rooms": self.rooms.state(),
             "trv": self.trv_targets.state(),
@@ -398,6 +414,10 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
         if value is None:
             return 0.0
         samples = self._extra_samples
+        if samples and samples[-1][0] > now:
+            # 0.91.1 (code review): the clock went back – the "future" samples would stay for as long as the jump and
+            # the other heat would read 0 meanwhile
+            samples.clear()
         samples.append((now, value))
         while now - samples[0][0] > timedelta(hours=1):
             samples.popleft()
@@ -421,7 +441,13 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
         if state is None or state.state in ("unknown", "unavailable"):
             return None
         if entity.startswith("climate."):
-            return state.attributes.get("hvac_action") == "heating"
+            # 0.92.1 (audit HC-159): read as the adapters do – preheating is heating, a missing action is unknown
+            action = state.attributes.get("hvac_action")
+            if action in ("heating", "preheating"):
+                return True
+            return False if action in ("idle", "off", "cooling", "drying", "fan") else None
+        if state.state not in ("on", "off"):
+            return None
         return state.state == "on"
 
     def _outdoor_average(self, reading: Reading, now: datetime) -> float | None:
@@ -500,6 +526,15 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
             checks.append((conf.get(CONF_DEMAND), None))
         # 0.44.5 (as Versatile Thermostat #2052): a window / door contact that is gone counts as closed – say so
         checks += [(e, None) for e in self._window_ids()]
+        if conf.get(CONF_EXTERNAL):  # 0.92.1 (audit HC-107): the managed thermostat unavailable for long is reported
+            checks.append((conf.get(CONF_EXTERNAL), None))
+        if conf.get(CONF_ACTUATOR) and not getattr(self, "guard", None):  # 0.92.1 (audit HC-157): the relay too
+            checks.append((conf.get(CONF_ACTUATOR), None))
+        try:  # 0.92.0 (audit HC-072): the contacts of the TRV rooms too – gone, they count as closed, so say so
+            seen = {e for e, _ in checks}
+            checks += [(e, None) for s in self.room_specs()[0] if s.trvs for e in s.windows if e not in seen]
+        except Exception:  # noqa: BLE001 – no rooms (central, tests without a hass)
+            pass
         current: dict[str, str] = {}
         for entity, plaus in checks:
             if not entity:
@@ -926,7 +961,15 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
         self._side("health", lambda: self._update_health(decision, now))
         self._side("rooms", lambda: self._update_rooms(decision, now))
         self._side("measures", lambda: self._update_measures(decision, now))
-        await self._executor.apply(decision)
+        try:
+            await self._executor.apply(decision)
+            self.sensor_problems.pop(f"{EXECUTOR_KEY}:apply", None)
+        except Exception:
+            # 0.91.1 (code review): the parts catch their own failures; anything before them must not fail the whole
+            # update either – it is a failed executor, shown by the fault sensor and Repairs like a failed part
+            if f"{EXECUTOR_KEY}:apply" not in self.sensor_problems:
+                _LOGGER.exception("%s: could not apply the decision", self.config_entry.title)
+            self.sensor_problems[f"{EXECUTOR_KEY}:apply"] = "internal_error"
         for part in ("cool_mode", "discharge", "fan", "external", "flow", "relay"):
             key = f"{EXECUTOR_KEY}:{part}"
             if part in getattr(self._executor, "failed", set()):
@@ -979,9 +1022,13 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
                 lines.append(f"- {label}: {words.get(why, why)}")
             ir.async_create_issue(
                 self.hass, DOMAIN, issue_id, is_fixable=False, is_persistent=False,
-                severity=ir.IssueSeverity.WARNING, translation_key="sensor_problem",
+                # 0.92.1 (audit HC-102): a failed decision or a heat output HC cannot drive is an error, not a warning
+                severity=ir.IssueSeverity.ERROR if any(k == FAILSAFE_KEY or str(k).startswith(EXECUTOR_KEY)
+                                                       for k in problems) else ir.IssueSeverity.WARNING,
+                translation_key="sensor_problem",
                 translation_placeholders={"name": self.config_entry.title, "problems": "\n".join(lines)})
         except Exception:  # the Repairs entry is a report – it must never stop the decision
+            self._repair_key = None  # 0.92.1 (audit HC-100): tried again on the next step
             _LOGGER.debug("The Repairs entry could not be updated", exc_info=True)
 
     def _sync_guard_issue(self, now: datetime) -> None:
@@ -1006,6 +1053,7 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
                 translation_placeholders={"name": self.config_entry.title, "problem": words[problem],
                                           "url": self.guard.url})
         except Exception:  # a report – never stops the decision
+            self._guard_issue = "retry"  # 0.92.1 (audit HC-100): differs from any problem – tried again next step
             _LOGGER.debug("The guard's Repairs entry could not be updated", exc_info=True)
 
     def _side(self, name: str, fn) -> None:
@@ -1031,7 +1079,7 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
     def _safety_fallback(self, now: datetime) -> Decision:
         """0.78.2: the safety stop's decision when the supervisor raised – as Supervisor._safety_stop: off, no flow."""
         self.step_errors = getattr(self, "step_errors", 0) + 1
-        _LOGGER.exception("%s: the decision failed (%d in a row) – the safety stop holds, heat off",
+        _LOGGER.warning("%s: the decision failed (%d in a row) – the safety stop holds, heat off",
                           self.config_entry.title, self.step_errors)
         self.sensor_problems[FAILSAFE_KEY] = "internal_error"
         last = self.data
@@ -1047,7 +1095,7 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
         through the executor's usual path) until a step works again – 0.48.1: also without an earlier decision (an
         off decision of its own). Before that the error is raised as before (the entities go unavailable)."""
         self.step_errors = getattr(self, "step_errors", 0) + 1
-        _LOGGER.exception("%s: the decision failed (%d in a row)", self.config_entry.title, self.step_errors)
+        log_failure(self.config_entry.title, self.step_errors)  # 0.92.1 (audit HC-101): not a traceback every step
         last = self.data
         if self.step_errors < FAILSAFE_AFTER:
             raise
@@ -1197,8 +1245,15 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
         return any(obs) if obs else None
 
     def _trv_temp(self, head: str) -> float | None:
+        """A head's own thermometer (the last fallback of a TRV room). 0.92.0 (audit HC-050): an unavailable head and
+        a reading outside the indoor limits give nothing, as for the room thermometers."""
         state = self.hass.states.get(head)
-        return climate_temp_c(self.hass, state.attributes, "current_temperature") if state is not None else None
+        if state is None or state.state in ("unavailable", "unknown"):
+            return None
+        value = climate_temp_c(self.hass, state.attributes, "current_temperature")
+        cfg = getattr(self, "cfg", None)
+        lo, hi = (cfg.plaus_indoor_min, cfg.plaus_indoor_max) if cfg is not None else (3.0, 35.0)
+        return value if value is not None and lo <= value <= hi else None
 
     def trv_sources(self) -> dict[str, list[str]]:
         """Head -> the thermometers its calibration follows ([]: its own sensor)."""
@@ -1236,7 +1291,10 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
             heating = any((s := self.hass.states.get(h)) is not None and s.attributes.get("hvac_action") == "heating"
                           for h in spec.trvs)
             rt = self._room_target(spec, self.data.target, now, commit=False)
-            rooms[spec.name] = (self._room_reading(spec, now), rt.target if rt.reason != "off" else None, heating)
+            # 0.92.0 (audit HC-075): a room with its window open asks the boiler for nothing (its head still gets the
+            # frost target)
+            rooms[spec.name] = (self._room_reading(spec, now), rt.target if rt.reason not in ("off", "window") else None,
+                                heating)
         self.asking_rooms = self.room_demand.update(now, rooms)
         return self.asking_rooms
 
@@ -1369,13 +1427,18 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
                 info[spec.name]["heads"][head]["plan"] = plan.reason
                 if plan.target is None:
                     continue
+                wl, noted, before = write_log(self.hass), False, None
                 try:
                     value = to_system(self.hass, plan.target, native.get("target_temp_step"))
-                    write_log(self.hass).note(head, value, dt_util.utcnow())
+                    before = getattr(wl, "_last", {}).get(head)
+                    wl.note(head, value, dt_util.utcnow())
+                    noted = True
                     await self.hass.services.async_call("climate", "set_temperature",
                                                         {"entity_id": head, "temperature": value}, blocking=True)
                     self.trv_targets.written(head, plan.target, room_base, now)
                 except Exception:  # A head that does not answer must not stop the next decision.
+                    if noted and hasattr(wl, "take_back"):  # 0.92.1 (audit HC-106): a failed write is not HC's
+                        wl.take_back(head, before)
                     _LOGGER.warning("Could not set the target of %s", head, exc_info=True)
             ctl = self._ctl(spec.key)
             states[spec.key] = {**common, "target": round(base, 2), "reason": reason, "heating": heating,
@@ -1466,6 +1529,9 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
             last[head] = (now, value)
         except Exception:  # noqa: BLE001 – a head that does not answer must not stop the next decision
             _LOGGER.warning("Could not write the room temperature to %s", num, exc_info=True)
+            # 0.92.1 (audit HC-108): the head is on its input only with a value there – without one it counts as not
+            # switched, so its calibration is kept
+            return False
         return switched
 
     def _sync_trv_heads_issue(self, missing: bool) -> None:
@@ -1482,6 +1548,7 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
             else:
                 ir.async_delete_issue(self.hass, DOMAIN, issue_id)
         except Exception:  # a report – never stops the decision
+            self._trv_heads_missing = not missing  # 0.92.1 (audit HC-100): tried again next step
             _LOGGER.debug("The TRV heads Repairs entry could not be updated", exc_info=True)
 
     def _update_rooms(self, decision: Decision, now: datetime) -> None:
@@ -1565,6 +1632,7 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
                 translation_placeholders={"name": self.config_entry.title, "problem": words.get(show, show),
                                           "since": self._src_since.strftime("%H:%M")})
         except Exception:  # the Repairs entry is a report – it must never stop the decision
+            self._src_shown = "retry"  # 0.92.1 (audit HC-100): tried again next step
             _LOGGER.debug("The Repairs entry could not be updated", exc_info=True)
 
     # --- 0.48.0: measurements ---------------------------------------------------

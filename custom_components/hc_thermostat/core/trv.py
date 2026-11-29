@@ -24,6 +24,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 from datetime import datetime
+from .clock import parse_dt
 
 MIN_CHANGE = 0.25  # °C – smaller differences are not written to the head
 DEMAND_GAP = 1.0  # °C below the target …
@@ -104,7 +105,7 @@ class TrvTargets:
     def restore(self, data: dict) -> None:
         self.sent = {k: float(v) for k, v in (data.get("sent") or {}).items()}
         self.for_house = {k: float(v) for k, v in (data.get("for_house") or {}).items()}
-        self.last_write = {k: datetime.fromisoformat(v) for k, v in (data.get("last_write") or {}).items()}
+        self.last_write = {k: d for k, v in (data.get("last_write") or {}).items() if (d := parse_dt(v)) is not None}
 
 
 HEAD = "head"  # a head's own thermometer (no calibration)

@@ -6,16 +6,21 @@ from homeassistant.components.button import ButtonEntity
 from homeassistant.const import EntityCategory
 from homeassistant.util import dt as dt_util
 
+from .const import DOMAIN
 from .entity import HcEntity
 
 
 async def async_setup_entry(hass, entry, async_add_entities) -> None:
     c = entry.runtime_data
+    # 0.92.1 (audit HC-129): the acknowledgement also stays while the shared latch holds, even when this instance's
+    # safety inputs were taken out meanwhile – a held stop must always have a button to let it go
+    hub = hass.data.get(f"{DOMAIN}_safety")
+    ack = getattr(c, "safety", None) is not None or bool(hub is not None and hub.latch.tripped)
     if entry.data.get("role") == "hp_coord":  # 0.77.0: only the life-safety acknowledgement there
-        async_add_entities([HcSafetyAck(c)] if getattr(c, "safety", None) is not None else [])
+        async_add_entities([HcSafetyAck(c)] if ack else [])
         return
     extra = [HcAiReportNow(c)] if getattr(c, "ai", None) is not None and c.ai.ai_entity else []  # 0.71.0
-    if getattr(c, "safety", None) is not None:
+    if ack:
         extra.append(HcSafetyAck(c))  # 0.77.0
     async_add_entities([HcResetLearning(c), HcResetHouse(c), *extra])
 
@@ -80,7 +85,8 @@ class HcSafetyAck(HcEntity, ButtonEntity):
 
     async def async_press(self) -> None:
         user = getattr(getattr(self, "_context", None), "user_id", None) if hasattr(self, "_context") else None
-        if not self.coordinator.safety.acknowledge(user or "button"):
+        hub = self.coordinator.safety or self.hass.data.get(f"{DOMAIN}_safety")  # 0.92.1: the shared one too
+        if hub is None or not hub.acknowledge(user or "button"):
             from homeassistant.exceptions import HomeAssistantError
             raise HomeAssistantError("A safety input is still in alarm or cannot be read – the stop holds")
         await self.coordinator.async_request_refresh()

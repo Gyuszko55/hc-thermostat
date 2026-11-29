@@ -79,6 +79,8 @@ def evaluate(f: Facts) -> list[Item]:
             add("entity_gone", BLOCK if core else WARN, key=e.key, entity=e.entity_id)
         elif not e.available:
             add("entity_unavailable", BLOCK if core else WARN, key=e.key, entity=e.entity_id)
+        elif e.kind == "core" and e.problem == "lost":  # 0.92.0 (audit HC-036): a lost core sensor blocks
+            add("entity_unavailable", BLOCK, key=e.key, entity=e.entity_id)
         elif e.kind in ("core", "input") and (e.problem in ("lost", "stale") or (e.age_s is not None and e.age_s > STALE_S)):
             add("entity_stale", WARN, key=e.key, entity=e.entity_id, age=_fmt_age(e.age_s))
         elif e.kind in ("core", "input") and e.problem in ("out_of_range", "jump"):
@@ -156,6 +158,10 @@ def setting_risks(st: dict | None) -> list[Item]:
             out.append(Item("risk_" + key, WARN, {"value": int(value), "rec": int(recommended)}))
 
     if st.get("pwm"):
+        cyc, mon = st.get("cycle_s"), st.get("min_on_s")
+        if cyc is not None and mon is not None and float(mon) > float(cyc):
+            # 0.92.0 (audit HC-064): the minimum run is longer than the cycle
+            out.append(Item("cycle_min_on", BLOCK, {"value": int(mon), "rec": int(float(cyc))}))
         low("min_off_s", st.get("min_off_s"), rec.get("min_off_s"))
         low("min_on_s", st.get("min_on_s"), rec.get("min_on_s"))
         water_floor = st.get("floor") and not st.get("electric_floor")
@@ -220,6 +226,7 @@ WORDS = {
         "hc_conflict": ("Egy másik HC-példány ({other}) is vezérli: {entity}", "Egy kimenetet csak egy példány vezérelhet"),
         "automation_conflict": ("Automatizálás is kapcsolja: {entity} ({names})", "Kapcsold ki ezeket, vagy győződj meg róla, hogy nem ütköznek a HC-vel"),
         "no_decision": ("Még nem volt sikeres döntés", "Várj néhány percet, és nézd meg a HC info panelt"),
+        "cycle_min_on": ("A minimális futásidő ({value} s) hosszabb a ciklusnál ({rec} s)", "Hosszabbítsd a ciklust, vagy rövidítsd a minimális futásidőt"),
         "short_shadow": ("Csak {hours} órája fut árnyék módban (javasolt: {need} óra)", "Nézd át az árnyék döntéseket a HC info panelen"),
         "shadow_ok": ("{hours} órája fut árnyék módban", ""),
         "failing": ("A döntés most hibára fut ({n}× egymás után)", "Nézd meg a naplót és a Javítások oldalt (Miért fűt / miért nem?)"),
@@ -252,6 +259,7 @@ WORDS = {
         "hc_conflict": ("Another HC instance ({other}) drives it too: {entity}", "One output, one instance"),
         "automation_conflict": ("An automation switches it too: {entity} ({names})", "Turn them off, or make sure they do not fight HC"),
         "no_decision": ("No decision has gone through yet", "Wait a few minutes and look at the HC info panel"),
+        "cycle_min_on": ("The minimum run ({value} s) is longer than the cycle ({rec} s)", "Lengthen the cycle or shorten the minimum run"),
         "short_shadow": ("In shadow mode for {hours} h only ({need} h suggested)", "Review the shadow decisions in the HC info panel"),
         "shadow_ok": ("In shadow mode for {hours} h", ""),
         "failing": ("The decision fails now ({n}× in a row)", "Look at the log and the Repairs page"),

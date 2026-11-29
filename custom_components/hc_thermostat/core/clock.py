@@ -7,7 +7,7 @@ may stop at once), an OFF starts its minimum pause again (it does not start at o
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 FUTURE_TOLERANCE_S = 60.0  # a reading this much "in the future" (the clock went back) has an unknown age
 UNKNOWN_AGE_S = 10 * 365 * 86400.0  # ... and counts as very old (stale) – finite, so it stays plain JSON
@@ -25,3 +25,16 @@ def age_s(now: datetime, reported: datetime) -> float:
     if age < -FUTURE_TOLERANCE_S:
         return UNKNOWN_AGE_S
     return max(age, 0.0)
+
+
+def parse_dt(value) -> datetime | None:
+    """0.92.1 (audit HC-195 / 196): a stored time read back – None for a missing, broken or non-text one (the timer it
+    belongs to starts again), and a time without a zone taken as UTC (HA's own times have one: a naive one would make
+    every later comparison raise)."""
+    if not isinstance(value, str) or not value:
+        return None
+    try:
+        dt = datetime.fromisoformat(value)
+    except ValueError:
+        return None
+    return dt if dt.tzinfo is not None else dt.replace(tzinfo=timezone.utc)

@@ -6,6 +6,8 @@
                      + hot water (final, kWh/year) + auxiliary electricity (kWh/year)
     Ep             = Σ final × non-renewable primary factor ÷ floor area           kWh/m²·year
 
+0.93.0: besides, the envelope alone (the useful heat per m² on the same scale – the house as if heated by a perfect
+system) and the design heat load H × (20 − (−15 °C)) kW.
 The scale (upper limits, kWh/m²·year; "A" = 76 = 100 %): A+++ 0 · A++ 38 · A+ 68 · A 76 · B 98.8 · C 122 · D 152 ·
 E 190 · F 236 · G 296 · H 380 · I above (Magyar Épületgépészet 2024/11-12, Csoknyai: the ÉKM residential scale).
 Primary factors (fnren): natural gas and other fossil fuels 1.1, electricity 2.3, district heat 1.38, solid biomass
@@ -25,6 +27,7 @@ REFERENCE = 76.0  # kWh/m²·year = 100 %
 FNREN = {"gas": 1.1, "electricity": 2.3, "district": 1.38, "biomass": 0.6}
 BAND = 0.15
 INDOOR = 20.0
+DESIGN_OUTDOOR = -15.0  # 0.93.0: the Hungarian design outdoor temperature (MSZ EN 12831 national annex, most of the land)
 MIN_DAYS = 300  # a measured year needs this many daily means, else the standard climate
 # A standard Hungarian year (approximate monthly means, °C) when the outdoor sensor has no year of statistics
 STANDARD_MONTHS = (-0.5, 1.5, 6.0, 11.5, 16.5, 20.0, 22.0, 21.5, 16.5, 11.0, 5.5, 1.0)
@@ -100,7 +103,19 @@ def rating(loss_kw_per_k: float | None, gains_kw: float, area_m2: float, *, sour
     ep = ep_of(loss_kw_per_k)
     low, high = ep_of(loss_kw_per_k * (1 - BAND)), ep_of(loss_kw_per_k * (1 + BAND))
     heat = heat_kwh(loss_kw_per_k, max(gains_kw, 0.0), days)
+    # 0.93.0 (an idea of a fellow member's Energetics Monitor): the building and the system apart. The envelope figure is
+    # the useful heat the house itself needs per m² – as if it were heated by a perfect system with a primary factor of
+    # 1, no hot water, no auxiliaries – on the same scale; the gap to the full rating is the heating system's share.
+    env = heat / area_m2
+    env_low = heat_kwh(loss_kw_per_k * (1 - BAND), max(gains_kw, 0.0), days) / area_m2
+    env_high = heat_kwh(loss_kw_per_k * (1 + BAND), max(gains_kw, 0.0), days) / area_m2
+    # ... and the design heat load: the loss at the design outdoor temperature (no free heat counted, as the standard)
+    design = loss_kw_per_k * (INDOOR - DESIGN_OUTDOOR)
     return {"ep": round(ep, 1), "grade": grade(ep), "percent": round(100 * ep / REFERENCE),
+            "envelope_kwh_m2": round(env, 1), "envelope_grade": grade(env), "envelope_low": round(env_low, 1),
+            "envelope_high": round(env_high, 1), "system_share_pct": round(100 * (ep - env) / ep) if ep > 0 else None,
+            "design_kw": round(design, 2), "design_kw_low": round(design * (1 - BAND), 2),
+            "design_kw_high": round(design * (1 + BAND), 2), "design_outdoor": DESIGN_OUTDOOR,
             "ep_low": round(low, 1), "ep_high": round(high, 1), "grade_low": grade(low), "grade_high": grade(high),
             "heat_kwh": round(heat), "final_kwh": round(heat * per_heat + max(dhw_kwh, 0.0)),
             "primary_factor": fnren, "carrier": kind, "climate": climate, "measured_days": min(measured_days, len(days)),

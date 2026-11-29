@@ -17,11 +17,14 @@ number of days behind it.
 
 from __future__ import annotations
 
+import math
+
 from collections import deque
 from datetime import datetime
 
 _MAX_GAP_S = 600.0
 _MIN_COVERAGE_S = 20 * 3600.0
+_MAX_WINDOW_S = 1800.0  # 0.92.0: more open-window time than this leaves the day out
 _MIN_DELTA = 5.0
 _MIN_SAMPLES = 3
 _WINDOW = 14
@@ -45,6 +48,7 @@ class HeatNeedEstimator:
         self._kwh = 0.0
         self._degree_hours = 0.0
         self._covered_s = 0.0
+        self._window_s = 0.0  # 0.92.0 (audit HC-055): today's seconds with a window open
 
     def add_sample(self, day: str, kwh: float, degree_hours: float) -> None:
         if self.since is not None and day < self.since:
@@ -53,14 +57,18 @@ class HeatNeedEstimator:
             self.samples.append((day, kwh, degree_hours))
 
     def _finish_day(self) -> None:
-        if self._covered_s >= _MIN_COVERAGE_S and self._kwh > 0 and self._day:
+        # 0.92.0 (audit HC-055): a day with a window open for more than half an hour is not the house's own loss
+        aired = getattr(self, "_window_s", 0.0) > _MAX_WINDOW_S
+        self._window_s = 0.0
+        if self._covered_s >= _MIN_COVERAGE_S and self._kwh > 0 and self._day and not aired:
             hours = self._covered_s / 3600
             if self._degree_hours / hours >= _MIN_DELTA:
                 # Scale to a whole day so a short gap does not bias the ratio.
                 self.add_sample(self._day, self._kwh, self._degree_hours * 24 / hours)
         self._kwh = self._degree_hours = self._covered_s = 0.0
 
-    def update(self, now: datetime, indoor: float | None, outdoor: float | None, energy_kwh: float | None) -> None:
+    def update(self, now: datetime, indoor: float | None, outdoor: float | None, energy_kwh: float | None,
+               window: bool = False) -> None:
         day = now.date().isoformat()
         if self._day is not None and day != self._day:
             self._finish_day()
@@ -74,6 +82,8 @@ class HeatNeedEstimator:
         if indoor is not None and outdoor is not None and 0 < dt <= _MAX_GAP_S:
             self._degree_hours += (indoor - outdoor) * dt / 3600
             self._covered_s += dt
+        if window and 0 < dt <= _MAX_GAP_S:
+            self._window_s = getattr(self, "_window_s", 0.0) + dt
 
     @property
     def ratio_kw_per_k(self) -> float | None:
@@ -167,4 +177,11 @@ class HeatNeedEstimator:
     def restore(self, data: dict) -> None:
         self.since = data.get("since") or self.since
         if data.get("model") == MODEL:
-            self.samples.extend(tuple(s) for s in data.get("samples", []))
+            # 0.92.0 (audit HC-056): only whole, finite days come back – a damaged one is left out, not the model
+            for s in data.get("samples") or []:
+                try:
+                    day, kwh, dh = str(s[0]), float(s[1]), float(s[2])
+                except (TypeError, ValueError, IndexError):
+                    continue
+                if len(s) == 3 and math.isfinite(kwh) and math.isfinite(dh) and kwh >= 0 and dh > 0:
+                    self.samples.append((day, kwh, dh))

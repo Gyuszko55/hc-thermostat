@@ -21,6 +21,7 @@ import math
 import statistics
 from collections import deque
 from datetime import datetime
+from .clock import parse_dt
 
 _KEEP = 21  # stretches kept
 _MIN_SAMPLES = 3
@@ -125,6 +126,11 @@ class TauEstimator:
     def restore(self, data: dict) -> None:
         for s in data.get("samples") or []:
             if isinstance(s, (list, tuple)) and len(s) == 2:
-                self.samples.append((str(s[0]), float(s[1])))
+                try:  # 0.92.0 (audit HC-056): only finite values in the learned range come back
+                    v = float(s[1])
+                except (TypeError, ValueError):
+                    continue
+                if v == v and _TAU_MIN_H <= v <= _TAU_MAX_H:
+                    self.samples.append((str(s[0]), v))
         if data.get("last_heat"):
-            self._last_heat = datetime.fromisoformat(data["last_heat"])
+            self._last_heat = parse_dt(data["last_heat"])

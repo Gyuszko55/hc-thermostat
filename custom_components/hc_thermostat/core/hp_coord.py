@@ -79,9 +79,9 @@ it changes nothing (HC does not claim what it cannot know).
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 
-from .clock import rebase
+from .clock import rebase, parse_dt
 from .setpoint_hold import HoldConfig, SetpointHold
 
 
@@ -271,8 +271,14 @@ class HeatPumpCoordinator:
         cfg = self.cfg
         if not (cfg.hp_exercise and self.summer):
             return False
-        start = now.replace(hour=int(cfg.hp_exercise_hour) % 24, minute=0, second=0, microsecond=0)
-        return now.weekday() == int(cfg.hp_exercise_weekday) % 7 and 0 <= (now - start).total_seconds() < cfg.hp_exercise_min * 60
+        # 0.92.1 (audit HC-182): a run that starts late on its day goes on past midnight for its whole length
+        for back in (0, 1):
+            day = now - timedelta(days=back)
+            start = day.replace(hour=int(cfg.hp_exercise_hour) % 24, minute=0, second=0, microsecond=0)
+            if start.weekday() == int(cfg.hp_exercise_weekday) % 7 \
+                    and 0 <= (now - start).total_seconds() < cfg.hp_exercise_min * 60:
+                return True
+        return False
 
     def _need(self, i: HpInputs) -> float | None:
         needs = [c.target + c.margin for c in i.circuits if c.demand and c.target is not None]
@@ -506,7 +512,7 @@ class HeatPumpCoordinator:
     def restore(self, data: dict, now: datetime) -> None:
         def when(key):
             try:
-                return datetime.fromisoformat(data[key]) if data.get(key) else None
+                return parse_dt(data.get(key))
             except (TypeError, ValueError):
                 return None
         self.hold.restore(data.get("hold") or {}, now)

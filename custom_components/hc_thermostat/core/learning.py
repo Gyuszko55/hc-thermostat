@@ -74,6 +74,34 @@ def outdoor_factor(outdoor: float | None, ref: float | None) -> float:
     return max(0.7, min(1.4, 1.0 + OUTDOOR_SLOPE * (ref - outdoor) / 10.0))
 
 
+def _num(v, lo: float, hi: float, default):
+    """A stored number back within the range learning keeps it in; not a finite number: the default."""
+    try:
+        x = float(v)
+    except (TypeError, ValueError):
+        return default
+    return default if x != x or x in (float("inf"), float("-inf")) else max(lo, min(hi, x))
+
+
+def _valid_learned(lr: Learned) -> Learned:
+    """0.92.0 (audit HC-052): a restored state goes through the same limits as learning (a damaged or hand-edited
+    store cannot put a TPI strength of 50 or an after-heat of 99 °C into the regulation)."""
+    bands = ("cold", "mild", "warm")
+    lr.afterheat = {k: _num(v, 0.2, 2.0, 0.6) for k, v in (lr.afterheat or {}).items() if k in bands} \
+        if isinstance(lr.afterheat, dict) else {}
+    lr.minutes_per_degree = {k: _num(v, 5.0, 60.0, 20.0) for k, v in (lr.minutes_per_degree or {}).items() if k in bands} \
+        if isinstance(lr.minutes_per_degree, dict) else {}
+    lr.outdoor_ref = {k: _num(v, -40.0, 40.0, 0.0) for k, v in (lr.outdoor_ref or {}).items() if k in bands} \
+        if isinstance(lr.outdoor_ref, dict) else {}
+    lr.trim = _num(lr.trim, -0.3, 0.5, 0.0)
+    lr.tpi_coef_int = None if lr.tpi_coef_int is None else _num(lr.tpi_coef_int, 0.3, 1.2, None)
+    lr.tpi_offset = _num(lr.tpi_offset, -0.2, 0.3, 0.0)
+    lr.boosts = int(_num(lr.boosts, 0, 1e6, 0))
+    lr.days = int(_num(lr.days, 0, 1e6, 0))
+    lr.last_boost = lr.last_boost if isinstance(lr.last_boost, dict) else None
+    return lr
+
+
 class Learner:
     def __init__(self, cfg) -> None:
         self.cfg = cfg
@@ -197,10 +225,12 @@ class Learner:
             self._h_err += error * dt
             if self._h_s >= HOUR_S:
                 self._finish_hour()
-        if error > UNDER_C:
-            self._under_s += dt
-        if error < -0.2:
-            self._over_s += dt
+            # 0.92.0 (audit HC-053): a saturated room (the whole cycle already) cannot show that a stronger TPI would
+            # help – its time under the target does not raise the daily strength either
+            if error > UNDER_C:
+                self._under_s += dt
+            if error < -0.2:
+                self._over_s += dt
 
     def _finish_day(self) -> None:
         reg, err, under, over = self._reg_s, self._err_s, self._under_s, self._over_s
@@ -244,7 +274,7 @@ class Learner:
     def restore(self, data: dict) -> None:
         learned = data.get("learned") or {}
         known = set(Learned.__dataclass_fields__)
-        self.learned = Learned(**{k: v for k, v in learned.items() if k in known})
+        self.learned = _valid_learned(Learned(**{k: v for k, v in learned.items() if k in known}))
         self._day = data.get("day")
         self._reg_s = float(data.get("reg_s", 0.0))
         self._err_s = float(data.get("err_s", 0.0))

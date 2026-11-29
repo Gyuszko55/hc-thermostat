@@ -55,6 +55,7 @@ class PidRegulator:
         dt = 0.0 if self._last is None else max((now - self._last).total_seconds(), 0.0)
         if dt > MAX_STEP_S:
             dt = 0.0  # 0.44.5 (as in the AC since 0.44.1): a stalled update is not integrated in one step
+            self.d_filtered = 0.0  # 0.92.1 (audit HC-194): nor does the slope from before the gap go on acting
         error = target - indoor
         raw = 0.0
         if dt > 0 and self._last_indoor is not None:
@@ -93,7 +94,11 @@ class PidRegulator:
         return {"integral": self.integral}
 
     def restore(self, data: dict) -> None:
-        self.integral = float(data.get("integral", 0.0))
+        try:  # 0.92.1 (audit HC-192): a damaged integral is zero, a valid one back within -1 … +1
+            v = float(data.get("integral", 0.0))
+        except (TypeError, ValueError):
+            v = 0.0
+        self.integral = max(-1.0, min(1.0, v)) if v == v and abs(v) != float("inf") else 0.0
 
 
 def make_regulator(cfg: HcConfig, control: str | None = None):

@@ -26,6 +26,7 @@ from .pwm import Pwm
 from .regulators import make_regulator, shadow_control
 from .response import ResponseMeter
 from .ac import AcController
+from .clock import parse_dt
 
 _REARM_OFF_S = 1800.0
 
@@ -163,7 +164,7 @@ class Supervisor:
     def _restore_boost(self, data: dict) -> None:
         """0.44.4: before, a restart forgot a running boost – the next one started from zero burn minutes, with a
         fresh time limit, and the heat already in the radiators overshot the house (11-12: 22.9 °C for 22.5)."""
-        when = lambda v: datetime.fromisoformat(v) if v else None  # noqa: E731
+        when = parse_dt  # 0.92.1 (audit HC-195): a broken time is None
         saved = when(data.get("saved_at"))
         if saved is None:
             return
@@ -215,13 +216,14 @@ class Supervisor:
         self.tau.restore(data.get("tau") or {})
         early = data.get("early")
         if early and early.get("until"):
-            self._early = {**early, "until": datetime.fromisoformat(early["until"]),
-                           "since": datetime.fromisoformat(early["since"]) if early.get("since") else None}
+            until = parse_dt(early["until"])
+            if until is not None:
+                self._early = {**early, "until": until, "since": parse_dt(early.get("since"))}
         self.learner.restore(data.get("learner", {}))
         self.response.restore(data.get("response") or {})
         catchup = data.get("catchup") or {}
         try:
-            self._catchup_since = datetime.fromisoformat(catchup["since"]) if catchup.get("since") else None
+            self._catchup_since = parse_dt(catchup.get("since"))
             self._catchup = bool(catchup.get("on")) and self._catchup_since is not None
             self._catchup_target = None if catchup.get("target") is None else float(catchup["target"])
         except (TypeError, ValueError):
@@ -230,7 +232,7 @@ class Supervisor:
         try:
             self._low = bool(low.get("on"))
             self._low_seen = None if low.get("seen") is None else bool(low["seen"])
-            self._low_seen_since = datetime.fromisoformat(low["since"]) if low.get("since") else None
+            self._low_seen_since = parse_dt(low.get("since"))
             if low.get("kind") in ("radiator", "floor"):
                 self._low_info = {"mode": "low" if self._low else "normal", "flow": None, "kind": low["kind"]}
         except (TypeError, ValueError):
@@ -239,7 +241,7 @@ class Supervisor:
         self.exercise.restore(data.get("exercise") or {})
         self.manual_target = data.get("manual_target")
         self.preset = {"night": "sleep"}.get(data.get("preset"), data.get("preset"))  # 0.6.0 renamed night
-        self.preset_until = datetime.fromisoformat(data["preset_until"]) if data.get("preset_until") else None
+        self.preset_until = parse_dt(data.get("preset_until"))
         self.preset_until_home = bool(data.get("preset_until_home", False))
         self._base_target = data.get("base_target")
         self._restore_boost(data.get("boost") or {})
@@ -999,7 +1001,11 @@ class Supervisor:
             # its own target until the contact is back; without one, the lost-sensor path (floor fallback or blind).
             self._contact_backup = indoor is not None
         if indoor is None and inputs.uptime_s < cfg.restart_grace_s:
-            # Right after a restart the sensors are often not loaded yet: that is no reason to start.
+            # Right after a restart the sensors are often not loaded yet: that is no reason to start. 0.92.1 (audit
+            # HC-112): a fresh floor reading at the frost limit is – it does not wait out the grace
+            floor = inputs.floor.fresh(cfg.floor_max_age_s) if cfg.sensor_lost_demand <= 0 else None
+            if inputs.enabled and floor is not None and floor <= cfg.frost_temp:
+                return Reason.FROST, 1.0
             return Reason.RESTART_HOLD, 0.0
         if indoor is None and cfg.sensor_lost_demand <= 0:
             # Electric heat: no blind fallback. A floor sensor still guards against frost.
@@ -1012,6 +1018,9 @@ class Supervisor:
             warm = outdoor is not None and outdoor >= cfg.season_off_above
             if warm or not (inputs.enabled or cold):
                 return (Reason.SENSOR_LOST if inputs.enabled else Reason.DISABLED), 0.0
+            if window and not cold:
+                # 0.92.0 (audit HC-066): an open window stops the blind fallback too (frost weather still heats)
+                return Reason.WINDOW, 0.0
             # Below the minimum run time the burner would never start at all.
             return Reason.SENSOR_LOST, max(cfg.sensor_lost_demand, cfg.min_on_s / cfg.cycle_s)
         if not inputs.enabled:
@@ -1212,9 +1221,12 @@ class Supervisor:
         window = self._window_active_flag = self._window_active(inputs)
         if self._update_drops(inputs):
             window = True
-        self.heat_need.update(now, indoor, outdoor, inputs.heat_energy_kwh)
+        self.heat_need.update(now, indoor, outdoor, inputs.heat_energy_kwh, window=bool(window or inputs.window_open))
         loss = self.heat_need.loss_kw_per_k
-        need = self.heat_need.need_kw(shown, outdoor) if outdoor is not None else None
+        need = self.heat_need.need_kw(shown, outdoor) if outdoor is not None else None  # shown: what the user set
+        # 0.92.0 (audit HC-059): the regulation (feed-forward, the sensor-lost model) asks for the heat of the target it
+        # really runs to – lower while a cheaper source leads
+        need_ctl = self.heat_need.need_kw(target, outdoor) if outdoor is not None and yielding else need
         if cfg.control in ("tpi", "pid", "onoff"):
             # 0.50.0: τ from the quiet stretches (no burn, window closed, no other source counted)
             self.tau.update(now, bool(heating), not window and not inputs.window_open and inputs.other_heat_kw < 0.05
@@ -1228,11 +1240,11 @@ class Supervisor:
         self._update_fault(inputs, indoor, target, dt)
         reason, demand = self._choose(inputs, target, indoor, outdoor, window)
         blind = None
-        if (reason == Reason.SENSOR_LOST and demand > 0 and cfg.sensor_lost_model and need is not None
+        if (reason == Reason.SENSOR_LOST and demand > 0 and cfg.sensor_lost_model and need_ctl is not None
                 and cfg.boiler_power_kw > 0 and cfg.sensor_lost_demand > 0):
             # 0.40.0: the learned heat loss tells how much the house needs now – a fixed 35 % overheats it in mild
             # weather and may be short in a cold spell. Never below one minimum run per cycle.
-            share = max(need - inputs.other_heat_kw, 0.0) / cfg.boiler_power_kw
+            share = max(need_ctl - inputs.other_heat_kw, 0.0) / cfg.boiler_power_kw
             demand = round(min(1.0, max(share, cfg.min_on_s / cfg.cycle_s)), 3)
             blind = {"blind_from": "heat_need", "heat_need_kw": round(need, 2)}
         self._boost_forced = False  # A boost asked for by hand that could not start now is dropped.
@@ -1295,7 +1307,8 @@ class Supervisor:
             self._last_target, self._target_since = target, now
         settled = self._target_since is not None and (now - self._target_since).total_seconds() >= cfg.learning_settle_s
         if (reason in (Reason.REGULATING, Reason.AT_TARGET) and inputs.presence == Presence.HOME and settled
-                and indoor is not None and self.learner.boost is None and not yielding and tempering is None):
+                and indoor is not None and self.learner.boost is None and not yielding and tempering is None
+                and cfg.control in ("tpi", "pid")):  # 0.92.0 (audit HC-054): the TPI strength learns from TPI / PID only
             self.learner.regulating(now, dt, target, indoor, saturated=self._catchup)
         if cfg.control == "curve":
             return self._curve_decision(inputs, reason, target, indoor, outdoor, loss, need)
@@ -1326,9 +1339,9 @@ class Supervisor:
                 self.regulator.coef_int = self.learner.tpi_coef_int
                 self.regulator.offset = self.learner.tpi_offset
             feedforward = None
-            if need is not None and cfg.boiler_power_kw > 0:
+            if need_ctl is not None and cfg.boiler_power_kw > 0:
                 # The boiler replaces what the house loses and other sources do not cover.
-                feedforward = max(need - inputs.other_heat_kw, 0.0) / cfg.boiler_power_kw
+                feedforward = max(need_ctl - inputs.other_heat_kw, 0.0) / cfg.boiler_power_kw
             integral_before = getattr(self.regulator, "integral", None)
             demand = self.regulator.update(target, indoor, outdoor, now, feedforward)
             coast = self._coasting(now, target, indoor) if 0 < demand <= cfg.coast_max_demand else None

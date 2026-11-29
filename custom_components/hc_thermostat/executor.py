@@ -135,7 +135,12 @@ class Executor:
         if not self._external:
             return
         state = self._hass.states.get(self._external)
-        if state is None or state.state in ("unavailable", "unknown"):
+        if state is None:
+            # 0.91.1 (code review): a managed thermostat that is gone (removed, renamed without HC knowing) is a failed
+            # external part – the fault sensor and Repairs show it, as for the relay since 0.78.2; before, HC did
+            # nothing and said nothing
+            raise LookupError(f"{self._external} does not exist")
+        if state.state in ("unavailable", "unknown"):
             return
         command = decision.external
         attrs = state.attributes
@@ -157,16 +162,29 @@ class Executor:
             step = float(step) if isinstance(step, (int, float)) and step > 0 else 1.0
             target = round(round(target / step) * step, 2)
         now = dt_util.utcnow()
+        log = write_log(self._hass)
         if state.state != hvac and (self._exact or not (command.hvac == "heat" and state.state != "off")):
-            write_log(self._hass).note_mode(self._external, hvac, now)
-            await self._hass.services.async_call(
-                "climate", "set_hvac_mode", {"entity_id": self._external, "hvac_mode": hvac}, blocking=True
-            )
+            before = getattr(log, "_modes", {}).get(self._external)
+            log.note_mode(self._external, hvac, now)
+            try:
+                await self._hass.services.async_call(
+                    "climate", "set_hvac_mode", {"entity_id": self._external, "hvac_mode": hvac}, blocking=True
+                )
+            except Exception:
+                if hasattr(log, "take_back"):
+                    log.take_back(self._external, before, mode=True)  # 0.92.1 (audit HC-106)
+                raise
         if command.hvac in ("heat", "cool") and target is not None and not _same(attrs.get("temperature"), target):
-            write_log(self._hass).note(self._external, to_c(target, unit), now)  # the followers compare in °C
-            await self._hass.services.async_call(
-                "climate", "set_temperature", {"entity_id": self._external, "temperature": target}, blocking=True
-            )
+            before = getattr(log, "_last", {}).get(self._external)
+            log.note(self._external, to_c(target, unit), now)  # the followers compare in °C
+            try:
+                await self._hass.services.async_call(
+                    "climate", "set_temperature", {"entity_id": self._external, "temperature": target}, blocking=True
+                )
+            except Exception:
+                if hasattr(log, "take_back"):
+                    log.take_back(self._external, before)  # 0.92.1 (audit HC-106)
+                raise
 
     async def _apply_fan(self, decision: Decision) -> None:
         """Fan coil: the fan speed follows the decision (0 % = off)."""
@@ -227,7 +245,13 @@ class Executor:
                 value = float(state.attributes.get("max", 30) or 30)
             else:
                 value = float(state.attributes.get("min", 0) or 0)  # no enable switch: the lowest setpoint means off
-        if self._last_flow is not None and abs(value - self._last_flow) < 0.5 and decision.output:
+        try:  # 0.92.0 (audit HC-024): against what the entity shows now – a setpoint changed elsewhere is written back
+            shown = float(state.state)
+        except (TypeError, ValueError):
+            shown = self._last_flow
+        # 0.92.1 (audit HC-123): also the off value – written once, not every 30 s while it is already there
+        if shown is not None and (abs(value - shown) < 0.5 if decision.output else abs(value - shown) < 0.05):
+            self._last_flow = value
             return  # do not chase tenths
         domain = entity.split(".", 1)[0]
         await self._hass.services.async_call(domain, "set_value", {"entity_id": entity, "value": value}, blocking=True)

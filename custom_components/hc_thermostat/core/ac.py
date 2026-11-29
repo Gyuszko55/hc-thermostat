@@ -23,6 +23,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime
 import math
+from .clock import parse_dt
 
 OFFSET_TAU_S = 20 * 60.0
 INTEGRAL_MAX = 2.0
@@ -136,4 +137,4 @@ class AcController:
         self.mode = data.get("mode")
         self.target = data.get("target")
         self.paused = bool(data.get("paused"))
-        self.changed = datetime.fromisoformat(data["changed"]) if data.get("changed") else None
+        self.changed = parse_dt(data.get("changed"))

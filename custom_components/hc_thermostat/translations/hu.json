@@ -688,10 +688,18 @@
     },
     "error": {
       "confirm_required": "Nem ajánlott rendszerhez erősítsd meg a választást.",
+      "buffer_base_order": "Az alaphőmérséklet (ennél „üres” a tároló) a töltés kikapcsolási hőmérséklete alatt legyen.",
       "buffer_order": "A leállási hőfoknak az indítási fölött kell lennie.",
+      "extra_same_meter": "A másik hőforrás mérője ugyanaz, mint a fő hőmennyiségmérő – a hője kétszer számítana. Válaszd a másik hőforrás saját mérőjét, vagy hagyd üresen.",
       "indoor_required": "Adj meg helyiséghőmérőt vagy fali termosztát érintkezőt.",
+      "name_required": "Adj nevet a példánynak.",
       "name_taken": "Már van ilyen nevű példány – adj másik nevet.",
       "climate_taken": "Ez a termosztát egy HC termosztát, vagy már egy másik HC példány vezérli – a kettő egymás ellen dolgozna.",
+      "min_on_exceeds_cycle": "A minimális futásidő hosszabb a ciklusnál. Hosszabbítsd a ciklust, vagy rövidítsd a minimális futásidőt.",
+      "flow_order": "A legmagasabb előremenő hőmérsékletnek a legalacsonyabb fölött kell lennie.",
+      "flow_default_range": "Az alapértelmezett előremenő hőmérséklet a legalacsonyabb és a legmagasabb közé essen.",
+      "min_zones_exceeds": "Több zónát kérsz minimumnak, mint amennyi ki van választva: a kazán a zónaszám alapján sosem indulna. Csökkentsd a minimumot, válassz több zónát, vagy adj meg összegzett igényt.",
+      "central_output_taken": "Ezt a kazánrelét, szivattyút vagy előremenő-beállítót már egy másik központi kazán példány vezérli – egy kimenet, egy vezérlő.",
       "cycle_too_short": "A ciklus túl rövid a hasznos fűtés késéséhez: legalább a késés + minimális be- + minimális kikapcsolási idő legyen (pl. 10 perc késésnél 5 + 5 perccel legalább 20 perc).",
       "circuit_order": "A legmagasabb előremenő célnak a legalacsonyabb fölött kell lennie.",
       "cold_order": "A feloldási határ nem lehet az ON-határ alatt.",
@@ -699,6 +707,7 @@
       "no_output": "Az íráshoz legalább egy kimeneti entitás kell.",
       "wood_order": "A kikapcsolási küszöb legyen alacsonyabb a bekapcsolásinál.",
       "heat_meter_three": "A hőmennyiségméréshez mindhárom vízoldali mérő kell (előremenő, visszatérő, vízáram) – vagy egyik sem.",
+      "cop_min_exceeds_window": "A COP-hoz kért minimális futásidő hosszabb az ablakánál – a COP sosem jelenne meg. Hosszabbítsd az ablakot, vagy rövidítsd a minimumot.",
       "heat_meter_same": "Az előremenő és a visszatérő hőmérő nem lehet ugyanaz az entitás.",
       "lite_url": "Add meg a szkript címét: http://IP/script/ID/lite",
       "lite_token": "Az eszköz nem fogadta el a tokent",
@@ -1951,12 +1960,19 @@
     "error": {
       "confirm_active": "Az éles módhoz erősítsd meg a választást.",
       "humidity_required": "Padlóhűtéshez páratartalom-szenzor kell (harmatpont nélkül nem hűt).",
+      "buffer_base_order": "Az alaphőmérséklet (ennél „üres” a tároló) a töltés kikapcsolási hőmérséklete alatt legyen.",
       "buffer_order": "A leállási hőfoknak az indítási fölött kell lennie.",
       "demand_required": "Ennek a példánynak nincs helyiséghőmérője: a fali termosztát érintkezője kötelező.",
       "climate_taken": "Ez a termosztát egy HC termosztát, vagy már egy másik HC példány vezérli – a kettő egymás ellen dolgozna.",
       "room_problem": "{problem}",
+      "min_on_exceeds_cycle": "A minimális futásidő hosszabb a ciklusnál. Hosszabbítsd a ciklust, vagy rövidítsd a minimális futásidőt.",
+      "flow_order": "A legmagasabb előremenő hőmérsékletnek a legalacsonyabb fölött kell lennie.",
+      "flow_default_range": "Az alapértelmezett előremenő hőmérséklet a legalacsonyabb és a legmagasabb közé essen.",
+      "min_zones_exceeds": "Több zónát kérsz minimumnak, mint amennyi ki van választva: a kazán a zónaszám alapján sosem indulna. Csökkentsd a minimumot, válassz több zónát, vagy adj meg összegzett igényt.",
+      "central_output_taken": "Ezt a kazánrelét, szivattyút vagy előremenő-beállítót már egy másik központi kazán példány vezérli – egy kimenet, egy vezérlő.",
       "cycle_too_short": "A ciklus túl rövid a hasznos fűtés késéséhez: legalább a késés + minimális be- + minimális kikapcsolási idő legyen (pl. 10 perc késésnél 5 + 5 perccel legalább 20 perc).",
       "confirm_required": "Nem ajánlott rendszerhez erősítsd meg a választást.",
+      "extra_same_meter": "A másik hőforrás mérője ugyanaz, mint a fő hőmennyiségmérő – a hője kétszer számítana. Válaszd a másik hőforrás saját mérőjét, vagy hagyd üresen.",
       "indoor_required": "Adj meg helyiséghőmérőt vagy fali termosztát érintkezőt.",
       "rooms_need_valves": "A helyiségek csak TPI vagy PID vezérléssel működnek. Előbb a Helyiségek menüben vedd ki őket, utána válts.",
       "season_order": "A fűtési idény kezdete (a „kezdete e alatt” érték) kisebb kell legyen, mint a vége.",
@@ -1968,6 +1984,7 @@
       "wood_order": "A kikapcsolási küszöb legyen alacsonyabb a bekapcsolásinál.",
       "weekend_both": "A hétvégi éjszakához a kezdet és a vég is kell (vagy hagyd mindkettőt üresen).",
       "heat_meter_three": "A hőmennyiségméréshez mindhárom vízoldali mérő kell (előremenő, visszatérő, vízáram) – vagy egyik sem.",
+      "cop_min_exceeds_window": "A COP-hoz kért minimális futásidő hosszabb az ablakánál – a COP sosem jelenne meg. Hosszabbítsd az ablakot, vagy rövidítsd a minimumot.",
       "heat_meter_same": "Az előremenő és a visszatérő hőmérő nem lehet ugyanaz az entitás.",
       "guard_url": "A védő címe http:// vagy https:// kezdetű legyen.",
       "guard_ttl": "A bérlet érvényessége legalább a megújítás kétszerese legyen.",
@@ -1976,6 +1993,7 @@
       "lite_token": "Az eszköz nem fogadta el a tokent",
       "lite_password": "Az eszköz nem fogadta el a jelszót",
       "lite_unreachable": "Az eszköz nem válaszol ezen a címen",
+      "readiness_failed": "Az élesítés előtti ellenőrzés nem tudott lefutni, ezért most nem élesíthető (az árnyék mód tovább számol). Próbáld újra, vagy nézd meg a Home Assistant naplóját.",
       "not_ready": "Még nem élesíthető: van legalább egy akadály. A HC info panel „Élesíthető?” blokkja sorolja fel, mit kell előbb rendbe tenni (az árnyék mód közben tovább számol).",
       "outdoor_required": "Fűtési görbénél kinti hőmérő kell."
     }
@@ -2611,6 +2629,14 @@
     "circuit_problem": {
       "title": "HC – {name}: keverőkör-felügyelet",
       "description": "A(z) **{name}** keverőkörnél {since} óta: **{problem}**.\n\nA HC ebbe nem avatkozik bele, csak jelzi. Nézd meg a PLC-t (szivattyú-engedélyezés, indulási késleltetés), a keverőszelepet és annak vezérlőjét (például az ESP-t), valamint a puffer hőmérsékletét. A bejegyzés magától eltűnik, amint a kör rendben működik. A várakozási időket a keverőkör beállításainál állíthatod, a felügyeletet ott ki is kapcsolhatod."
+    },
+    "safety_unconfirmed": {
+      "title": "HC – {name}: életvédelmi leállítás, a hőforrás kikapcsolása nem igazolt",
+      "description": "Az életvédelmi leállítás tart, és a HC kikapcsolást kért a(z) **{entity}** kimenettől, de az `{state}` állapotot mutat (elérhetetlen, ismeretlen vagy még be van kapcsolva). A valódi leállítás a bekötött biztonsági láncé – ellenőrizd, hogy a hőforrás tényleg kikapcsolt-e. A bejegyzés magától eltűnik, ha a hőforrás kikapcsolt állapotot mutat."
+    },
+    "write_error": {
+      "title": "HC – {name}: a(z) {entity} nem írható",
+      "description": "A Home Assistant elutasítja a HC írását a(z) **{entity}** kimenetre (utolsó hiba: {error}). A HC minden lépésben újra próbálja – a biztonsági leállítást is. Nézd meg az eszközt és az integrációját (offline, elérhetetlen, hibás integráció). A bejegyzés magától eltűnik, ha az írás újra sikerül."
     },
     "write_failed": {
       "title": "HC – {name}: a hőszivattyú nem veszi át a HC értékét",

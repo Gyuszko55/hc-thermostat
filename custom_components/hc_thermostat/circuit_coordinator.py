@@ -12,6 +12,8 @@ input_number, or a climate's target) – only the setpoint: the PLC keeps drivin
 
 from __future__ import annotations
 
+import math
+
 from datetime import datetime, timedelta
 import logging
 
@@ -58,9 +60,10 @@ def pump_state(hass, entity_id: str | None) -> bool | None:
 
 def _num(value) -> float | None:
     try:
-        return float(value)
+        v = float(value)
     except (TypeError, ValueError):
         return None
+    return v if math.isfinite(v) else None  # 0.92.1 (audit HC-186): a NaN / inf zone reading is no reading
 
 
 def read_circuit_zones(hass, zone_ids: list[str]) -> list[ZoneReading]:
@@ -145,7 +148,9 @@ class CircuitCoordinator(DataUpdateCoordinator[CircuitDecision]):
         cfg = self.circuit.cfg
         try:
             decision = self.circuit.step(now, self.zones, read_outdoor(self.hass, self.conf.get(CONF_OUTDOOR), now),
-                                         tank_top=top, tank_linked=buf is not None)
+                                         # 0.92.1 (audit HC-168): linked by the settings – a tank not loaded yet
+                                         # is "no data", not "no tank"
+                                         tank_top=top, tank_linked=bool(self.conf.get(CONF_CIRCUIT_BUFFER)))
         except Exception:
             # 0.78.2: a step that fails again and again must not leave the mixer at a high flow target – from the
             # FAILSAFE_AFTER-th failure in a row the circuit's lowest flow (circuit_flow_min) is given out
@@ -163,14 +168,17 @@ class CircuitCoordinator(DataUpdateCoordinator[CircuitDecision]):
         # what the tank can give the demanded (uncapped) target
         self.usable = buf.stock.usable(decision.demand_target, cfg.circuit_dt, cfg.circuit_margin) \
             if buf is not None and decision.demand_target is not None else {}
-        if decision.details.get("changed") or decision.cap_state != self._cap_state or now - self._last_save >= _SAVE_EVERY:
-            await self.async_save()
+        # 0.92.0 (audit HC-046): the output first, the state saved after it – a save never delays a stop
+        save = decision.details.get("changed") or decision.cap_state != self._cap_state \
+            or now - self._last_save >= _SAVE_EVERY
         self._cap_state = decision.cap_state
         self._step_watch(now, decision)
         await self.write.tick(now)
         await self.out.apply(now, decision.target, self.write.writing(now), (now - self._started).total_seconds(),
                              force=stop)
         self.write.note_conflict(self.out)
+        if save:
+            await self.async_save()
         return decision
 
     # --- 0.70.0: watching demand → pump → flow ---------------------------------------------------------------

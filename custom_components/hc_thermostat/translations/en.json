@@ -688,10 +688,18 @@
     },
     "error": {
       "confirm_required": "Confirm your choice for a system that is not recommended.",
+      "buffer_base_order": "The base temperature (counted as empty) must be below the switch-off temperature of the charge.",
       "buffer_order": "The stop temperature must be above the start temperature.",
+      "extra_same_meter": "The other heat source's meter is the main heat meter itself – its heat would be counted twice. Choose the other source's own meter, or leave it empty.",
       "indoor_required": "Give a room thermometer or a wall thermostat contact.",
+      "name_required": "Give the instance a name.",
       "name_taken": "An instance with this name exists already – choose another name.",
       "climate_taken": "This climate is an HC thermostat or is driven by another HC instance already – two would fight over it.",
+      "min_on_exceeds_cycle": "The minimum run is longer than the cycle. Lengthen the cycle or shorten the minimum run.",
+      "flow_order": "The highest flow temperature must be above the lowest one.",
+      "flow_default_range": "The default flow temperature must lie between the lowest and the highest one.",
+      "min_zones_exceeds": "More zones are asked for than are chosen: the boiler would never start on the zone count. Lower the minimum, choose more zones, or set a summed demand.",
+      "central_output_taken": "Another central boiler instance already drives this boiler relay, pump or flow setpoint – one output, one controller.",
       "cycle_too_short": "The cycle is too short for the useful heat delay: at least the delay + the minimum on + the minimum off time (e.g. 20 minutes for a 10-minute delay with 5 + 5).",
       "circuit_order": "The highest flow target must be above the lowest.",
       "cold_order": "The release limit must be at or above the ON limit.",
@@ -699,6 +707,7 @@
       "no_output": "Writing needs at least one output entity.",
       "wood_order": "The off threshold must be below the on threshold.",
       "heat_meter_three": "The heat meter needs all three water readings (flow, return, water flow) – or none.",
+      "cop_min_exceeds_window": "The minimum running time for the COP is longer than its window – the COP would never show. Lengthen the window or shorten the minimum.",
       "heat_meter_same": "The flow and the return thermometer cannot be the same entity.",
       "lite_url": "Give the script's address: http://IP/script/ID/lite",
       "lite_token": "The device refused the token",
@@ -1951,12 +1960,19 @@
     "error": {
       "confirm_active": "Confirm your choice for active mode.",
       "humidity_required": "Floor cooling needs a humidity sensor (no cooling without a dew point).",
+      "buffer_base_order": "The base temperature (counted as empty) must be below the switch-off temperature of the charge.",
       "buffer_order": "The stop temperature must be above the start temperature.",
       "demand_required": "This instance has no room thermometer: the wall thermostat contact is required.",
       "climate_taken": "This climate is an HC thermostat or is driven by another HC instance already – two would fight over it.",
       "room_problem": "{problem}",
+      "min_on_exceeds_cycle": "The minimum run is longer than the cycle. Lengthen the cycle or shorten the minimum run.",
+      "flow_order": "The highest flow temperature must be above the lowest one.",
+      "flow_default_range": "The default flow temperature must lie between the lowest and the highest one.",
+      "min_zones_exceeds": "More zones are asked for than are chosen: the boiler would never start on the zone count. Lower the minimum, choose more zones, or set a summed demand.",
+      "central_output_taken": "Another central boiler instance already drives this boiler relay, pump or flow setpoint – one output, one controller.",
       "cycle_too_short": "The cycle is too short for the useful heat delay: at least the delay + the minimum on + the minimum off time (e.g. 20 minutes for a 10-minute delay with 5 + 5).",
       "confirm_required": "Confirm your choice for a system that is not recommended.",
+      "extra_same_meter": "The other heat source's meter is the main heat meter itself – its heat would be counted twice. Choose the other source's own meter, or leave it empty.",
       "indoor_required": "Give a room thermometer or a wall thermostat contact.",
       "rooms_need_valves": "Rooms work with TPI or PID only. Remove them in the Rooms menu first, then change the control.",
       "season_order": "The heating season's start (the \"starts below\" value) must be lower than its end.",
@@ -1968,6 +1984,7 @@
       "wood_order": "The off threshold must be below the on threshold.",
       "weekend_both": "The weekend night needs both a start and an end (or leave both empty).",
       "heat_meter_three": "The heat meter needs all three water readings (flow, return, water flow) – or none.",
+      "cop_min_exceeds_window": "The minimum running time for the COP is longer than its window – the COP would never show. Lengthen the window or shorten the minimum.",
       "heat_meter_same": "The flow and the return thermometer cannot be the same entity.",
       "guard_url": "The guard's address must start with http:// or https://.",
       "guard_ttl": "The lease must be valid at least twice the renewal.",
@@ -1976,6 +1993,7 @@
       "lite_token": "The device refused the token",
       "lite_password": "The device refused the password",
       "lite_unreachable": "The device does not answer at that address",
+      "readiness_failed": "The go-live checklist could not run, so going live is not allowed now (shadow mode keeps calculating). Try again, or look at the Home Assistant log.",
       "not_ready": "Not ready to go live yet: at least one blocker is open. The HC info panel's \"Ready to go live?\" block lists what to fix first (shadow mode keeps calculating meanwhile).",
       "outdoor_required": "A heating curve needs an outdoor thermometer."
     }
@@ -2611,6 +2629,14 @@
     "circuit_problem": {
       "title": "HC – {name}: mixing circuit watch",
       "description": "The **{name}** mixing circuit, since {since}: **{problem}**.\n\nHC does not act on this, it only reports it. Check the PLC (pump enable, start delay), the mixing valve and its controller (an ESP, for example), and the tank's temperature. The entry clears itself once the circuit works again. The waiting times can be set in the circuit's settings, where the watch can also be switched off."
+    },
+    "safety_unconfirmed": {
+      "title": "HC – {name}: life-safety stop, the heat source is not confirmed off",
+      "description": "The life-safety stop holds and HC asked **{entity}** to switch off, but it shows `{state}` (unavailable, unknown or still on). The real stop is the wired safety chain – check that the heat source is really off. The entry goes by itself when the source shows off."
+    },
+    "write_error": {
+      "title": "HC – {name}: {entity} cannot be written",
+      "description": "Home Assistant refuses HC's writes to **{entity}** (the last error: {error}). HC tries again at every step – a safety stop too. Check the device and its integration (offline, unavailable, a broken integration). The entry goes by itself when a write works again."
     },
     "write_failed": {
       "title": "HC – {name}: the heat pump does not take HC's value",

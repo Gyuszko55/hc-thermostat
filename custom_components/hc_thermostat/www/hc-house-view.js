@@ -234,7 +234,8 @@ export function fromInfo(info, x = {}) {
   const output = !!dec.output;
   const actual = info.actual ?? inp.actual_heating;
   const flameE = E1("flame_entity");
-  const flame = flameE ? flameE.state === "on" : null;
+  // 0.92.1 (audit HC-161): an unavailable flame sensor is no "not burning" – the other signals are used then
+  const flame = flameE && flameE.state === "on" ? true : flameE && flameE.state === "off" ? false : null;
   const relayE = E1("actuator_entity");
   const relay = relayE ? relayE.state === "on" : null;
 

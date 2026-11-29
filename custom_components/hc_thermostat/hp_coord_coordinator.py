@@ -12,6 +12,8 @@ own frost protection and the PLC's safety stay in charge.
 
 from __future__ import annotations
 
+import math
+
 from dataclasses import replace
 from datetime import datetime, timedelta
 import logging
@@ -77,6 +79,10 @@ def run_state(hass, entity_id: str | None, now: datetime | None = None, running_
     domain = entity_id.split(".", 1)[0]
     if domain == "climate":
         action = state.attributes.get("hvac_action")
+        updated = getattr(state, "last_updated", None)
+        if action in ("heating", "preheating", "defrosting") and now is not None and updated is not None \
+                and (now - updated).total_seconds() > 3600:
+            return "unknown", None  # 0.92.1 (audit HC-180): a "heating" not refreshed for an hour is not believed
         if action in ("heating", "preheating", "defrosting"):
             return "heating", None
         if state.state == "off" or action == "off":
@@ -152,6 +158,8 @@ def read_energy_kwh(hass, entity_id: str | None) -> float | None:
     except (TypeError, ValueError):
         return None
     unit = str(state.attributes.get("unit_of_measurement") or "kWh").strip()
+    if not math.isfinite(value):
+        return None  # 0.92.1 (audit HC-185)
     return value / 1000 if unit == "Wh" else value * 1000 if unit == "MWh" else value
 
 
@@ -164,7 +172,7 @@ def read_power_w(hass, entity_id: str | None, now: datetime, max_age_s: float) -
         value = float(state.state)
     except (TypeError, ValueError):
         return None
-    return None if to_w is None or value != value else value * to_w
+    return None if to_w is None or not math.isfinite(value) else value * to_w  # 0.92.1 (HC-185): no inf
 
 
 def read_compressor_active(hass, entity_id: str | None, now: datetime, max_age_s: float) -> bool | None:
@@ -188,7 +196,7 @@ def read_flow_lmin(hass, entity_id: str | None, now: datetime, max_age_s: float)
         value = float(state.state)
     except (TypeError, ValueError):
         return None
-    return None if to is None or value != value else value * to
+    return None if to is None or not math.isfinite(value) else value * to  # 0.92.1 (HC-185): no inf
 
 
 def read_temp_c(hass, entity_id: str | None, now: datetime, max_age_s: float) -> float | None:
@@ -296,7 +304,7 @@ class HpCoordCoordinator(DataUpdateCoordinator[HpDecision]):
             self.phases.step(PhSample(now, flow, t_out, t_in, p_w, busy, hz, self.hp.cfg.hp_running_w,
                                       hm.cfg.hm_min_flow, hm.cfg.hm_factor, hm.total_kwh,
                                       read_energy_kwh(self.hass, self.conf.get(CONF_HP_ENERGY)),
-                                      getattr(stock, "stored_kwh", None)))
+                                      getattr(stock, "stored_kwh", None), hz_stale=bool(compressor) and hz is None))
         return HpCoordCoordinator.heat_info(self)  # explicit: the tests step a stand-in object
 
     def heat_info(self) -> dict | None:
@@ -366,7 +374,7 @@ class HpCoordCoordinator(DataUpdateCoordinator[HpDecision]):
                                                     d.demand_target if d.demand_target is not None else d.target,
                                                     cc.circuit.cfg.circuit_margin, bool(asked)))
             if not circuits:  # no circuit linked: the buffer's own zones say whether heat is wanted
-                zones_asking = bool(asking_zones(self.hass, list(buf.conf.get(CONF_ZONES) or [])))
+                zones_asking = bool(asking_zones(self.hass, list(buf.conf.get(CONF_ZONES) or []), live=self.mode != "shadow"))
         run = run_state(self.hass, self.conf.get(CONF_HP_RUNNING), now, self.hp.cfg.hp_running_w,
                         self.hp.cfg.hp_standby_w)  # 0.70.0
         return HpInputs(outdoor=read_outdoor(self.hass, self.conf.get(CONF_OUTDOOR), now),
@@ -437,6 +445,11 @@ class HpCoordCoordinator(DataUpdateCoordinator[HpDecision]):
             self.failsafe.ok()
         if stop:
             # 0.77.0: no ON, no heat demand, no exercise, the lowest target – the wired chain does the real stop
+            # 0.92.1 (audit HC-127): its own enable goes off too – after the acknowledgement it starts again only on a
+            # fresh demand and after its minimum off time
+            if self.hp.enable:
+                self.hp.enable, self.hp.last_change = False, now
+            self.hp.heating = False
             decision = replace(decision, enable=False, heat_demand=False, exercise=False, reason="safety_stop",
                                target=self.hp.cfg.hp_flow_min,
                                details={**decision.details, "safety_stop": list(self._safety_by)})
@@ -444,9 +457,10 @@ class HpCoordCoordinator(DataUpdateCoordinator[HpDecision]):
         heat = self.heat_step(now)  # 0.75.0
         if heat is not None:
             decision.details["heat_meter"] = heat
-        if was != (self.hp.enable, self.hp.heating, self.hp.cold_latched, self.hp.summer) or decision.details.get("target_changed") \
-                or now - self._last_save >= _SAVE_EVERY or (heat is not None and day != self.heat_meter.day):
-            await self.async_save()
+        # 0.92.0 (audit HC-046): the outputs first, the state saved after them – a save never delays a stop
+        save = was != (self.hp.enable, self.hp.heating, self.hp.cold_latched, self.hp.summer) \
+            or decision.details.get("target_changed") or now - self._last_save >= _SAVE_EVERY \
+            or (heat is not None and day != self.heat_meter.day)
         await self.write.tick(now)
         writing, up = self.write.writing(now), (now - self._started).total_seconds()
         # the target first, so an ON finds the right water asked for; then ON / OFF, then the demand signal
@@ -458,6 +472,8 @@ class HpCoordCoordinator(DataUpdateCoordinator[HpDecision]):
                                    (self.out_exercise, decision.exercise, stop)):
             await out.apply(now, value, writing, up, force=forced)
             self.write.note_conflict(out)
+        if save:
+            await self.async_save()
         self._target_check(now, decision, writing)
         return decision
 

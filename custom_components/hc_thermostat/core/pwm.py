@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from datetime import datetime
 
-from .clock import rebase
+from .clock import rebase, parse_dt
 from .model import HcConfig
 
 
@@ -33,7 +33,9 @@ class Pwm:
         if useful > 0:
             useful = min(cfg.cycle_s, useful + self.carry_s)  # small demands of earlier cycles add up
         full_at = cfg.cycle_s - cfg.min_off_s
-        if useful < cfg.min_on_s:
+        # 0.92.0 (own finding, audit HC-064): a minimum run longer than the cycle let nothing run, not even at 100 %
+        # demand; it now counts as one cycle (the run itself still lasts the minimum – step() holds it)
+        if useful < min(cfg.min_on_s, cfg.cycle_s):
             on = 0.0
         elif useful >= full_at:
             on = cfg.cycle_s
@@ -123,9 +125,11 @@ class Pwm:
 
     def restore(self, data: dict) -> None:
         self.output = bool(data.get("output", False))
-        self.last_change = datetime.fromisoformat(data["last_change"]) if data.get("last_change") else None
-        self.cycle_start = datetime.fromisoformat(data["cycle_start"]) if data.get("cycle_start") else None
+        self.last_change = parse_dt(data.get("last_change"))
+        self.cycle_start = parse_dt(data.get("cycle_start"))
         try:
-            self.carry_s = max(0.0, float(data.get("carry_s") or 0.0))
+            c = float(data.get("carry_s") or 0.0)
+            # 0.92.1 (audit HC-193): within one cycle, a damaged value none
+            self.carry_s = max(0.0, min(float(self._cfg.cycle_s), c)) if c == c and abs(c) != float("inf") else 0.0
         except (TypeError, ValueError):
             self.carry_s = 0.0

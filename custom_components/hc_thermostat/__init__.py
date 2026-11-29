@@ -143,12 +143,35 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
         async_remove_panels(hass)
 
 
+def _release(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """0.92.0 (audit HC-003 / 009 / 083): an unloaded instance (removed, reloaded) no longer watches its safety inputs
+    for the shared life-safety latch, and its own Repairs entries go with it – a reload builds them again when the
+    problem is still there."""
+    hub = hass.data.get(f"{DOMAIN}_safety")
+    if hub is not None:
+        try:
+            hub.watch(entry.entry_id, [])
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("Could not release the safety inputs", exc_info=True)
+    try:
+        reg = ir.async_get(hass)
+        for dom, issue_id in list(reg.issues):
+            if dom == DOMAIN and entry.entry_id in issue_id:
+                ir.async_delete_issue(hass, DOMAIN, issue_id)
+    except Exception:  # noqa: BLE001
+        _LOGGER.debug("Could not clear the instance's Repairs entries", exc_info=True)
+
+
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if _central(entry):
         if entry.data.get(CONF_ROLE) in ("central", "circuit", "hp_coord"):
             await entry.runtime_data.async_save()
-        return await hass.config_entries.async_unload_platforms(entry, _platforms(entry))
-    await entry.runtime_data.async_save()
-    if (load := entry.runtime_data.supervisor.load) is not None:
-        load.manager.release(load.name)  # free its room at once (options changed, removed)
-    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+        ok = await hass.config_entries.async_unload_platforms(entry, _platforms(entry))
+    else:
+        await entry.runtime_data.async_save()
+        if (load := entry.runtime_data.supervisor.load) is not None:
+            load.manager.release(load.name)  # free its room at once (options changed, removed)
+        ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    if ok:
+        _release(hass, entry)
+    return ok

@@ -52,14 +52,18 @@ class PhSample:
     heat_total_kwh: float | None = None  # the heat meter's counter (its growth is the heat given off)
     energy_kwh: float | None = None  # an electricity counter (kWh), when one is given
     stored_kwh: float | None = None  # the tank's stored heat, when its volume is known
+    hz_stale: bool = False  # 0.92.1 (audit HC-164): a compressor reading is set up but not fresh
 
 
 def phase_of(s: PhSample) -> str:
     flowing = s.flow is not None and s.flow >= s.min_flow
     if s.busy:
         return "defrost"
-    if s.compressor_active is True or (s.compressor_active is None and s.p_el_w is not None and s.p_el_w > s.running_w):
+    if s.compressor_active is True or (s.compressor_active is None and not s.hz_stale and s.p_el_w is not None
+                                       and s.p_el_w > s.running_w):
         return "heating"
+    if s.compressor_active is None and s.hz_stale:
+        return "unknown"  # 0.92.1 (audit HC-164): no fresh compressor reading – the power alone does not say heating
     if flowing:
         return "circulation"
     if s.flow is not None and (s.p_el_w is not None or s.compressor_active is False):
@@ -156,7 +160,16 @@ class PhaseMeter:
         if s.heat_total_kwh is not None and prev.heat_total_kwh is not None:
             heat = max(0.0, s.heat_total_kwh - prev.heat_total_kwh)
         el, covered = None, False
-        if s.energy_kwh is not None and prev.energy_kwh is not None and 0 <= s.energy_kwh - prev.energy_kwh < 50:
+        stuck = (s.energy_kwh is not None and prev.energy_kwh is not None and s.energy_kwh == prev.energy_kwh
+                 and s.p_el_w is not None and prev.p_el_w is not None and min(s.p_el_w, prev.p_el_w) > s.running_w)
+        if stuck:
+            # 0.92.1 (audit HC-162): a counter that stands while the power meter shows the unit running is not "no
+            # electricity" (a SPF of 30) – the power integrates instead
+            el, covered = (prev.p_el_w + s.p_el_w) / 2 / 1000 * dt / 3600, True
+        elif s.energy_kwh is not None and prev.energy_kwh is not None \
+                and 0 <= s.energy_kwh - prev.energy_kwh <= max(0.05, 50.0 * dt / 3600):
+            # 0.92.1 (audit HC-184): at most what 50 kW draws in the interval – a counter jump (a reset, a unit change)
+            # is no electricity; the power integrates then
             el, covered = s.energy_kwh - prev.energy_kwh, True
         elif s.p_el_w is not None and prev.p_el_w is not None:
             el, covered = (prev.p_el_w + s.p_el_w) / 2 / 1000 * dt / 3600, True

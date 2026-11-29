@@ -27,6 +27,20 @@ _WORDS = {
 }
 
 
+
+_MILESTONES = (1, 2, 3, 10, 50)
+
+
+def log_failure(title: str, n: int) -> None:
+    """0.92.1 (audit HC-101): a decision failing again and again – the full traceback the first time, then a short line
+    at the milestones (10, 50, every 100), the rest at debug level with the traceback; the recovery says how many."""
+    if n == 1:
+        _LOGGER.exception("%s: the decision failed", title)
+    elif n in _MILESTONES or n % 100 == 0:
+        _LOGGER.warning("%s: the decision still fails (%d in a row)", title, n)
+    else:
+        _LOGGER.debug("%s: the decision failed (%d in a row)", title, n, exc_info=True)
+
 class StepFailsafe:
     """Counts the failed steps of one coordinator; says when the safe state has to be written."""
 
@@ -44,13 +58,14 @@ class StepFailsafe:
         """Call from an `except` block: True when the safe state is due, False when the error is to be raised."""
         self.errors += 1
         title = getattr(self.entry, "title", "HC")
-        _LOGGER.exception("%s: the decision failed (%d in a row)", title, self.errors)
+        log_failure(title, self.errors)
         if not self.active:
             return False
         if self.errors == FAILSAFE_AFTER:
             _LOGGER.warning("%s: %d failed decisions in a row – the heat output is switched off for safety",
                             title, self.errors)
-        self._issue(True)
+        if not self._shown or self.errors in _MILESTONES or self.errors % 100 == 0:
+            self._issue(True)  # 0.92.1 (audit HC-101): the count in the Repairs entry at the milestones, not every step
         return True
 
     def ok(self) -> None:

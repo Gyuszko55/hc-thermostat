@@ -43,7 +43,8 @@ class OutputWriter:
         changed = getattr(state, "last_changed", None)
         if self.domain == "climate":
             if self.onoff:
-                if state.state == "off":
+                if state.state in ("off", "cool", "dry", "fan_only"):
+                    # 0.92.0 (audit HC-080): a unit cooling, drying or only fanning is not giving heat
                     return 0.0, changed
                 # 0.73.0: with the supervised restore on, "on" is the heating mode HC switches to (heat, else
                 # heat_cool / auto) – a unit put into another mode (LocalTuya: auto instead of heat) differs
@@ -158,7 +159,10 @@ class OutputWriter:
                 self.guard.wrote(now, want_cmp)
                 self.error = None
             except Exception as err:  # a failed write must not stop the next decision
-                _LOGGER.warning("HC could not write %s: %s", self.entity_id, err)
+                # 0.92.0 (audit HC-042 / 081): logged once per failure streak (tried again every step; the fault is in
+                # the info and, with the WriteControl, a Repairs entry)
+                if self.error is None:
+                    _LOGGER.warning("HC could not write %s: %s", self.entity_id, err)
                 self.error, status = str(err), "error"
         self.status = status
         return status
@@ -181,8 +185,9 @@ class OutputWriter:
                 await self._call(want)
                 self.guard.wrote(now, want_cmp)
                 self.error = None
-            except Exception as err:  # the next step tries again
-                _LOGGER.warning("HC could not write the safety stop to %s: %s", self.entity_id, err)
+            except Exception as err:  # the next step tries again (every step: a stop is never held back)
+                if self.error is None:
+                    _LOGGER.error("HC could not write the safety stop to %s: %s", self.entity_id, err)
                 self.error = str(err)
         self.status = "safety"
         return self.status
@@ -249,6 +254,7 @@ class WriteControl:
         failed every try is also a Repairs entry (cleared with it)."""
         key = writer.entity_id or ""
         self._sync_failed(writer)
+        self._sync_error(writer)
         if writer.status == "failed" and key not in self._conflicts:
             self._conflicts.add(key)
             g = writer.guard
@@ -291,6 +297,33 @@ class WriteControl:
             self._conflicts.discard(key)
             pn.async_dismiss(self.hass, f"hc_conflict_{self.entry.entry_id}_{key}")
 
+    def _sync_error(self, writer: "OutputWriter") -> None:
+        """0.92.0 (audit HC-025 / 042 / safety write): a write that keeps failing (the service call raises – the device
+        is offline, its integration broken) is a Repairs entry; it goes when a write works again."""
+        key = writer.entity_id or ""
+        issue_id = f"write_error_{self.entry.entry_id}_{key}"
+        streak = getattr(self, "_error_streak", {})
+        self._error_streak = streak
+        streak[key] = streak.get(key, 0) + 1 if getattr(writer, "error", None) else 0
+        show = streak[key] >= 3  # three steps in a row (~1.5 min): not one lost call
+        shown = getattr(self, "_error_shown", set())
+        self._error_shown = shown
+        if show == (key in shown):
+            return
+        try:
+            if show:
+                shown.add(key)
+                ir.async_create_issue(self.hass, DOMAIN, issue_id, is_fixable=False, is_persistent=False,
+                                      severity=ir.IssueSeverity.ERROR, translation_key="write_error",
+                                      translation_placeholders={"name": self.entry.title, "entity": key,
+                                                                "error": str(writer.error)[:200]})
+            else:
+                shown.discard(key)
+                ir.async_delete_issue(self.hass, DOMAIN, issue_id)
+        except Exception:  # the Repairs entry is a report – it must never stop the writing
+            shown.symmetric_difference_update({key})  # 0.92.1 (audit HC-100): undone – tried again next step
+            _LOGGER.debug("The Repairs entry could not be updated", exc_info=True)
+
     def _sync_failed(self, writer: "OutputWriter") -> None:
         key = writer.entity_id or ""
         issue_id = f"write_failed_{self.entry.entry_id}_{key}"
@@ -312,6 +345,7 @@ class WriteControl:
                 shown.discard(key)
                 ir.async_delete_issue(self.hass, DOMAIN, issue_id)
         except Exception:  # the Repairs entry is a report – it must never stop the writing
+            shown.symmetric_difference_update({key})  # 0.92.1 (audit HC-100): undone – tried again next step
             _LOGGER.debug("The Repairs entry could not be updated", exc_info=True)
 
     def info(self, now: datetime) -> dict:

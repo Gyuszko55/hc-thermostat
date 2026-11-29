@@ -40,6 +40,7 @@ from .core.model import HcConfig
 from .info import ws_ai_report_run, ws_hp_history, ws_info, ws_info_list, ws_week_set
 from .units import climate_attrs_c
 from . import wizard_check as wc  # 0.78.2: what the websocket commands take
+from .validate import cross_errors
 from .core.room_model import CONF_LEADING, CONF_ROOM_LIST, parse_rooms, rooms_options
 from .rooms_ha import (
     climates_of_other_instances, excluded_climates, hc_climates,
@@ -378,6 +379,10 @@ def _num(v):
 @websocket_api.async_response
 async def ws_derive(hass: HomeAssistant, connection, msg) -> None:
     source, system, control = msg["heat_source"], msg["system"], msg["control"]
+    if source not in SOURCES or system not in SYSTEMS or control not in _controls(source, system):
+        # 0.92.0 (audit HC-090): the backend checks the choice too, not only the panel's lists
+        connection.send_error(msg["id"], "invalid_value", "unknown heat source, system or control")
+        return
     try:  # 0.78.2: only the fields the wizard knows, each in a domain it allows (a history query runs on one)
         ent = wc.check_entities({k: v for k, v in msg["entities"].items()
                                  if k in ENTITY_KEYS and v not in (None, "", [])})
@@ -592,10 +597,39 @@ async def ws_apply(hass: HomeAssistant, connection, msg) -> None:
             options.update(trv)
             options.pop("trv_calibration", None)
             data.pop("trv_calibration", None)
-        hass.config_entries.async_update_entry(entry, title=msg["name"] or entry.title, data=data, options=options)
+        # 0.92.0 (audit HC-087 / 089): the same cross-field rules as the options form; the name trimmed and unique
+        title = str(msg.get("name") or "").strip() or entry.title
+        if any(e.entry_id != entry.entry_id and str(e.title).strip().casefold() == title.casefold()
+               for e in hass.config_entries.async_entries(DOMAIN)):
+            connection.send_error(msg["id"], "name_taken", "an HC instance with this name exists")
+            return
+        merged = {**data, **options}
+        if (bad := cross_errors(merged)):
+            key, code = next(iter(bad.items()))
+            connection.send_error(msg["id"], "invalid_value", f"{key}: {code}")
+            return
+        if merged.get(CONF_MODE, MODE_SHADOW) != MODE_SHADOW:
+            # 0.92.0 (audit HC-088): a live instance changed here stays live only when the go-live checklist still
+            # passes with the new devices and settings
+            from .readiness import static_check
+            try:
+                ready = static_check(hass, merged, entry_id=entry.entry_id)
+            except Exception:  # fail closed
+                _LOGGER.exception("The go-live checklist failed")
+                connection.send_error(msg["id"], "readiness_failed", "the go-live checklist could not run")
+                return
+            if not ready.get("ready"):
+                blockers = "; ".join(i["title"] for i in ready["items"] if i["level"] == "block")
+                connection.send_error(msg["id"], "not_ready", blockers)
+                return
+        hass.config_entries.async_update_entry(entry, title=title, data=data, options=options)
         connection.send_result(msg["id"], {"entry_id": entry.entry_id, "created": False})
         return
     name = msg["name"].strip() or "HC Thermostat"
+    if (bad := cross_errors({**ents, **sets})):  # 0.92.0 (audit HC-087)
+        key, code = next(iter(bad.items()))
+        connection.send_error(msg["id"], "invalid_value", f"{key}: {code}")
+        return
     if any(e.title.strip().casefold() == name.casefold() for e in hass.config_entries.async_entries(DOMAIN)):
         connection.send_error(msg["id"], "name_taken", "an HC instance with this name exists")
         return
@@ -608,10 +642,13 @@ async def ws_apply(hass: HomeAssistant, connection, msg) -> None:
     from .readiness import static_check  # 0.83.0: the go-live checklist, from the settings alone
     try:
         ready = static_check(hass, data)
-    except Exception:  # the checklist must never stop the wizard by its own fault
+    except Exception:  # 0.92.0 (audit HC-034): fail closed – a new instance starting live needs a checklist that runs
         _LOGGER.exception("The go-live checklist failed")
         ready = None
-    if mode == MODE_ACTIVE and ready is not None and not ready["ready"]:
+    if mode == MODE_ACTIVE and ready is None:
+        connection.send_error(msg["id"], "readiness_failed", "the go-live checklist could not run")
+        return
+    if mode == MODE_ACTIVE and not ready["ready"]:
         blockers = "; ".join(i["title"] for i in ready["items"] if i["level"] == "block")
         connection.send_error(msg["id"], "not_ready", blockers)
         return

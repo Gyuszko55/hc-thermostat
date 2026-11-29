@@ -23,6 +23,9 @@ class FakeHass:
 
     async def _call(self, domain, service, data, blocking=False):
         self.calls.append((domain, service, data))
+        st = self._states.get(data.get("entity_id"))
+        if service == "set_value" and st is not None:  # the entity shows what was written, as in Home Assistant
+            st.state = str(data["value"])
 
 
 def _state(value, **attrs):
@@ -53,11 +56,21 @@ def test_active_writes_the_flow_and_switches_enable():
 
 
 def test_small_changes_are_not_chased():
-    hass = FakeHass({"input_number.flow": _state(55, min=10)})
+    hass = FakeHass({"input_number.flow": _state(40, min=10)})
     ex = executor_mod.Executor(hass, "active", None, None, "input_number.flow")
     _apply(ex, _decision(True, 55.0))
     _apply(ex, _decision(True, 55.3))
     assert len(hass.calls) == 1 and hass.calls[0][0] == "input_number"
+
+
+def test_a_setpoint_changed_elsewhere_is_written_back():
+    """0.92.0 (audit HC-024): compared with what the entity shows, not only with HC's last write."""
+    hass = FakeHass({"input_number.flow": _state(40, min=10)})
+    ex = executor_mod.Executor(hass, "active", None, None, "input_number.flow")
+    _apply(ex, _decision(True, 50.0))
+    hass._states["input_number.flow"].state = "65"  # by hand
+    _apply(ex, _decision(True, 50.0))
+    assert [c[2]["value"] for c in hass.calls] == [50.0, 50.0]
 
 
 def test_off_without_enable_switch_writes_the_lowest_setpoint():

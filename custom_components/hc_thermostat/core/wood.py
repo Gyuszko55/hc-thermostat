@@ -13,6 +13,9 @@ from dataclasses import dataclass
 from datetime import datetime
 
 
+LOST_FORGET_S = 1800.0  # 0.92.1: a thermometer lost this long – the wood state is decided again from its return
+
+
 @dataclass
 class WoodConfig:
     wood_on_above: float = 65.0
@@ -30,11 +33,17 @@ class WoodDetector:
         self.cfg = cfg or WoodConfig()
         self.state: bool | None = None
         self.pending: tuple[bool, datetime] | None = None
+        self.seen: datetime | None = None  # 0.92.1: the last reading
 
     def step(self, now: datetime, temp: float | None) -> bool | None:
+        if temp is not None and not 0.0 <= temp <= 120.0:
+            temp = None  # 0.92.1 (audit HC-191): a boiler is neither below 0 nor above 120 °C – a broken reading
         if temp is None:
             self.pending = None
+            if self.seen is not None and (now - self.seen).total_seconds() > LOST_FORGET_S:
+                self.state = None  # 0.92.1 (audit HC-189): after a long gap the old state is not believed any more
             return None
+        self.seen = now
         cfg = self.cfg
         want = True if temp >= cfg.wood_on_above else False if temp <= cfg.wood_off_below else self.state
         if want is None:

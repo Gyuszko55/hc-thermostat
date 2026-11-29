@@ -144,7 +144,9 @@ def test_going_live_is_refused_only_from_shadow_with_a_blocker(monkeypatch):
     async def broken(*a, **k):
         raise RuntimeError("boom")
     monkeypatch.setattr(rd, "async_check", broken)
-    assert run({"mode": "shadow"}, {"mode": "active"}) == {}  # a failing checklist never stops the form
+    # 0.92.0 (audit HC-034): fail closed – a checklist that cannot run cannot say going live is safe
+    assert run({"mode": "shadow"}, {"mode": "active"}) == {"base": "readiness_failed"}
+    assert run({"mode": "shadow"}, {"mode": "shadow"}) == {}  # back to / staying in shadow is never stopped
 
 
 def test_the_go_live_form_shows_the_list_and_texts_exist():

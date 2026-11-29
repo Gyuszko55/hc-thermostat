@@ -319,7 +319,10 @@ class MixingCircuit:
             self.trim_at = datetime.fromisoformat(trim["at"]) if trim.get("at") else None
             if trim.get("start"):
                 self._tw_start = self._tw_last = datetime.fromisoformat(trim["start"])
-                self._tw = {k: float((trim.get("window") or {}).get(k, 0.0)) for k in ("s", "hungry", "easy", "ask")}
+                tw = {k: float((trim.get("window") or {}).get(k, 0.0)) for k in ("s", "hungry", "easy", "ask")}
+                # 0.92.1 (audit HC-188): a damaged window (NaN / inf / negative) starts again from zero
+                ok = all(math.isfinite(v) and v >= 0 for v in tw.values())
+                self._tw = tw if ok else {"s": 0.0, "hungry": 0.0, "easy": 0.0, "ask": 0.0}
         except (TypeError, ValueError):
             self.trim, self.trim_why, self.trim_at = 0.0, None, None
         for k, v in (data.get("last_ask") or {}).items():

@@ -13,6 +13,7 @@ from __future__ import annotations
 from datetime import datetime, time, timedelta
 
 from .model import HcConfig, Reason
+from .clock import parse_dt
 
 ALLOWED = (Reason.SEASON_OFF, Reason.AT_TARGET, Reason.REGULATING, Reason.AFTERHEAT, Reason.THERMOSTAT_IDLE)
 
@@ -33,11 +34,13 @@ class ValveExercise:
 
     def restore(self, data: dict) -> None:
         if data.get("last_open"):
-            self.last_open = datetime.fromisoformat(data["last_open"])
+            self.last_open = parse_dt(data["last_open"])
 
     def _idle(self, at: datetime) -> bool:
         # 12 hours slack: last week's run ended a few minutes after this week's start time.
         limit = timedelta(days=float(self.cfg.exercise_idle_days)) - timedelta(hours=12)
+        if self.last_open is not None and self.last_open > at + timedelta(days=1):
+            self.last_open = None  # 0.92.1 (audit HC-197): a time from the future (the clock went back) is not believed
         return self.last_open is None or at - self.last_open >= limit
 
     def _due(self, now: datetime) -> bool:
@@ -108,10 +111,12 @@ class PumpExercise:
 
     def restore(self, data: dict) -> None:
         if data.get("last_run"):
-            self.last_run = datetime.fromisoformat(data["last_run"])
+            self.last_run = parse_dt(data["last_run"])
 
     def _idle(self, at: datetime) -> bool:
         limit = timedelta(days=float(self.cfg.central_pump_exercise_idle_days)) - timedelta(hours=12)  # as the valves
+        if self.last_run is not None and self.last_run > at + timedelta(days=1):
+            self.last_run = None  # 0.92.1 (audit HC-197)
         return self.last_run is None or at - self.last_run >= limit
 
     def _start_at(self, day) -> datetime:

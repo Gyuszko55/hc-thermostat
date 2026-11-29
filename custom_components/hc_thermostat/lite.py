@@ -165,15 +165,22 @@ class LiteCoordinator(DataUpdateCoordinator[dict]):
         from homeassistant.util import dt as dt_util
         before = dict(self.memo)
         cmds = plan_commands(dt_util.utcnow().timestamp(), view(st), self.memo, **self._inputs())
-        if self.memo != before:
-            await self.async_save()
+        failed = False
         for c in cmds:
             try:
                 st = await self.client.send(**c)
                 self.auto_error = None
                 _LOGGER.info("%s: %s", self.config_entry.title, c)
             except LiteError as exc:
-                self.auto_error = str(exc)  # tried again on the next episode / renewal; the relay goes on by itself
+                if self.auto_error is None:
+                    _LOGGER.warning("%s: could not send %s: %s", self.config_entry.title, c, exc)
+                self.auto_error, failed = str(exc), True
+        if failed:
+            # 0.92.0 (audit HC-098): an episode counts as handled only when its command arrived – a failed send
+            # leaves the memo as it was, so the next step plans and sends it again
+            self.memo = before
+        elif self.memo != before:
+            await self.async_save()
         return st
 
     async def async_command(self, **body) -> None:
@@ -320,9 +327,11 @@ class LiteClimate(LiteEntity, ClimateEntity):
         """0.82.0 action: away until `until` (preheated back on time); clear: end it now."""
         from homeassistant.exceptions import ServiceValidationError
         from homeassistant.util import dt as dt_util
-        if clear or until is None:
+        if clear:
             await self.coordinator.async_command(vacation=0, src="ha")
             return
+        if until is None:  # 0.92.0 (audit HC-093): a missing time is an error, not a silent "clear"
+            raise ServiceValidationError("hc_thermostat.lite_vacation: give `until`, or `clear: true` to end it")
         when = until if hasattr(until, "timestamp") else dt_util.parse_datetime(str(until))
         if when is None:
             raise ServiceValidationError("HC Lite: give the vacation's end as a date and time")

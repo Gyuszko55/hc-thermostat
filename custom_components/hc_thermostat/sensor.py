@@ -193,6 +193,10 @@ class HcEnergyRating(HcEntity, SensorEntity):
                 "heat_kwh_year": r.get("heat_kwh"), "final_kwh_year": r.get("final_kwh"),
                 "primary_factor": r.get("primary_factor"), "climate": r.get("climate"),
                 "measured_days": r.get("measured_days"), "area_m2": r.get("area_m2"),
+                # 0.93.0: the envelope alone and the design heat load
+                "envelope_kwh_m2": r.get("envelope_kwh_m2"), "envelope_grade": r.get("envelope_grade"),
+                "system_share_pct": r.get("system_share_pct"), "design_kw": r.get("design_kw"),
+                "design_outdoor": r.get("design_outdoor"),
                 "estimate": True}
 
 

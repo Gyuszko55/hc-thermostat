@@ -11,7 +11,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
-from .core.safety import SafetyLatch
+from .core.safety import ALARM_STATES, SafetyLatch
 
 _LOGGER = logging.getLogger(__name__)
 EVENT_STOP = f"{DOMAIN}_safety_stop"
@@ -43,22 +43,62 @@ class SafetyHub:
             self.watched[entry_id] = list(entities)
         else:
             self.watched.pop(entry_id, None)
+        self._listen()
+
+    def _listen(self) -> None:
+        """0.92.1 (audit HC-125): an input's change wakes every HC instance at once (its next decision checks the latch)
+        instead of waiting up to 30 s for the next step. The wired chain stays the real stop."""
+        unsub = getattr(self, "_unsub", None)
+        if unsub is not None:
+            unsub()
+            self._unsub = None
+        ids = self.inputs()
+        if not ids:
+            return
+        try:
+            from homeassistant.helpers.event import async_track_state_change_event
+            self._unsub = async_track_state_change_event(self.hass, ids, self._changed)
+        except Exception:  # noqa: BLE001 – without the event the 30 s step still checks
+            _LOGGER.debug("Could not listen to the safety inputs", exc_info=True)
+
+    def _changed(self, event) -> None:
+        new = event.data.get("new_state")
+        if new is None or new.state not in ALARM_STATES:
+            return  # only an alarm hurries; a clear input waits for the acknowledgement anyway
+        self._wake_all()
+
+    def _wake_all(self) -> None:
+        entries = getattr(self.hass, "config_entries", None)
+        if entries is None:  # a bare hass (tests)
+            return
+        for entry in entries.async_entries(DOMAIN):
+            coord = getattr(entry, "runtime_data", None)
+            if coord is not None and hasattr(coord, "async_request_refresh"):
+                self.hass.async_create_task(coord.async_request_refresh())
 
     def inputs(self) -> list[str]:
         return sorted({e for es in self.watched.values() for e in es})
 
     def check(self, now: datetime) -> bool:
         states = {}
-        for eid in self.inputs():
+        # 0.92.1 (audit HC-130): while the stop holds, the inputs that tripped it are read too – taking one out of the
+        # settings cannot let the stop go with that detector still in alarm (or unread)
+        ids = sorted(set(self.inputs()) | (set(self.latch.by) if self.latch.tripped else set()))
+        for eid in ids:
             st = self.hass.states.get(eid)
             states[eid] = None if st is None else st.state
-        was = self.latch.tripped
+        was, was_by = self.latch.tripped, list(getattr(self.latch, "by", []) or [])
         held = self.latch.check(now, states)
-        if held and not was:
+        grew = held and was and sorted(getattr(self.latch, "by", []) or []) != sorted(was_by)
+        if (held and not was) or grew:
+            # 0.92.1 (audit HC-110): a further alarm during a held stop is saved and announced too (the stop itself
+            # holds either way; the record says every source)
             self.hass.async_create_task(self._store.async_save(self.latch.state()))
-        if held and not self._announced:
+        if held and (not self._announced or grew):
             self._announced = True
             self._announce_stop()
+        elif held and getattr(self, "_notice_retry", False):
+            self._notices()
         self._sync_lost(now)
         return held
 
@@ -89,6 +129,7 @@ class SafetyHub:
         self._announced = False
         self.hass.async_create_task(self._store.async_save(self.latch.state()))
         self.hass.bus.async_fire(EVENT_CLEAR, {"by": who, "at": now.isoformat()})
+        self._wake_all()  # 0.92.1 (audit HC-128): every instance back together, not at its own next step
         try:
             ir.async_delete_issue(self.hass, DOMAIN, ISSUE_ID)
             from homeassistant.components import persistent_notification
@@ -107,9 +148,16 @@ class SafetyHub:
     def _announce_stop(self) -> None:
         info = self.latch.info()
         self.hass.bus.async_fire(EVENT_STOP, {"by": info["by"], "since": info["since"]})
+        _LOGGER.warning("Life-safety stop: %s", self._names(info["by"]))
+        self._notices()
+
+    def _notices(self) -> None:
+        """The Repairs entry and the notification of a held stop. 0.92.1 (audit HC-142): one that could not be made is
+        made again on the next check (the event is not sent again)."""
+        info = self.latch.info()
         hu = str(getattr(self.hass.config, "language", "") or "").startswith("hu")
         names = self._names(info["by"])
-        _LOGGER.warning("Life-safety stop: %s", names)
+        self._notice_retry = False
         try:
             ir.async_create_issue(self.hass, DOMAIN, ISSUE_ID, is_fixable=False, is_persistent=True,
                                   severity=ir.IssueSeverity.CRITICAL, translation_key="safety_stop",
@@ -125,7 +173,56 @@ class SafetyHub:
                  "(Acknowledge the life-safety stop button) with every detector clear again."),
                 title="HC – ÉLETVÉDELMI LEÁLLÍTÁS" if hu else "HC – LIFE-SAFETY STOP", notification_id=NOTE_ID)
         except Exception:
-            _LOGGER.debug("The safety notices could not be created", exc_info=True)
+            self._notice_retry = True
+            _LOGGER.warning("The life-safety stop's notices could not be created – tried again", exc_info=True)
+
+
+def sync_source_problem(hass, entry, entity: str | None, error: str | None, owner) -> None:
+    """0.92.1 (audit HC-171 / 172): a heat source HC switches directly (central boiler, buffer) that cannot be switched –
+    the call raises, or the entity is unavailable – for three steps in a row is a Repairs entry ("write_error"); it
+    goes when a switch works again. `owner` keeps the streak and what is shown."""
+    owner._src_streak = (getattr(owner, "_src_streak", 0) + 1) if error else 0
+    show, shown = owner._src_streak >= 3, getattr(owner, "_src_err_shown", False)
+    if show == shown or not entity:
+        return
+    issue_id = f"write_error_{entry.entry_id}_{entity}"
+    try:
+        if show:
+            ir.async_create_issue(hass, DOMAIN, issue_id, is_fixable=False, is_persistent=False,
+                                  severity=ir.IssueSeverity.ERROR, translation_key="write_error",
+                                  translation_placeholders={"name": entry.title, "entity": entity,
+                                                            "error": str(error)[:200]})
+        else:
+            ir.async_delete_issue(hass, DOMAIN, issue_id)
+    except Exception:  # a report – it must never stop the switching
+        _LOGGER.debug("The heat source Repairs entry could not be updated", exc_info=True)
+        return
+    owner._src_err_shown = show
+
+
+def sync_stop_unconfirmed(hass, entry, stop: bool, entity: str | None, owner) -> None:
+    """0.92.1 (audit HC-116): a life-safety stop whose heat source HC cannot see off (unavailable, unknown, gone, or
+    still on after the command) for two steps in a row is a Repairs entry – the decision is off, the device is not
+    confirmed. `owner` (the coordinator) keeps the streak and what is shown."""
+    state = hass.states.get(entity) if entity else None
+    bad = bool(stop and entity and (state is None or state.state != "off"))
+    owner._stop_streak = (getattr(owner, "_stop_streak", 0) + 1) if bad else 0
+    show, shown = owner._stop_streak >= 2, getattr(owner, "_stop_unconfirmed", False)
+    if show == shown:
+        return
+    issue_id = f"safety_unconfirmed_{entry.entry_id}"
+    try:
+        if show:
+            ir.async_create_issue(hass, DOMAIN, issue_id, is_fixable=False, is_persistent=False,
+                                  severity=ir.IssueSeverity.CRITICAL, translation_key="safety_unconfirmed",
+                                  translation_placeholders={"name": entry.title, "entity": entity,
+                                                            "state": state.state if state is not None else "–"})
+        else:
+            ir.async_delete_issue(hass, DOMAIN, issue_id)
+    except Exception:  # a report – it must never stop the stop (tried again next step)
+        _LOGGER.debug("The unconfirmed-stop Repairs entry could not be updated", exc_info=True)
+        return
+    owner._stop_unconfirmed = show
 
 
 def stop_hub(hass, own: SafetyHub | None = None) -> SafetyHub | None:

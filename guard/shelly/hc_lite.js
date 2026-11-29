@@ -69,7 +69,7 @@ let C = {
 let HVAC = "heat";          // heat | cool (cool only with src "hp")
 let TOKEN = "";
 let REV = 0;                // +1 on every settings change, so a second writer (HC, the web page) sees a change
-let SV = "0.90.2";          // the script's version; its web set-up comes from the same release (0.82.2: not @main)
+let SV = "0.93.0";          // the script's version; its web set-up comes from the same release (0.82.2: not @main)
 let UI_SRC = "https://cdn.jsdelivr.net/gh/Gyuszko55/hc-thermostat@v" + SV + "/guard/shelly/hc_lite_ui.js";
 let MODE = "auto";          // auto | away | off
 let HOLD = null;            // {sp: 21.5, until: unixtime | -1 (next program change), at: "day"|"night", p: preset, s: who}
@@ -280,10 +280,28 @@ function readRelay() {
   return C.shadow ? st.would : st.relay;
 }
 
-function relayOn(t) {
+// 0.92.0 (audit HC-096): a switch the relay refused is not a switch - its time and the start do not count, so the
+// next step may try again at once instead of waiting out min on / min off
+function uiSrcOk(u) {
+  if (u.indexOf("https://") === 0) return true;
+  if (u.indexOf("http://") !== 0) return false;
+  let h = u.slice(7).split("/")[0].split(":")[0];
+  return h.indexOf("192.168.") === 0 || h.indexOf("10.") === 0 || h.indexOf("172.") === 0 ||
+    (h.length > 6 && h.slice(h.length - 6) === ".local");
+}
+
+function swDone(on, prev) {
+  return function (r, ec) {
+    if (!ec) return;
+    st.relay = !on; st.changed = prev; st.swerr = ec;
+    if (on) st.starts = st.starts - 1;
+  };
+}
+
+function relayOn(t, cb) {
   let p = { id: C.relay, on: true };
   if (C.deadman > 0) p.toggle_after = C.deadman;
-  Shelly.call("Switch.Set", p);
+  Shelly.call("Switch.Set", p, cb);
   st.armed = t;
 }
 
@@ -293,13 +311,14 @@ function want(on, t, why, now) {
   let held = t - st.changed;
   if (cur && held < C.min_on && !now) return;    // now: the dew point stops cooling at once
   if (!cur && held < C.min_off) return;
+  let prev = st.changed;
   st.changed = t; st.reason = why;
   if (on) st.starts = st.starts + 1;
   st.log.push([t, on ? 1 : 0, st.temp, st.sp]);
   if (st.log.length > 20) st.log.splice(0, 1);
   if (C.shadow) { st.would = on; return; }
-  if (on) relayOn(t); else Shelly.call("Switch.Set", { id: C.relay, on: false });
-  st.relay = on;
+  st.relay = on; // before the call: its answer may come at once (a refusal sets it back)
+  if (on) relayOn(t, swDone(true, prev)); else Shelly.call("Switch.Set", { id: C.relay, on: false }, swDone(false, prev));
 }
 
 // ---------------------------------------------------------------- one step
@@ -394,7 +413,12 @@ let SQ = [];
 function save(k, v) { SQ.push([k, v]); if (SQ.length === 1) flush(); }
 function flush() {
   if (!SQ.length) return;
-  Shelly.call("KVS.Set", { key: SQ[0][0], value: SQ[0][1] }, function () { SQ.splice(0, 1); flush(); });
+  Shelly.call("KVS.Set", { key: SQ[0][0], value: SQ[0][1] }, function (r, ec) {
+    // 0.92.0 (audit HC-095): a refused save is tried once more, then reported (status kvs_err) instead of lost quietly
+    if (ec && SQ[0].length < 3) { SQ[0].push(1); flush(); return; }
+    if (ec) st.kvserr = SQ[0][0];
+    SQ.splice(0, 1); flush();
+  });
 }
 
 // the settings in parts of less than 255 characters, as the device counts them (hc_lite_c1..c5); hc_lite_cfg emptied (see the KVS note)
@@ -482,6 +506,7 @@ function status() {
     relay: C.shadow ? st.would : st.relay, shadow: C.shadow, real_relay: C.shadow ? readRelayRaw() : st.relay,
     demand: st.demand, integral: C.ctl === "pid" ? Math.round(C.kp * st.i * 1000) / 1000 : null, reason: st.reason, boost: st.boost, hold: HOLD, since_s: up() - st.changed,
     starts_today: st.starts, on_min_today: Math.round(st.on_s / 60), log: st.log, cfg: cfgOut(),
+    sw_err: st.swerr || 0, kvs_err: st.kvserr || null,
     token: TOKEN ? true : false, rev: REV, sv: SV,
     preset: preset(), psrc: psrc(), puntil: puntil(),
     sensor_used: C.sensor === "bthomesensor" ? st.tid : C.sensor_id, sensor_warn: C.sensor === "bthomesensor" && st.swarn,
@@ -616,7 +641,11 @@ function handle(body) {
     if (r.hvac === "cool" && C.src !== "hp") return { code: 400, body: { error: "cooling needs a heat pump (src hp)" } };
     setHvac(r.hvac);
   }
-  if (typeof r.ui_src === "string" && r.ui_src.length <= 200 && (r.ui_src.indexOf("https://") === 0 || r.ui_src.indexOf("http://") === 0)) {
+  // 0.92.0 (audit HC-097): https, or http only to a home-network address (a local Home Assistant without TLS);
+  // and nothing that could leave the page's script attribute
+  if (typeof r.ui_src === "string" && r.ui_src.length <= 200 && uiSrcOk(r.ui_src) &&
+      r.ui_src.indexOf("'") < 0 && r.ui_src.indexOf('"') < 0 && r.ui_src.indexOf("<") < 0 &&
+      r.ui_src.indexOf(">") < 0 && r.ui_src.indexOf(" ") < 0) {
     UI_SRC = r.ui_src; save("hc_lite_ui", UI_SRC);
   }
   if (r.mode === "auto" || r.mode === "away" || r.mode === "off") {

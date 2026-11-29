@@ -40,6 +40,7 @@ import re
 import statistics
 import unicodedata
 from .week import level_at as week_level_at, parse as parse_week, to_raw  # 0.72.0
+from .clock import parse_dt
 
 CONF_ROOM_LIST = "rooms"
 CONF_LEADING = "leading_room"
@@ -363,7 +364,7 @@ class RoomPresence:
     def restore(self, data: dict) -> None:
         since = (data or {}).get("absent_since")
         try:
-            self.absent_since = datetime.fromisoformat(since) if since else None
+            self.absent_since = parse_dt(since)
         except (TypeError, ValueError):
             self.absent_since = None
         self.absent = bool((data or {}).get("absent")) and self.absent_since is not None

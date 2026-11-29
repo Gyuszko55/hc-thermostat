@@ -1,5 +1,170 @@
 # Changelog
 
+## 0.93.0 – 2026-11-29
+
+**The energy rating, building and system apart (ideas from a fellow member's Energetics Monitor).**
+
+- **The envelope alone:** besides the full rating (primary energy, with the heating system, hot water and auxiliary
+  electricity), the house's useful heat need per m² on the same 9/2023 scale – as if heated by a perfect system with
+  a primary factor of 1. The gap between the two is the heating system's and the hot water's share, shown in %.
+  A weak full rating with a good envelope points at the heat source; a weak envelope at the walls, roof and windows.
+- **Design heat load:** the learned loss at the Hungarian design outdoor temperature (−15 °C, 20 °C inside), kW with
+  the ±15 % band – the power the coldest day needs, to size a boiler or a heat pump.
+- In the HC info panel (two new lines under the energy rating) and as attributes of the energy rating sensor
+  (`envelope_kwh_m2`, `envelope_grade`, `system_share_pct`, `design_kw`, `design_outdoor`).
+- HC Lite: the script's version is 0.93.0 – its web set-up loads from this release.
+
+## 0.92.1 – 2026-11-29
+
+**The audit's rounds 30–65 (all), checked against the code (tests/test_audit_0921.py).** HC-121 and HC-124 were
+fixed in 0.92.0 already (HC-024, HC-003); HC-122 is not so – the stop's 0.0 is the demand, its flow stays None (the
+lowest). HC-135 is HC-110; the events are changes, not a state to read after a restart (HC-140 – the latch
+and its binary sensor are); `by` keeps the stop's sources after the acknowledgement as history (HC-141).
+
+- **A live central boiler or buffer tank no longer heats for a zone in shadow mode (HC-109).** The zone only says
+  what it would do – it does not open its own valve – while the boiler took its "heating" for an open circuit after
+  the valve time. A central in shadow still shows what the zones would do.
+- **A life-safety stop whose heat source cannot be seen off** (unavailable, unknown, gone, or still on after the
+  command, two steps in a row) is a critical Repairs entry for the central boiler and the buffer (HC-116).
+- A further alarm during a held stop is saved and announced too (HC-110).
+- A managed thermostat unavailable for long is reported like a lost sensor (HC-107); a TRV head counts as on its
+  external input only when the value was written (HC-108); a failed setpoint or mode write is taken back from the
+  shared write log (HC-106).
+- A failing decision logs one traceback, then short lines at 2, 3, 10, 50 and every 100 failures; its Repairs count
+  is updated at those steps (HC-101). A Repairs entry that could not be written is tried again (HC-100); a failed
+  decision or a heat output HC cannot drive makes it an error, not a warning (HC-102).
+- An electric floor without a room thermometer starts frost heat on a fresh cold floor reading at once after a
+  restart (HC-112).
+- "Asks for heat" (heat decision) carries `hc_mode`, `written` and `actual_heating`: it is HC's decision, in shadow
+  mode what HC would switch (HC-104 / 105).
+- The central boiler's last switch is saved – its minimum on / off holds over a restart (HC-117); the buffer's charge
+  timing is rebased when the clock goes back, so a charge cannot run past its maximum nor a needed one wait (HC-118).
+- A life-safety input that goes into alarm wakes every HC instance at once instead of at the next 30 s step
+  (HC-125); a stored latch of another shape stays on the safe side (HC-126); the room thermostat's off flow value is
+  no longer written every step when it is already there (HC-123).
+- **A stop and its release.** A stop takes the central boiler's and the heat pump's own state off too, so after the
+  acknowledgement they start only on a fresh demand and after their minimum off time – never on the minimum run of
+  the burn before (HC-127); the acknowledgement wakes every instance at once (HC-128); while the stop holds, the
+  inputs that tripped it are read too – taking one out of the settings cannot let the stop go (HC-130); a state
+  other than the known quiet ones (off, closed, clear, dry …) is no reading, keeps the acknowledgement back and is
+  reported (HC-131); the stop's notices that could not be made are made again (HC-142).
+- The heat pump's write-problem sensor also turns on for a write that raised and for a life-safety stop's write that
+  failed (HC-154, 155); a relay unavailable for long is reported like a lost sensor (HC-157, not with the local guard,
+  which reports its own). HC-150 / 152 / 153 / 156 are covered by the write-error and unconfirmed-stop Repairs entries
+  and HC-127.
+- Measurements: a stuck electricity counter while the power meter shows the unit running integrates the power – no
+  SPF of 30 (HC-162); a stale compressor reading gives an "unknown" phase, not "heating" from the power (HC-164); a
+  COP minimum longer than its window is refused (HC-163); a reference climate's missing or unusual hvac_action is
+  unknown, preheating is heating (HC-159); the house drawing reads an unavailable flame sensor as unknown, not "not
+  burning" (HC-161). Kept: a flame contact is not aged (HC-158 – it reports on change only; a lost one is reported);
+  the relay as the last heating signal (HC-160 – when nothing better is set).
+- Buffer tank: the trend follows the stored heat when the volume is known (a warming bottom with a cooling top is
+  "emptying") (HC-165); the base temperature must be below the switch-off temperature (HC-166); a circuit's usable
+  heat says when a layer was estimated (HC-167); a circuit set up with a tank that is not loaded yet is "no data",
+  not "no tank" (HC-168). HC-169 is HC-120 (kept).
+- A timed-out buffer charge keeps its pause even if the top reads warm meanwhile – frost waits it out too (HC-170);
+  a central boiler or buffer heat source that cannot be switched (the call raises, or it is unavailable) for three
+  steps is a Repairs entry, logged once (HC-171, 172).
+- An unknown or unavailable zone asks the tank for nothing (HC-174); a buffer timeout flag that changes alone is
+  saved (HC-175); a damaged saved buffer time starts from a clean state instead of stopping the setup (HC-176).
+  HC-173 is HC-109.
+- A tank temperature outside −20…110 °C is no reading (HC-178); an outside charge sensor is shown within 0–100 %
+  (HC-179); a heat pump climate's "heating" not refreshed for an hour is unknown, so it no longer hides a wood fire
+  (HC-180); a heat pump exercise that starts late runs past midnight for its whole length (HC-182). Kept: a lost
+  bottom sensor ends a charge on the top one (HC-177 – the early stop is the safe side); a demand stop layer taken
+  from an estimate needs every tank sensor lost, when the top is estimated as well (HC-181).
+- An electricity counter jump beyond what 50 kW draws in the interval is no electricity – the power integrates
+  (HC-184); an infinite power, flow or energy reading is no reading (HC-185). HC-183 is HC-162.
+- A NaN or infinite zone reading (circuit temperatures, central flow request / limit / demand) is no reading, not
+  the highest or lowest flow (HC-186, 187); a damaged circuit trim window starts again from zero (HC-188).
+- Wood: a wood boiler thermometer lost for over 30 minutes lets the old state go – it is decided again when the
+  reading returns (HC-189); a reading outside 0–120 °C is no reading (HC-191). Kept: a wood contact is not aged
+  (HC-190 – it reports on change only, as a flame contact).
+- What comes back from the store: every saved time goes through one reader – a broken one is None (its timer starts
+  again), a time without a zone gets one – instead of stopping the instance's setup (HC-195, 196); the PID integral
+  comes back within −1 … +1, a damaged one as 0 (HC-192); the PWM carry within one cycle (HC-193); the other heat
+  source's counter, a damaged one as 0 (HC-198); a valve / pump exercise time from the future is not believed
+  (HC-197). The PID's slope is dropped over a gap of more than 5 minutes (HC-194). One meter as both the main heat
+  and the other source's is refused (HC-199).
+- The life-safety acknowledgement button stays while the shared latch holds, even if the instance's safety inputs
+  were taken out meanwhile, and it acknowledges the shared latch (HC-129). Rounds 41 and 46 otherwise: HC-124 is
+  HC-003, HC-148 is HC-107, HC-149 is HC-122 (not so), HC-144–147 are positive.
+- Kept, with the reason: a TRV head switched off stays off under a stop – it is closed already (HC-111); the heat
+  pump's minimum pause also holds for a buffer frost charge – the compressor's protection, a tank at 8 °C does not
+  freeze in 15 minutes (HC-115); a cold sensorless house runs on the estimated demand, shown as "sensor lost"
+  (HC-113); a timed-out buffer charge pauses even for frost (HC-114); the zone climate keeps "heating" in shadow mode
+  (HC-103 – the boilers read their zones by it; the mode is in `hc_mode`); the heat pump's frost check takes a
+  missing tank top from its neighbour layer (HC-119 – the nearest reading, marked estimated); a buffer cap gives way
+  15 minutes after the tank top is lost (HC-120 – the mixer's own limits stay).
+
+## 0.92.0 – 2026-11-29
+
+**An outside audit (29 rounds) checked against the code, every fixed point held by a test (tests/test_audit_0920.py,
+guard/tests/hc_lite_audit.test.mjs).** Points that were not true, or are deliberate, are left as they were.
+
+Safety and going live
+- **Going live fails closed (HC-034, 088).** A go-live checklist that cannot run no longer lets an instance go live;
+  a live instance changed in the setup panel's *Devices and system* stays live only when the checklist still passes
+  with the new devices. Going back to shadow is never stopped.
+- The checklist counts an `unknown` entity as unavailable and a lost core sensor as a blocker (HC-033, 036); a zone
+  of another central boiler is a conflict (HC-077); a minimum run longer than the cycle is a blocker (HC-064).
+- **One set of cross-field rules** for the forms and the wizard (`validate.py`, HC-087): the minimum run and the
+  cycle, the central boiler's flow limits and default, its minimum zone count, and its outputs taken by another
+  central boiler (HC-029, 030, 076). An empty name is refused; the wizard trims and checks a new name (HC-031, 089);
+  `wizard/derive` checks the heat source, system and control (HC-090); a buffer system that stops half-way is
+  rolled back (HC-091).
+- An unloaded instance no longer watches its life-safety inputs, and all its Repairs entries go with it (HC-003,
+  083).
+- A write that keeps failing is logged once and becomes a Repairs entry after three steps (HC-025, 042, 081); the
+  safety stop's write too. The outputs are written before the state is saved (HC-046).
+
+Regulation
+- **A minimum run longer than the cycle let nothing run, not even at 100 % demand**; it now counts as one cycle
+  (found while checking HC-011).
+- An open window stops the sensor-lost fallback (frost weather still heats) (HC-066); a room with its window open
+  asks the boiler for nothing (HC-075).
+- The feed-forward and the sensor-lost model use the target the regulation runs to while a cheaper source leads
+  (HC-059).
+- A flow setpoint changed elsewhere is written back – compared with what the entity shows (HC-024).
+- A climate used as an on/off output reads cooling, drying and fan-only as off (HC-080).
+- A TRV head's own thermometer (the last fallback) is used only when available and within the indoor limits
+  (HC-050); with three or more room thermometers one far from the others is left out (HC-051); a gap restarts a
+  jump's confirmation (HC-071); the TRV rooms' window contacts are reported when gone (HC-072).
+
+Learning
+- Saturated catch-up time and on/off or curve control no longer raise the TPI strength (HC-053, 054); a day with a
+  window open for over half an hour is left out of the heat loss (HC-055); restored learning, heat-loss days and τ
+  stretches are checked (HC-052, 056); τ is cleared when its balance temperature changes (HC-057).
+
+HC Lite
+- A switch the relay refused no longer counts – the next step tries again at once (HC-096); a refused save is
+  tried once more and reported (HC-095); the web page's program loads only from https, or http on the home network
+  (HC-097); a command the HA side could not send is planned again (HC-098); `lite_vacation` without `until` is an
+  error, and the Lite actions refuse a non-Lite thermostat (HC-092, 093).
+
+Other
+- Room devices of measured-only rooms are kept (HC-084); `HC_CORE.md` at the root for the hc-core package (HC-001);
+  the release workflow checks that the tag, the manifest, hc-core and the changelog agree (HC-099).
+- Left as they are, with the reason: a restored low reading may start frost heating (HC-070 – heating is the safe
+  side); the 24 h shadow is a warning (HC-035); the Lite's read-only status needs no token (HC-094); the latch save
+  stays a background task (HC-004 – a held alarm trips the latch again at once after a restart).
+
+## 0.91.1 – 2026-11-29
+
+**Code review fixes (an outside review of the coordinator and the executor, every point checked with a test).**
+
+- **A managed thermostat that is gone is reported.** When the climate HC drives (external control) is removed or
+  renamed without HC knowing, HC did nothing and said nothing; now it is a failed *external* part – the fault sensor
+  and Repairs show it, as for a missing relay since 0.78.2. An unavailable thermostat is still just skipped.
+- **The other heat source after the clock goes back.** The samples of the last hour kept the "future" ones for as long
+  as the jump, and the other heat read 0 meanwhile; they are now dropped when the time goes back.
+- **The executor can no longer fail the whole update.** Its parts (relay, flow, managed thermostat, fan …) already
+  caught their own failures; anything before them is now caught too and shown as a failed executor (fault sensor,
+  Repairs) instead of failing Home Assistant's update of the instance.
+- Checked and unchanged: a failing relay call does not fail the update and clears itself on the next good step;
+  `Decision.details` is never None (a frozen dataclass with a dict default); Home Assistant's `Store` serialises
+  the saves; a flow part runs only with a flow entity; a lost setpoint after a mode change is sent again 30 s later.
+
 ## 0.91.0 – 2026-11-28
 
 **The wizard and the settings in one place – the *HC setup* panel.**

@@ -213,8 +213,17 @@ async def ws_system(hass: HomeAssistant, connection, msg) -> None:
         if p["hp"]:  # 4. the heat pump coordination
             hid = await _create(hass, {**p["hp"], CONF_HP_BUFFER: tank_id})
             created.append({"entry_id": hid, "title": p["hp"]["name"], "role": "hp_coord"})
-    except Exception as err:  # noqa: BLE001 – report what was made, so it can be finished or removed by hand
+    except Exception as err:  # noqa: BLE001
+        # 0.92.0 (audit HC-091): all or nothing – what this run made is taken away again (all in shadow mode, nothing
+        # was written yet); what could not be removed is reported, to be removed by hand
         _LOGGER.exception("HC buffer system setup stopped")
-        connection.send_result(msg["id"], {"created": created, "error": str(err)})
+        left = []
+        for c in reversed(created):
+            try:
+                await hass.config_entries.async_remove(c["entry_id"])
+            except Exception:  # noqa: BLE001
+                _LOGGER.exception("Could not remove %s after the stopped setup", c.get("title"))
+                left.append(c)
+        connection.send_result(msg["id"], {"created": left, "error": str(err), "rolled_back": len(created) - len(left)})
         return
     connection.send_result(msg["id"], {"created": created, "error": None})

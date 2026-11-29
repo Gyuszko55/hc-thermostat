@@ -867,6 +867,18 @@ class HcInfoPanel extends HTMLElement {
       + `<div class="eid">${esc(hu
         ? `${r.area_m2} m², primer tényező ${this._num(r.primary_factor, 2)}, ${r.climate === "measured" ? `a kinti hőmérő elmúlt éve (${r.measured_days ?? r.days} mért nap)` : r.climate === "mixed" ? `${r.measured_days} mért nap, a többi szabványos magyar év` : "szabványos magyar év (közelítés)"}; 9/2023 ÉKM skála – nem tanúsítvány`
         : `${r.area_m2} m², primary factor ${this._num(r.primary_factor, 2)}, ${r.climate === "measured" ? `the outdoor sensor's last year (${r.measured_days ?? r.days} measured days)` : r.climate === "mixed" ? `${r.measured_days} measured days, the rest a standard Hungarian year` : "a standard Hungarian year (approximate)"}; 9/2023 ÉKM scale – not a certificate`)}</div>`);
+    // 0.93.0: the envelope alone (as if heated by a perfect system) and the design heat load
+    if (r && r.envelope_grade) add(hu ? "Épületburok önmagában" : "The envelope alone",
+      `<b>${esc(r.envelope_grade)}</b> · ~${esc(this._num(r.envelope_kwh_m2, 0))} kWh/m²·${hu ? "év" : "year"}`
+      + ` (${esc(this._num(r.envelope_low, 0))}–${esc(this._num(r.envelope_high, 0))})`
+      + `<div class="eid">${esc(hu
+        ? `a ház hasznos hőigénye, mintha tökéletes fűtés melegítené (primer tényező 1, melegvíz és segédenergia nélkül)${r.system_share_pct != null ? ` – a teljes besorolásból kb. ${r.system_share_pct} % a fűtési rendszeré és a melegvízé` : ""}`
+        : `the house's useful heat need, as if heated by a perfect system (primary factor 1, no hot water, no auxiliaries)${r.system_share_pct != null ? ` – about ${r.system_share_pct} % of the full rating is the heating system's and the hot water's` : ""}`)}</div>`);
+    if (r && r.design_kw != null) add(hu ? "Méretezési hőveszteség" : "Design heat load",
+      `<b>~${esc(this._num(r.design_kw, 1))} kW</b> (${esc(this._num(r.design_kw_low, 1))}–${esc(this._num(r.design_kw_high, 1))})`
+      + `<div class="eid">${esc(hu
+        ? `a tanult hőveszteség ${this._num(r.design_outdoor, 0)} °C külső és 20 °C belső hőmérsékletnél – ekkora teljesítmény kell a leghidegebb napon (a hőtermelő méretezéséhez)`
+        : `the learned loss at ${this._num(r.design_outdoor, 0)} °C outdoor and 20 °C indoor – the power the coldest day needs (to size a heat source)`)}</div>`);
     return `<table>${rows.join("")}</table>`;
   }
 

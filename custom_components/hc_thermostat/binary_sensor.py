@@ -50,6 +50,18 @@ class HcDemand(HcEntity, BinarySensorEntity):
     def is_on(self) -> bool:
         return self.coordinator.data.output
 
+    @property
+    def extra_state_attributes(self) -> dict:
+        """0.92.1 (audit HC-104 / 105): what this is – HC's decision, not the burner. In shadow mode it says what HC
+        would switch (nothing is written); `actual_heating` is the heat source's own feedback when there is one."""
+        c = self.coordinator
+        try:
+            actual = c._actual_heating()
+        except Exception:  # noqa: BLE001
+            actual = None
+        mode = getattr(c, "mode", None)
+        return {"hc_mode": mode, "written": mode not in (None, "shadow"), "actual_heating": actual}
+
 
 class HcFault(HcEntity, BinarySensorEntity):
     _attr_device_class = BinarySensorDeviceClass.PROBLEM
@@ -228,6 +240,10 @@ class HcHpWriteProblem(HcEntity, BinarySensorEntity):
 
     @staticmethod
     def _bad(o) -> bool:
+        # 0.92.1 (audit HC-154 / 155): a write that raised – a normal one ("error") or the life-safety stop's ("safety"
+        # with an error) – is a write problem whatever the restore setting
+        if o.status == "error" or (o.status == "safety" and getattr(o, "error", None)):
+            return True
         if o.guard.restore_after_s > 0:
             return o.status == "failed"
         return o.status in ("conflict", "not_accepted")

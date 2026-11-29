@@ -37,7 +37,10 @@ export class ShellySim {
         return null;
       },
       getDeviceInfo() { return { id: "shelly1minig4-sim", auth_en: self.auth }; },
-      call(method, params, cb) { const r = self.rpc(method, params); if (cb) cb(r, 0, ""); },
+      call(method, params, cb) { // 0.92.0: self.refuse = {method: n} refuses the next n calls of a method
+        if (self.refuse && self.refuse[method] > 0) {
+          self.refuse[method]--; self.calls.push([method, params, "refused"]); if (cb) cb(null, -103, "refused"); return; }
+        const r = self.rpc(method, params); if (cb) cb(r, 0, ""); },
       addStatusHandler() {},
       addEventHandler(fn) { self.events.push(fn); },
     };

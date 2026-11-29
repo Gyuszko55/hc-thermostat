@@ -18,6 +18,7 @@ from homeassistant.helpers.selector import (
     TextSelectorType, TimeSelector,
 )
 
+from .validate import cross_errors, taken_central_outputs
 from .const import (
     CONF_ACTUATOR, CONF_KEEP_ALIVE_SCRIPT, CONF_GUARD_URL, CONF_GUARD_TOKEN, CONF_GUARD_PASSWORD, CONF_GUARD_PUSH, CONF_SAFETY, CONF_BOILER_LIMIT, CONF_BOILER_PRICE, CONF_BOILER_PRICE_MANUAL, CONF_COP_HIGH, CONF_COP_LOW,
     CONF_OTHER_LIMIT, CONF_OTHER_PRICE, CONF_OTHER_PRICE_MANUAL, CONF_CONFIRM, CONF_CONTROL, CONF_ENERGY_FACTOR, CONF_EXTERNAL, CONF_EXTRA_FACTOR, CONF_EXTRA_HEAT, CONF_HEAT_ENERGY, CONF_HEAT_SOURCE, CONF_INDOOR, CONF_MODE,
@@ -248,10 +249,10 @@ async def _not_ready(hass, entry, current: dict, user_input: dict | None) -> dic
     from .readiness import async_check
     try:
         ready = await async_check(hass, entry, conf={k: v for k, v in (user_input or {}).items() if k != CONF_CONFIRM})
-    except Exception:  # the checklist must never stop a form by its own fault
+    except Exception:  # 0.92.0 (audit HC-034): a checklist that cannot run cannot say it is safe – going live waits
         _LOGGER.exception("The go-live checklist failed")
-        return {}
-    return {} if ready.get("ready") is not False else {"base": "not_ready"}
+        return {"base": "readiness_failed"}
+    return {} if ready.get("ready") is True else {"base": "not_ready"}
 
 
 def _with_trial(user_input: dict, current: dict) -> dict:
@@ -528,6 +529,7 @@ def _hpc_errors(user_input: dict) -> dict:
         errors[CONF_HM_FLOW] = "heat_meter_three"
     if user_input.get(CONF_HM_OUT) and user_input.get(CONF_HM_OUT) == user_input.get(CONF_HM_IN):
         errors[CONF_HM_IN] = "heat_meter_same"
+    errors.update({k: v for k, v in cross_errors(user_input).items() if k == "hm_cop_min_s"})  # 0.92.1 (HC-163)
     return errors
 
 
@@ -749,6 +751,14 @@ def _water_fields(system: str | None, source: str | None, current: dict, setting
                     _select(("station", "direct"), "district_connection"),
             })
     return out
+
+
+def _central_errors(hass, entry_id: str | None, values: dict) -> dict:
+    """0.92.0 (audit HC-029 / 030 / 076): the flow limits in order, enough zones, and no output of another central."""
+    errors = cross_errors(values)
+    if not errors and (taken := taken_central_outputs(hass.config_entries.async_entries(DOMAIN), entry_id, values)):
+        errors = {"base": "central_output_taken"}
+    return errors
 
 
 def _cycle_too_short(values: dict) -> bool:
@@ -1009,7 +1019,9 @@ class HcConfigFlow(ConfigFlow, domain=DOMAIN):
         if user_input is None and not getattr(self, "_manual", False):
             return await self.async_step_start()
         errors = {}
-        if user_input is not None and self._name_taken(user_input[CONF_NAME]):
+        if user_input is not None and not str(user_input.get(CONF_NAME) or "").strip():
+            errors[CONF_NAME] = "name_required"  # 0.92.0 (audit HC-031): a name of spaces only would be empty
+        elif user_input is not None and self._name_taken(user_input[CONF_NAME]):
             errors[CONF_NAME] = "name_taken"  # 0.45.0: a field error; before, the flow aborted and the input was lost
         elif user_input is not None:
             user_input = {**user_input, CONF_NAME: str(user_input[CONF_NAME]).strip()}
@@ -1061,6 +1073,8 @@ class HcConfigFlow(ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             if _cycle_too_short(user_input):
                 errors["cycle_s"] = "cycle_too_short"  # 0.48.1: no useful heat left after the valve delay
+            elif cross_errors(user_input):
+                errors = cross_errors(user_input)  # 0.92.0 (audit HC-064)
             else:
                 return self.async_create_entry(title=data[CONF_NAME], data={**data, **user_input})
         cfg = HcConfig.from_mapping(data)
@@ -1090,10 +1104,14 @@ class HcConfigFlow(ConfigFlow, domain=DOMAIN):
 
     async def async_step_central(self, user_input=None):
         """Central boiler: the zone thermostats it gathers and the boiler relay it switches."""
+        errors = {}
         if user_input is not None:
-            data = {**self._data, **user_input, CONF_MODE: MODE_SHADOW}  # Going live is a separate step.
-            return self.async_create_entry(title=self._data[CONF_NAME], data=data)
-        return self.async_show_form(step_id="central", data_schema=vol.Schema(_central_fields({})))
+            errors = _central_errors(self.hass, None, user_input)  # 0.92.0
+            if not errors:
+                data = {**self._data, **user_input, CONF_MODE: MODE_SHADOW}  # Going live is a separate step.
+                return self.async_create_entry(title=self._data[CONF_NAME], data=data)
+        return self.async_show_form(step_id="central", data_schema=vol.Schema(_central_fields(user_input or {})),
+                                    errors=errors)
 
     async def async_step_buffer(self, user_input=None):
         """Buffer tank: charges the tank by its temperatures; starts in shadow mode."""
@@ -1101,6 +1119,8 @@ class HcConfigFlow(ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             if user_input["buffer_off"] <= user_input["buffer_on"]:
                 errors["buffer_off"] = "buffer_order"
+            elif float(user_input.get("buffer_base_temp", 25.0)) >= float(user_input["buffer_off"]):
+                errors["buffer_base_temp"] = "buffer_base_order"  # 0.92.1 (audit HC-166)
             else:
                 return self.async_create_entry(title=self._data[CONF_NAME], data={**self._data, **user_input, CONF_MODE: MODE_SHADOW})
         return self.async_show_form(step_id="buffer", data_schema=vol.Schema(_buffer_fields(user_input or {})), errors=errors)
@@ -1202,6 +1222,8 @@ class HcConfigFlow(ConfigFlow, domain=DOMAIN):
             errors[CONF_INDOOR] = "indoor_required"  # a room thermometer, or a wall thermostat's contact (0.38.0)
         elif user_input is not None and user_input.get(CONF_EXTERNAL) in excluded_climates(self.hass):
             errors[CONF_EXTERNAL] = "climate_taken"  # 0.45.0: an HC thermostat or another instance's device
+        elif user_input is not None and cross_errors(user_input).get(CONF_EXTRA_HEAT):
+            errors["base"] = "extra_same_meter"  # 0.92.1 (audit HC-199)
         elif user_input is not None:
             user_input = _with_fuel(getattr(self, "hass", None), user_input, source)  # 0.49.0
             data = {
@@ -1541,6 +1563,8 @@ class HcOptionsFlow(OptionsFlow):
                 errors[CONF_INDOOR] = "indoor_required"
             elif control == "curve" and not user_input.get(CONF_OUTDOOR):
                 errors[CONF_OUTDOOR] = "outdoor_required"
+            elif cross_errors({**current, **user_input}).get(CONF_EXTRA_HEAT):
+                errors["base"] = "extra_same_meter"  # 0.92.1 (audit HC-199)
             else:
                 data = dict(self.config_entry.options)
                 for key in keys:  # an emptied picker clears the value (None also overrides the entry's data)
@@ -1594,11 +1618,13 @@ class HcOptionsFlow(OptionsFlow):
         errors = {}
         try:
             ready = await async_check(self.hass, self.config_entry)
-        except Exception:  # the checklist must never stop the step by its own fault
+        except Exception:  # 0.92.0 (audit HC-034): fail closed – going live waits for a checklist that runs
             _LOGGER.exception("The go-live checklist failed")
             ready = None
         if user_input is not None:
-            if ready is not None and ready.get("ready") is False:
+            if ready is None:
+                errors["base"] = "readiness_failed"
+            elif ready.get("ready") is not True:
                 errors["base"] = "not_ready"
             elif not user_input.get(CONF_CONFIRM):
                 errors[CONF_CONFIRM] = "confirm_active"
@@ -1712,6 +1738,9 @@ class HcOptionsFlow(OptionsFlow):
                 errors = _field_error(key, code, _SETTINGS_SECTION_OF)  # 0.76.0
             elif _cycle_too_short(user_input):
                 errors = _field_error("cycle_s", "cycle_too_short", _SETTINGS_SECTION_OF)  # 0.48.1
+            elif cross_errors(user_input):
+                key, code = next(iter(cross_errors(user_input).items()))
+                errors = _field_error(key, code, _SETTINGS_SECTION_OF)  # 0.92.0 (audit HC-064)
             elif user_input.get("floor_cooling") and not user_input.get(CONF_HUMIDITY):
                 errors = _field_error(CONF_HUMIDITY, "humidity_required", _SETTINGS_SECTION_OF)  # no dew point, no cooling
             elif (current.get(CONF_CONTROL) in _RELAY and not current.get(CONF_INDOOR)
@@ -1915,6 +1944,8 @@ class HcOptionsFlow(OptionsFlow):
                 errors[CONF_CONFIRM] = "confirm_active"
             elif user_input["buffer_off"] <= user_input["buffer_on"]:
                 errors["buffer_off"] = "buffer_order"
+            elif float(user_input.get("buffer_base_temp", 25.0)) >= float(user_input["buffer_off"]):
+                errors["buffer_base_temp"] = "buffer_base_order"  # 0.92.1 (audit HC-166)
             elif errors := await _not_ready(self.hass, self.config_entry, current, user_input):  # 0.83.0
                 pass
             else:
@@ -2006,7 +2037,9 @@ class HcOptionsFlow(OptionsFlow):
         current = {**self.config_entry.data, **self.config_entry.options}
         errors = {}
         if user_input is not None:
-            if user_input[CONF_MODE] == MODE_ACTIVE and not user_input.get(CONF_CONFIRM):
+            if errors := _central_errors(self.hass, self.config_entry.entry_id, user_input):  # 0.92.0
+                pass
+            elif user_input[CONF_MODE] == MODE_ACTIVE and not user_input.get(CONF_CONFIRM):
                 errors[CONF_CONFIRM] = "confirm_active"
             elif errors := await _not_ready(self.hass, self.config_entry, current, user_input):  # 0.83.0
                 pass

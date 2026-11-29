@@ -30,7 +30,11 @@ async def async_setup_entry(hass, entry, async_add_entities) -> None:
         host_device = _host_device_id(hass, entry)
         # 0.53.0: a measured-only room (no heater of this instance) gets no climate
         rooms = [HcRoomClimate(coordinator, spec, host_device) for spec in coordinator.other_rooms() if spec.heated]
-    _remove_old_rooms(hass, entry, {r.unique_id for r in rooms})
+    # 0.92.0 (audit HC-084): every room this instance knows keeps its device (a measured-only room's thermometer group and
+    # mould risk live on it); only the climates of the rooms that are no longer heated go
+    known = {room_unique_id(entry.entry_id, s.key) for s in coordinator.other_rooms()} \
+        if rooms_supported(coordinator.conf) else set()
+    _remove_old_rooms(hass, entry, {r.unique_id for r in rooms}, known)
     async_add_entities([HcClimate(coordinator), *rooms])
 
 
@@ -78,8 +82,10 @@ def room_unique_id(entry_id: str, key: str) -> str:
     return f"{entry_id}_room_{key}"
 
 
-def _remove_old_rooms(hass, entry, keep: set[str]) -> None:
-    """A room taken out in the options: its climate and its device go too."""
+def _remove_old_rooms(hass, entry, keep: set[str], devices: set[str] | None = None) -> None:
+    """A room taken out in the options: its climate and its device go too. `devices`: the rooms whose device stays
+    although they have no climate (measured only)."""
+    devices = keep | (devices or set())
     prefix = f"{entry.entry_id}_room_"
     try:
         ent_reg, dev_reg = er.async_get(hass), dr.async_get(hass)
@@ -90,7 +96,7 @@ def _remove_old_rooms(hass, entry, keep: set[str]) -> None:
             ent_reg.async_remove(e.entity_id)
     for d in list(dr.async_entries_for_config_entry(dev_reg, entry.entry_id)):
         ident = next((i for dom, i in d.identifiers if dom == DOMAIN), "")
-        if ident.startswith(prefix) and ident not in keep:
+        if ident.startswith(prefix) and ident not in devices:
             dev_reg.async_remove_device(d.id)
 
 
@@ -109,6 +115,14 @@ def _room_summary(st: dict, trv: bool, hass) -> dict:
 
 
 class HcClimate(HcEntity, ClimateEntity):
+
+    async def async_lite_comfort(self) -> None:  # 0.92.0 (audit HC-092): a Lite action on a non-Lite thermostat
+        from homeassistant.exceptions import ServiceValidationError
+        raise ServiceValidationError(f"{self.entity_id} is not an HC Lite thermostat")
+
+    async def async_lite_vacation(self, until=None, clear: bool = False) -> None:
+        from homeassistant.exceptions import ServiceValidationError
+        raise ServiceValidationError(f"{self.entity_id} is not an HC Lite thermostat")
     _attr_name = None
     _unrecorded_attributes = frozenset(SUMMARY_KEYS)  # 0.87.0
     if NATIVE_TEMPS:
@@ -292,6 +306,14 @@ _NO_TARGET = {
 class HcRoomClimate(CoordinatorEntity, ClimateEntity):
     """0.43.0: one room of the boiler. A TRV room regulates by its heads (its own target, presence, a manual target
     until the next change); a room without a TRV shows the house target and cannot be set (only the boiler reaches it)."""
+
+    async def async_lite_comfort(self) -> None:  # 0.92.0 (audit HC-092): a Lite action on a non-Lite thermostat
+        from homeassistant.exceptions import ServiceValidationError
+        raise ServiceValidationError(f"{self.entity_id} is not an HC Lite thermostat")
+
+    async def async_lite_vacation(self, until=None, clear: bool = False) -> None:
+        from homeassistant.exceptions import ServiceValidationError
+        raise ServiceValidationError(f"{self.entity_id} is not an HC Lite thermostat")
 
     _attr_has_entity_name = True
     _attr_name = None

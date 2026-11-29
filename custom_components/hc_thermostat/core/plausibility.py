@@ -26,10 +26,11 @@ class Plausibility:
     def check(self, now: datetime, reading: Reading) -> Reading:
         value = reading.value
         if value is None:
-            self.problem = None
+            # 0.92.0 (audit HC-071): a gap ends a suspected jump – the new level must hold again, without the gap
+            self.problem, self._suspect_since = None, None
             return reading
         if not self.lo <= value <= self.hi:
-            self.problem = "out_of_range"
+            self.problem, self._suspect_since = "out_of_range", None
             return Reading()
         if self.jump is None or self.accepted is None or abs(value - self.accepted) <= self.jump:
             self.accepted, self._suspect_since, self.problem = value, None, None

@@ -22,6 +22,17 @@ jobs:
         with:
           ref: ${{ github.event.release.tag_name || inputs.tag }}
           persist-credentials: false  # 0.78.2: the build needs no token in .git/config
+      - name: Check the versions match the tag
+        # 0.92.0 (audit HC-099): the tag, the manifest, hc-core and the changelog's first entry are one version
+        env:
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          want="${TAG#v}"
+          manifest=$(python3 -c "import json;print(json.load(open('custom_components/hc_thermostat/manifest.json'))['version'])")
+          core=$(python3 -c "import re;print(re.search(r'__version__ = \"([^\"]+)\"', open('custom_components/hc_thermostat/core/__init__.py').read()).group(1))")
+          log=$(grep -m1 -oE '^## [0-9][^ ]*' CHANGELOG.md | cut -c4-)
+          echo "tag=$want manifest=$manifest core=$core changelog=$log"
+          test "$want" = "$manifest" && test "$want" = "$core" && test "$want" = "$log"
       - name: Build hc_thermostat.zip
         run: |
           cd custom_components/hc_thermostat
