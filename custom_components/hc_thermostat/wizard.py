@@ -87,8 +87,9 @@ async def async_setup_wizard(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_apply)
     websocket_api.async_register_command(hass, ws_trv)
     websocket_api.async_register_command(hass, ws_rooms)
-    from .system_setup import ws_system  # 0.61.0: the buffer system setup path
+    from .system_setup import ws_system, ws_system_read  # 0.61.0: the buffer system setup path; 0.94.0: edited
     websocket_api.async_register_command(hass, ws_system)
+    websocket_api.async_register_command(hass, ws_system_read)
     from .readiness import ws_readiness  # 0.83.0: the go-live checklist
     websocket_api.async_register_command(hass, ws_readiness)
     from .tuning_ha import ws_advice  # 0.89.0: advice from the last days' numbers
@@ -183,6 +184,8 @@ def _candidates(hass) -> dict[str, list[dict]]:
 
 
 def _entries(hass) -> list[dict]:
+    from .info import house_links
+    links = house_links(hass)  # 0.94.0: the setup panel shows a home as one tile, as the info panel does
     res = []
     for e in hass.config_entries.async_entries(DOMAIN):
         conf = {**e.data, **e.options}
@@ -196,6 +199,7 @@ def _entries(hass) -> list[dict]:
                             CONF_TRV_OFFSETS: dict(conf.get(CONF_TRV_OFFSETS) or {}),
                             CONF_ROOM_TRV_DEMAND: bool(conf.get(CONF_ROOM_TRV_DEMAND, False))},
                     "home_name": conf.get(CONF_HOME_NAME) or "",  # 0.46.0
+                    "house": getattr(links.get(e.entry_id), "host", None) or e.entry_id,  # 0.94.0
                     # 0.43.0: the rooms as they work now (saved, or derived from the options above)
                     **_rooms_of(hass, conf)})
     return res

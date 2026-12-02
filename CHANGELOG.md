@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.94.0 – 2026-12-02
+
+**The HC setup panel takes a home as one (feedback from a buffer system: nine instances, nine tiles).**
+
+- **One tile per home.** The instances of one house – grouped as on the HC info drawing (home name, the room's
+  area, the buffer system's pipes) – are one tile on the panel's home page, with the number of instances and their
+  roles; a lone instance stays a tile of its own. `wizard/start` gives every instance its house (`house`).
+- **The home's page:** its rooms and its heat sources / system as tiles (each opens the instance's own settings, the
+  path back leads to the home), the link to HC info, and the tasks of the whole home.
+- **How warm – in the whole home.** Every room's "How warm, and when?" page read into one table (a column highlighted
+  where the rooms do not agree) and one form; only the fields changed on it are saved, through each room's own
+  settings flow, to the rooms ticked – every other value of a room stays.
+- **Change the buffer system.** The buffer system path (0.61.0) can now open an existing system again
+  (`wizard/system_read`): the layout, devices and rooms filled in from the tank, its circuits, the heat pump
+  coordination and the zones. Saving (`wizard/system` with `edit`) writes only what changed into those instances,
+  creates a new room / circuit / heat pump coordination in shadow mode, and only detaches a room taken out (its
+  zone stays). An existing circuit or heat pump coordination cannot be unticked there – it is removed on its own
+  page. Nothing is deleted; when a step fails, every changed instance is put back and the new ones removed.
+
 ## 0.93.1 – 2026-11-29
 
 **Fixes from an external review of v0.93.0.**

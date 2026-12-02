@@ -23,6 +23,11 @@ export const SYS_TXT = {
       wood_signal: "Fatüzelés jele", wood_temp: "Fatüzelésű kazán hőmérője", wood_on_above: "Aktív, ha legalább (°C)", wood_off_below: "Inaktív, ha legfeljebb (°C)", wood_confirm_s: "Ennyi ideig tartson (s)",
       rad_output: "Radiátoros kör: a PLC célértéke (number, nem kötelező)", floor_output: "Padlófűtési kör: a PLC célértéke (number, nem kötelező)",
       name: "Név", indoor: "Hőmérő", actuator: "Zónaszelep / helyiségi relé" },
+    // 0.94.0: an existing system opened again
+    editTitle: "Pufferes rendszer módosítása", editHint: "A meglévő rendszer leírása, kitöltve. Amit itt átírsz, a puffer, a keverőkörök és a hőszivattyú-koordináció beállításába kerül; új helyiség vagy kör új példányként jön létre (árnyék módban). Semmi nem törlődik: a kivett helyiség csak kikerül a rendszerből, a példánya megmarad.",
+    keepExisting: "meglévő – a példányt a saját lapján lehet törölni", prefixNew: "(csak az új példányok nevéhez)",
+    save: "Mentés", saving: "Mentés…", saved: "Elmentve.", sumNew: "Új példány", sumUpd: "Meglévő példányok (csak az átírt beállítás kerül át)", sumOut: "Kikerül a rendszerből (a példány megmarad)",
+    updated: "Módosítva", detached: "Kikerült a rendszerből (megmaradt)", kept: "Nem része többé a beállításnak, de megmaradt", nothing: "Nem volt mit módosítani.", backHome: "Vissza az otthonhoz",
   },
   en: {
     title: "Buffer system", hint: "Buffer tank, mixing circuits, a heat pump on the coil, wood – describe the system once and HC creates and links the instances it needs (room zones, tank, mixing circuits, heat pump coordination). All start in shadow mode: they calculate, switch and write nothing.",
@@ -41,6 +46,10 @@ export const SYS_TXT = {
       wood_signal: "Wood signal", wood_temp: "Wood boiler thermometer", wood_on_above: "Active at or above (°C)", wood_off_below: "Inactive at or below (°C)", wood_confirm_s: "Lasting (s)",
       rad_output: "Radiator circuit: the PLC's setpoint (number, optional)", floor_output: "Floor circuit: the PLC's setpoint (number, optional)",
       name: "Name", indoor: "Thermometer", actuator: "Zone valve / room relay" },
+    editTitle: "Change the buffer system", editHint: "The existing system, filled in. What you change goes into the tank's, the mixing circuits' and the heat pump coordination's settings; a new room or circuit is created as a new instance (shadow mode). Nothing is deleted: a room taken out only leaves the system, its instance stays.",
+    keepExisting: "existing – the instance is removed on its own page", prefixNew: "(only for the names of new instances)",
+    save: "Save", saving: "Saving…", saved: "Saved.", sumNew: "New instance", sumUpd: "Existing instances (only what you changed is written)", sumOut: "Leaves the system (the instance stays)",
+    updated: "Changed", detached: "Left the system (kept)", kept: "No longer set up here, but kept", nothing: "Nothing to change.", backHome: "Back to the home",
   },
 };
 
@@ -94,7 +103,7 @@ export function request(s) {
   const d = s.dev;
   const circuits = [s.radiator ? { kind: "radiator", output: d.rad_output || null } : null, s.floor ? { kind: "floor", output: d.floor_output || null } : null].filter(Boolean);
   return {
-    type: "hc_thermostat/wizard/system", home_name: s.home_name || null, prefix: s.prefix, outdoor: d.outdoor,
+    type: "hc_thermostat/wizard/system", ...(s.edit ? { edit: s.edit } : {}), home_name: s.home_name || null, prefix: s.prefix, outdoor: d.outdoor,
     buffer: { top: d.top, upper: d.upper || null, lower: d.lower || null, bottom: d.bottom || null, charge: d.charge || null, volume_l: d.volume_l, base_temp: d.base_temp },
     heat_pump: s.hp ? { enabled: true, running: d.hp_running || null, switch: d.hp_switch || null, target: d.hp_target || null } : { enabled: false },
     wood: s.hp && s.wood === "signal" ? { signal: d.wood_signal } : s.hp && s.wood === "temp" ? { temp: d.wood_temp, wood_on_above: d.wood_on_above, wood_off_below: d.wood_off_below, wood_confirm_s: d.wood_confirm_s } : null,
@@ -110,7 +119,19 @@ export class SystemSetup {
 
   html() {
     const T = this.T, s = this.s;
-    const bar = `<div class="steps">${T.steps.map((n, i) => `<span class="${i === s.step ? "on" : i < s.step ? "done" : ""}">${i + 1}. ${esc(n)}</span>`).join("")}</div><h1>${esc(T.title)} – ${esc(T.steps[s.step])}</h1>`;
+    const ids = s.ids || {}, ed = !!s.edit;
+    const bar = `<div class="steps">${T.steps.map((n, i) => `<span class="${i === s.step ? "on" : i < s.step ? "done" : ""}">${i + 1}. ${esc(n)}</span>`).join("")}</div><h1>${esc(ed ? T.editTitle : T.title)} – ${esc(T.steps[s.step])}</h1>`;
+    if (s.result && ed) {
+      const r = s.result, li = (xs) => (xs || []).map((c) => `<li>${esc(c.title)}${c.role ? ` <span class="muted">(${esc(T[c.role] || c.role)})</span>` : ""}</li>`).join("");
+      const any = (r.created || []).length + (r.updated || []).length + (r.detached || []).length + (r.kept || []).length;
+      return `<div class="card"><h1>${esc(r.error ? T.failed + " " + r.error : T.saved)}</h1>
+        ${(r.created || []).length ? `<b>${esc(T.sumNew)}</b><ul>${li(r.created)}</ul>` : ""}
+        ${(r.updated || []).length ? `<b>${esc(T.updated)}</b><ul>${li(r.updated)}</ul>` : ""}
+        ${(r.detached || []).length ? `<b>${esc(T.detached)}</b><ul>${li(r.detached)}</ul>` : ""}
+        ${(r.kept || []).length ? `<b>${esc(T.kept)}</b><ul>${li(r.kept)}</ul>` : ""}
+        ${!r.error && !any ? `<p class="hint">${esc(T.nothing)}</p>` : ""}
+        <div class="nav"><a class="btn ghost" href="/hc-info">${esc(T.openInfo)}</a><button class="btn" id="sys_home_back">${esc(T.backHome)}</button></div></div>`;
+    }
     if (s.result) {
       const r = s.result;
       return `<div class="card"><h1>${esc(r.error ? T.failed + " " + r.error : T.done)}</h1><ul>${(r.created || []).map((c) => `<li>${esc(c.title)} <span class="muted">(${esc(T[c.role] || c.role)})</span></li>`).join("")}</ul>
@@ -118,20 +139,22 @@ export class SystemSetup {
     }
     let body = "";
     if (s.step === 0) {
-      body = `<p class="hint">${esc(T.hint)}</p><div class="card">
+      const keep = (on) => on ? ` disabled title="${esc(T.keepExisting)}"` : "";
+      const note = (on) => on ? ` <span class="muted small">(${esc(T.keepExisting)})</span>` : "";
+      body = `<p class="hint">${esc(ed ? T.editHint : T.hint)}</p><div class="card">
         <label class="chk">${esc(T.home)} <input id="sys_home" style="width:auto;flex:1" value="${esc(s.home_name)}"></label>
-        <label class="chk">${esc(T.prefix)} <input id="sys_prefix" value="${esc(s.prefix)}"></label>
-        <label class="chk"><input type="checkbox" id="sys_hp" ${s.hp ? "checked" : ""}> ${esc(T.hp)}</label>
+        <label class="chk">${esc(T.prefix)} <input id="sys_prefix" value="${esc(s.prefix)}">${ed ? ` <span class="muted small">${esc(T.prefixNew)}</span>` : ""}</label>
+        <label class="chk"><input type="checkbox" id="sys_hp" ${s.hp ? "checked" : ""}${keep(ids.hp)}> ${esc(T.hp)}${note(ids.hp)}</label>
         ${s.hp ? `<div class="val"><span>${esc(T.wood)}</span><select id="sys_wood">${[["none", T.woodNone], ["signal", T.woodSignal], ["temp", T.woodTemp]].map(([v, l]) => `<option value="${v}" ${s.wood === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></div>` : ""}
-        <label class="chk"><input type="checkbox" id="sys_rad" ${s.radiator ? "checked" : ""}> ${esc(T.rad)}</label>
-        <label class="chk"><input type="checkbox" id="sys_floor" ${s.floor ? "checked" : ""}> ${esc(T.floor)}</label>
+        <label class="chk"><input type="checkbox" id="sys_rad" ${s.radiator ? "checked" : ""}${keep(ids.radiator)}> ${esc(T.rad)}${note(ids.radiator)}</label>
+        <label class="chk"><input type="checkbox" id="sys_floor" ${s.floor ? "checked" : ""}${keep(ids.floor)}> ${esc(T.floor)}${note(ids.floor)}</label>
         <p class="muted small">${esc(T.plc)}</p></div>`;
     } else if (s.step === 1) {
       body = `<div class="card" id="sys_devform"></div>`;
     } else if (s.step === 2) {
       const zones = (this.p._start?.entries || []).filter((e) => e.role === "zone" || e.heat_source === "external_heat");
       body = `<p class="hint">${esc(T.roomsHint)}</p>` + s.rooms.map((r, i) => `<div class="room" data-room="${i}">
-        <div class="val"><b>${esc(r.name || T.newRoom)}</b><button class="btn ghost small" data-rm="${i}" style="margin-left:auto">${esc(T.remove)}</button></div>
+        <div class="val"><b>${esc((r.entry_id && (this.p._start?.entries || []).find((e) => e.entry_id === r.entry_id)?.title) || r.name || T.newRoom)}</b><button class="btn ghost small" data-rm="${i}" style="margin-left:auto">${esc(T.remove)}</button></div>
         ${zones.length ? `<div class="val"><span>${esc(T.existing)}</span><select data-ex="${i}"><option value="">–</option>${zones.map((z) => `<option value="${esc(z.entry_id)}" ${r.entry_id === z.entry_id ? "selected" : ""}>${esc(z.title)}</option>`).join("")}</select></div>` : ""}
         ${r.entry_id ? "" : `<div class="sysroomform" data-form="${i}"></div>`}
         ${s.radiator ? `<label class="chk"><input type="checkbox" data-rad="${i}" ${r.rad ? "checked" : ""}> ${esc(T.onRad)}</label>` : ""}
@@ -142,6 +165,19 @@ export class SystemSetup {
       const roomName = (r) => r.entry_id ? ((this.p._start?.entries || []).find((e) => e.entry_id === r.entry_id)?.title || r.entry_id) : pre(r.name);
       const radRooms = s.rooms.filter((r) => r.rad && s.radiator).map(roomName), flRooms = s.rooms.filter((r) => r.floor && s.floor).map(roomName);
       const hu = this.T === SYS_TXT.hu, N = hu ? { b: "Puffer", r: "Radiátoros kör", f: "Padlófűtési kör", h: "Hőszivattyú koordináció" } : { b: "Buffer tank", r: "Radiator circuit", f: "Floor circuit", h: "Heat pump coordination" };
+      if (ed) {
+        const out = (s.orig || []).filter((id) => !s.rooms.some((r) => r.entry_id === id)).map((id) => (this.p._start?.entries || []).find((e) => e.entry_id === id)?.title || id);
+        const nw = [...s.rooms.filter((r) => !r.entry_id).map((r) => `${pre(r.name)} · ${T.zone}`),
+          ...(s.radiator && !ids.radiator ? [`${pre(N.r)} · ${T.circuit}`] : []), ...(s.floor && !ids.floor ? [`${pre(N.f)} · ${T.circuit}`] : []), ...(s.hp && !ids.hp ? [`${pre(N.h)} · ${T.hp_coord}`] : [])];
+        const title = (id) => (this.p._start?.entries || []).find((e) => e.entry_id === id)?.title || id;
+        const upd = [title(ids.buffer) + ` · ${T.buffer} · ${s.dev.volume_l} l`,
+          ...(s.radiator && ids.radiator ? [`${title(ids.radiator)} · ${T.rooms_of}: ${radRooms.join(", ")}`] : []),
+          ...(s.floor && ids.floor ? [`${title(ids.floor)} · ${T.rooms_of}: ${flRooms.join(", ")}`] : []),
+          ...(s.hp && ids.hp ? [`${title(ids.hp)}${s.wood !== "none" ? " · " + (s.wood === "temp" ? T.woodTemp : T.woodSignal) : ""}`] : []),
+          ...s.rooms.filter((r) => r.entry_id).map((r) => `${roomName(r)} · ${[r.rad && s.radiator ? T.onRad : null, r.floor && s.floor ? T.onFloor : null].filter(Boolean).join(", ")}`)];
+        const sec = (h, xs) => xs.length ? `<b>${esc(h)}</b>${xs.map((x) => `<div><span>${esc(x)}</span></div>`).join("")}` : "";
+        body = `<div class="card sum">${sec(T.sumUpd, upd)}${sec(T.sumNew, nw)}${sec(T.sumOut, out)}${this.err ? `<p class="err">${esc(this.err)}</p>` : ""}</div>`;
+      } else
       body = `<div class="card sum"><b>${esc(T.summary)}</b>
         ${s.rooms.filter((r) => !r.entry_id).map((r) => `<div><span>${esc(pre(r.name))}</span><span>${esc(T.zone)}${r.rad && r.floor && s.radiator && s.floor ? " · radiátor + padló" : ""}</span></div>`).join("")}
         <div><span>${esc(pre(N.b))}</span><span>${esc(T.buffer)} · ${esc(s.dev.volume_l)} l</span></div>
@@ -153,7 +189,7 @@ export class SystemSetup {
     const miss = missing(s, s.step, T);
     const last = s.step === 3;
     const nav = `<div class="nav"><button class="btn ghost" id="sys_back">${esc(s.step === 0 ? T.exit : T.back)}</button>
-      ${last ? `<button class="btn" id="sys_create" ${s.busy || miss ? "disabled" : ""}>${esc(s.busy ? T.creating : T.create)}</button>` : `<button class="btn" id="sys_next" ${miss && s.step > 0 ? "disabled" : ""}>${esc(T.next)}</button>`}</div>
+      ${last ? `<button class="btn" id="sys_create" ${s.busy || miss ? "disabled" : ""}>${esc(s.busy ? (ed ? T.saving : T.creating) : (ed ? T.save : T.create))}</button>` : `<button class="btn" id="sys_next" ${miss && s.step > 0 ? "disabled" : ""}>${esc(T.next)}</button>`}</div>
       <p class="need">${esc(s.step > 0 ? miss || "" : "")}</p>`;
     return bar + body + nav;
   }
@@ -164,9 +200,14 @@ export class SystemSetup {
     on("sys_back", "click", () => { if (s.step === 0) { this.p._sysMode = false; re(); } else { s.step -= 1; re(); } });
     on("sys_next", "click", () => { s.step += 1; re(); });
     on("sys_again", "click", () => { this.s = emptySystem(); re(); });
+    on("sys_home_back", "click", async () => {  // 0.94.0: after an edit, back to the home's page with fresh data
+      this.p._sysMode = false; this.p._sys = null;
+      try { this.p._start = await hass.callWS({ type: "hc_thermostat/wizard/start" }); } catch (e) { /* the old list stays */ }
+      this.p._status = {}; this.p._statusAsked = false; re();
+    });
     on("sys_home", "change", (e) => { s.home_name = e.target.value; });
     on("sys_prefix", "change", (e) => { s.prefix = e.target.value; });
-    on("sys_hp", "change", (e) => { s.hp = e.target.checked; re(); });
+    on("sys_hp", "change", (e) => { if (!(s.ids || {}).hp) s.hp = e.target.checked; re(); });
     on("sys_wood", "change", (e) => { s.wood = e.target.value; re(); });
     on("sys_rad", "change", (e) => { s.radiator = e.target.checked; re(); });
     on("sys_floor", "change", (e) => { s.floor = e.target.checked; re(); });

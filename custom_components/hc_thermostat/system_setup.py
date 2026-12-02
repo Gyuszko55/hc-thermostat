@@ -12,6 +12,11 @@ HC instance it needs is created in the right order and linked:
 
 Everything starts in shadow mode and gets the same home name, so the HC info panel shows one house. Nothing is
 switched or written. Websocket: hc_thermostat/wizard/system (admin only).
+
+0.94.0: an existing buffer system is opened again (hc_thermostat/wizard/system_read → the panel's form, filled) and
+saved back (wizard/system with `edit` = the tank's entry id): the tank, its circuits and the heat pump coordination
+get the changed devices, a new room or circuit is created, a room taken out is only detached (its zone instance
+stays, to be removed on its own page). Nothing is deleted; a failed save puts every changed instance back.
 """
 
 from __future__ import annotations
@@ -22,7 +27,7 @@ import logging
 import voluptuous as vol
 
 from homeassistant.components import websocket_api
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 
 from .const import (CONF_ACTUATOR, CONF_BOILER, CONF_BUFFER_BOTTOM, CONF_BUFFER_CHARGE, CONF_BUFFER_LOWER,
                     CONF_BUFFER_TOP, CONF_BUFFER_UPPER, CONF_CIRCUIT_BUFFER, CONF_CIRCUIT_OUTPUT, CONF_CONTROL,
@@ -41,6 +46,12 @@ NAMES = {
     "hu": {"buffer": "Puffer", "radiator": "Radiátoros kör", "floor": "Padlófűtési kör", "hp": "Hőszivattyú koordináció"},
     "en": {"buffer": "Buffer tank", "radiator": "Radiator circuit", "floor": "Floor circuit", "hp": "Heat pump coordination"},
 }
+
+
+BUF_KEYS = {"top": CONF_BUFFER_TOP, "upper": CONF_BUFFER_UPPER, "lower": CONF_BUFFER_LOWER, "bottom": CONF_BUFFER_BOTTOM,
+            "charge": CONF_BUFFER_CHARGE}
+HP_KEYS = {"running": CONF_HP_RUNNING, "switch": CONF_HP_SWITCH, "target": CONF_HP_TARGET_OUT}
+WOOD_NUM = ("wood_on_above", "wood_off_below", "wood_confirm_s")
 
 
 def zone_system(kinds) -> str:
@@ -161,7 +172,7 @@ async def _create(hass, data: dict) -> str | None:
     vol.Optional("home_name"): vol.Any(str, None), vol.Optional("prefix"): vol.Any(str, None),
     vol.Required("outdoor"): str, vol.Required("buffer"): dict, vol.Optional("heat_pump"): vol.Any(dict, None),
     vol.Optional("wood"): vol.Any(dict, None), vol.Optional("circuits", default=[]): list, vol.Required("rooms"): list,
-    vol.Optional("dry_run", default=False): bool,
+    vol.Optional("dry_run", default=False): bool, vol.Optional("edit"): str,  # 0.94.0: the tank of the system edited
 })
 @websocket_api.async_response
 async def ws_system(hass: HomeAssistant, connection, msg) -> None:
@@ -177,6 +188,9 @@ async def ws_system(hass: HomeAssistant, connection, msg) -> None:
         p = plan(msg, hass.config.language or "hu")
     except ValueError as err:
         connection.send_error(msg["id"], str(err), str(err))
+        return
+    if msg.get("edit"):
+        await _edit(hass, connection, msg, p)
         return
     taken = {e.title.strip().casefold() for e in hass.config_entries.async_entries(DOMAIN)}
     new_names = [z["data"]["name"] for z in p["zones"] if "data" in z] + [p["buffer"]["name"]] \
@@ -227,3 +241,189 @@ async def ws_system(hass: HomeAssistant, connection, msg) -> None:
         connection.send_result(msg["id"], {"created": left, "error": str(err), "rolled_back": len(created) - len(left)})
         return
     connection.send_result(msg["id"], {"created": created, "error": None})
+
+
+# ---------------------------------------------------------------- 0.94.0: an existing buffer system, opened again
+def _prefix_of(title: str, name: str) -> str:
+    t = str(title or "").strip()
+    return t[: -len(name)].strip() if name and t.casefold().endswith(name.casefold()) else ""
+
+
+def describe(tank_id: str, entries: list[dict], climate_of: dict[str, str], lang: str = "hu") -> dict | None:
+    """The panel's system form (hc-system-setup.js emptySystem shape) of an existing buffer system (pure).
+
+    entries: every HC instance as {"entry_id", "title", "conf"}; climate_of: entry id -> its own climate entity.
+    None when `tank_id` is not a buffer instance."""
+    names = NAMES["hu" if str(lang).startswith("hu") else "en"]
+    by_id = {e["entry_id"]: e for e in entries}
+    tank = by_id.get(tank_id)
+    if tank is None or tank["conf"].get(CONF_ROLE) != "buffer":
+        return None
+    tc = tank["conf"]
+    circ = {}
+    for e in entries:
+        c = e["conf"]
+        if c.get(CONF_ROLE) == "circuit" and c.get(CONF_CIRCUIT_BUFFER) == tank_id and c.get("circuit_kind") in KINDS:
+            circ.setdefault(c["circuit_kind"], e)
+    hp = next((e for e in entries if e["conf"].get(CONF_ROLE) == "hp_coord" and e["conf"].get(CONF_HP_BUFFER) == tank_id), None)
+    entry_of = {cl: eid for eid, cl in climate_of.items()}
+    rooms = []
+    for cl in tc.get(CONF_ZONES) or []:
+        eid = entry_of.get(cl)
+        if eid is None or eid not in by_id:
+            continue
+        on = lambda k: k in circ and cl in (circ[k]["conf"].get(CONF_ZONES) or [])  # noqa: E731
+        rooms.append({"entry_id": eid, "name": by_id[eid]["title"], "rad": on("radiator"), "floor": on("floor")})
+    hc = hp["conf"] if hp else {}
+    outdoor = next((x["conf"].get(CONF_OUTDOOR) for x in [*circ.values(), *([hp] if hp else []), *(by_id[r["entry_id"]] for r in rooms)]
+                    if x["conf"].get(CONF_OUTDOOR)), None)
+    dev = {"outdoor": outdoor, **{k: tc.get(key) for k, key in BUF_KEYS.items()},
+           "volume_l": tc.get("buffer_volume_l", 0), "base_temp": tc.get("buffer_base_temp", 30.0),
+           "hp_running": hc.get(CONF_HP_RUNNING), "hp_switch": hc.get(CONF_HP_SWITCH), "hp_target": hc.get(CONF_HP_TARGET_OUT),
+           "wood_signal": hc.get(CONF_WOOD), "wood_temp": hc.get(CONF_WOOD_TEMP),
+           **{k: hc.get(k, d) for k, d in zip(WOOD_NUM, (65.0, 60.0, 300.0))},
+           "rad_output": circ["radiator"]["conf"].get(CONF_CIRCUIT_OUTPUT) if "radiator" in circ else None,
+           "floor_output": circ["floor"]["conf"].get(CONF_CIRCUIT_OUTPUT) if "floor" in circ else None}
+    return {"step": 0, "edit": tank_id, "home_name": tc.get(CONF_HOME_NAME) or "", "prefix": _prefix_of(tank["title"], names["buffer"]),
+            "hp": hp is not None, "wood": "signal" if hc.get(CONF_WOOD) else "temp" if hc.get(CONF_WOOD_TEMP) else "none",
+            "radiator": "radiator" in circ, "floor": "floor" in circ,
+            "dev": {k: v for k, v in dev.items() if v is not None}, "rooms": rooms,
+            "ids": {"buffer": tank_id, "radiator": circ.get("radiator", {}).get("entry_id"),
+                    "floor": circ.get("floor", {}).get("entry_id"), "hp": hp["entry_id"] if hp else None}}
+
+
+@callback
+def _all(hass) -> tuple[list[dict], dict[str, str]]:
+    from homeassistant.helpers import entity_registry as er
+    reg = er.async_get(hass)
+    entries, climate = [], {}
+    for e in hass.config_entries.async_entries(DOMAIN):
+        entries.append({"entry_id": e.entry_id, "title": e.title, "conf": {**e.data, **e.options}})
+        for r in er.async_entries_for_config_entry(reg, e.entry_id):
+            if r.domain == "climate" and "_room_" not in (r.unique_id or ""):
+                climate[e.entry_id] = r.entity_id
+                break
+    return entries, climate
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command({vol.Required("type"): "hc_thermostat/wizard/system_read", vol.Required("buffer"): str})
+@callback
+def ws_system_read(hass: HomeAssistant, connection, msg) -> None:
+    entries, climate = _all(hass)
+    d = describe(msg["buffer"], entries, climate, hass.config.language or "hu")
+    if d is None:
+        connection.send_error(msg["id"], "not_found", "no such buffer instance")
+        return
+    connection.send_result(msg["id"], d)
+
+
+def edit_changes(msg: dict) -> dict:
+    """The settings the system form owns, per instance kind (pure; None clears a device taken out)."""
+    buf, h, wood = msg.get("buffer") or {}, msg.get("heat_pump") or {}, msg.get("wood") or {}
+    home = str(msg.get("home_name") or "").strip()
+    common = {CONF_HOME_NAME: home} if home else {}
+    tank = {**{key: buf.get(k) or None for k, key in BUF_KEYS.items()}, **common}
+    for k, key in (("volume_l", "buffer_volume_l"), ("base_temp", "buffer_base_temp")):
+        if buf.get(k) is not None:
+            tank[key] = float(buf[k])
+    hp = {**{key: h.get(k) or None for k, key in HP_KEYS.items()}, CONF_OUTDOOR: msg.get("outdoor"),
+          CONF_WOOD: wood.get("signal") or None, CONF_WOOD_TEMP: (wood.get("temp") or None) if not wood.get("signal") else None, **common}
+    if hp[CONF_WOOD_TEMP]:
+        for k in WOOD_NUM:
+            if wood.get(k) is not None:
+                hp[k] = float(wood[k])
+    circuits = {c["kind"]: {CONF_CIRCUIT_OUTPUT: c.get("output") or None, CONF_OUTDOOR: msg.get("outdoor"), **common}
+                for c in (msg.get("circuits") or []) if c.get("kind") in KINDS}
+    return {"buffer": tank, "hp": hp, "circuits": circuits, "zone": common}
+
+
+async def _edit(hass, connection, msg: dict, p: dict) -> None:
+    """wizard/system with `edit`: the existing system updated in place (see the module text)."""
+    entries, climate = _all(hass)
+    cur = describe(msg["edit"], entries, climate, hass.config.language or "hu")
+    if cur is None:
+        connection.send_error(msg["id"], "not_found", "no such buffer instance")
+        return
+    ids = cur["ids"]
+    want_kinds = {c["circuit_kind"] for c in p["circuits"]}
+    new_names = [z["data"]["name"] for z in p["zones"] if "data" in z] + [c["name"] for c in p["circuits"] if not ids.get(c["circuit_kind"])] \
+        + ([p["hp"]["name"]] if p["hp"] and not ids["hp"] else [])
+    taken = {e["title"].strip().casefold() for e in entries}
+    clash = [n for n in new_names if n.casefold() in taken]
+    if clash:
+        connection.send_error(msg["id"], "name_taken", ", ".join(clash))
+        return
+    if msg.get("dry_run"):
+        connection.send_result(msg["id"], {"plan": p, "created": [], "updated": []})
+        return
+    ch = edit_changes(msg)
+    created, updated, old = [], [], []
+
+    def put(entry_id: str, changes: dict, title: str) -> None:
+        entry = hass.config_entries.async_get_entry(entry_id)
+        if entry is None:
+            raise RuntimeError(f"missing:{entry_id}")
+        conf = {**entry.data, **entry.options}
+        if all(conf.get(k) == v for k, v in changes.items()):
+            return
+        old.append((entry, dict(entry.options)))
+        hass.config_entries.async_update_entry(entry, options={**entry.options, **changes})
+        updated.append({"entry_id": entry_id, "title": title, "keys": sorted(k for k, v in changes.items() if conf.get(k) != v)})
+
+    title_of = {e["entry_id"]: e["title"] for e in entries}
+    conf_of = {e["entry_id"]: e["conf"] for e in entries}
+    try:
+        zone_climate = []
+        for z in p["zones"]:
+            eid = z.get("existing")
+            if eid:
+                zc = dict(ch["zone"])
+                if conf_of.get(eid, {}).get(CONF_ROLE) == "zone" and z["circuits"]:
+                    zc[CONF_SYSTEM] = zone_system(z["circuits"])
+                if zc:
+                    put(eid, zc, title_of.get(eid, eid))
+            else:
+                eid = await _create(hass, z["data"])
+                if eid is None:
+                    raise RuntimeError("zone_not_created")
+                created.append({"entry_id": eid, "title": z["data"]["name"], "role": "zone"})
+            cl = climate.get(eid) or await _climate_of(hass, eid)
+            if cl is None:
+                raise RuntimeError(f"zone_climate_missing:{eid}")
+            zone_climate.append((cl, z["circuits"]))
+        tank_id = ids["buffer"]
+        put(tank_id, {**ch["buffer"], CONF_ZONES: [c for c, _ in zone_climate]}, title_of[tank_id])
+        for c in p["circuits"]:
+            zones = [cl for cl, kinds in zone_climate if c["circuit_kind"] in kinds]
+            if ids.get(c["circuit_kind"]):
+                put(ids[c["circuit_kind"]], {**ch["circuits"][c["circuit_kind"]], CONF_ZONES: zones}, title_of[ids[c["circuit_kind"]]])
+            else:
+                cid = await _create(hass, {**c, CONF_CIRCUIT_BUFFER: tank_id, CONF_ZONES: zones})
+                created.append({"entry_id": cid, "title": c["name"], "role": "circuit"})
+        if p["hp"] and ids["hp"]:
+            put(ids["hp"], ch["hp"], title_of[ids["hp"]])
+        elif p["hp"]:
+            hid = await _create(hass, {**p["hp"], CONF_HP_BUFFER: tank_id})
+            created.append({"entry_id": hid, "title": p["hp"]["name"], "role": "hp_coord"})
+    except Exception as err:  # noqa: BLE001 – all or nothing, as on a new system
+        _LOGGER.exception("HC buffer system edit stopped")
+        for entry, opts in reversed(old):
+            try:
+                hass.config_entries.async_update_entry(entry, options=opts)
+            except Exception:  # noqa: BLE001
+                _LOGGER.exception("Could not put back %s", entry.title)
+        left = []
+        for c in reversed(created):
+            try:
+                await hass.config_entries.async_remove(c["entry_id"])
+            except Exception:  # noqa: BLE001
+                left.append(c)
+        connection.send_result(msg["id"], {"created": left, "updated": [], "error": str(err), "rolled_back": len(created) - len(left)})
+        return
+    kept_rooms = {z.get("existing") for z in p["zones"]}
+    detached = [{"entry_id": r["entry_id"], "title": r["name"]} for r in cur["rooms"] if r["entry_id"] not in kept_rooms]
+    kept = [{"entry_id": ids[k], "title": title_of[ids[k]]} for k in KINDS if ids.get(k) and k not in want_kinds]
+    if ids["hp"] and not p["hp"]:
+        kept.append({"entry_id": ids["hp"], "title": title_of[ids["hp"]]})
+    connection.send_result(msg["id"], {"created": created, "updated": updated, "detached": detached, "kept": kept, "error": None})

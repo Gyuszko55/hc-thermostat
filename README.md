@@ -809,6 +809,16 @@ instance's own settings flow inside the panel (Home Assistant's own form: the sa
 changes" page, checklist and history), so nothing is set up twice. **Configure** on Settings → Devices & services
 stays and opens the same menu, pointing to the panel.
 
+**A home as one (0.94.0).** The instances of one house (the same home as on the HC info drawing: a buffer system's
+zones, tank, circuits and heat pump coordination, or a boiler with an air conditioner in one of its rooms) are one
+tile on the home page. The home's page has its **rooms** and its **heat sources and system** as tiles, and two
+tasks for the whole home: **How warm – in the whole home** (every room's targets and night in one table, a column
+highlighted where the rooms do not agree; only the fields changed on the form go to the rooms ticked) and, for a
+buffer system, **Change the buffer system** – the buffer system path opened again with the existing system filled
+in: changed devices go into the tank's, the circuits' and the heat pump coordination's settings, a new room or
+circuit is created (shadow mode), a room taken out only leaves the system. Nothing is deleted; a failed save puts
+every changed instance back. A home of a boiler instance keeps **Devices and system** for it.
+
 The menu by task (0.86.0), with a status line on top – what it does now and whether it may go live:
 
 - **How warm, and when?** – the targets and the night (weekday and weekend); the most common change.

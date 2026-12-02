@@ -80,6 +80,15 @@ m³-enkénti hője, a kazán alapjárata és égése a fogyasztásmérő két na
 mentés. Új példány mindig árnyék módban indul. A panel az első HC-példány után jelenik meg (az elsőt a
 Beállítások → Eszközök és szolgáltatások alatt kell felvenni).
 
+**Egy otthon egyben (0.94.0).** Egy ház példányai (ugyanaz az otthon, mint a HC info rajzán: a pufferes rendszer
+zónái, puffere, keverőkörei és hőszivattyú-koordinációja, vagy a kazán és az egyik helyiségében lévő klíma) a
+kezdőlapon egyetlen csempe. Az otthon lapján a **helyiségek** és a **hőforrások és rendszer** csempéi vannak, és két
+feladat az egész otthonra: **Milyen meleg legyen – az egész otthonban** (minden helyiség céljai és éjszakája egy
+táblában, kiemelve, ahol eltérnek; csak az űrlapon átírt mezők kerülnek a kijelölt helyiségekbe), pufferes
+rendszernél pedig a **Pufferes rendszer módosítása** – a pufferes beállító a meglévő rendszerrel kitöltve: az átírt
+eszközök a puffer, a körök és a hőszivattyú-koordináció beállításába kerülnek, új helyiség vagy kör árnyék módban
+jön létre, a kivett helyiség csak kikerül a rendszerből. Semmi nem törlődik; hibás mentésnél minden visszaáll.
+
 ### Egyszerűbb beállítás
 
 - **Kézi beállítás, eszközök lépés:** fent csak az van, ami az első beállításhoz kell – helyiséghőmérő (vagy fali
