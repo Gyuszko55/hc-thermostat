@@ -26,6 +26,8 @@ from homeassistant.components.http import StaticPathConfig
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.util import dt as dt_util
 
+from .core.drives import ONOFF, drive  # 0.105.0 (M3): the setup asks the heat source driver
+from .const import CONF_HOUSE_LINK, PANEL_URL  # 0.108.0 (M6a): in const; 0.110.0: the house link
 from .const import (
     CONF_ACTUATOR, CONF_BOILER_POWER, CONF_CONTROL, CONF_ENERGY_FACTOR, CONF_EXTERNAL, CONF_EXTRA_FACTOR,
     CONF_FLAME, CONF_FLOW, CONF_HEAT_ENABLE, CONF_HEAT_ENERGY, CONF_HEAT_SOURCE, CONF_INDOOR, CONF_MODE,
@@ -37,7 +39,6 @@ from .core.matrix import (
     SOURCES, SYSTEMS, cell, controls, curve_supported, default_curve, default_timing, electric_floor, own_control_supported,
 )
 from .core.model import HcConfig
-from .info import ws_ai_report_run, ws_hp_history, ws_info, ws_info_list, ws_week_set
 from .units import climate_attrs_c
 from . import wizard_check as wc  # 0.78.2: what the websocket commands take
 from .validate import cross_errors
@@ -49,7 +50,6 @@ from .rooms_ha import (
 )
 
 STATIC_URL = "/hc_thermostat_static"
-PANEL_URL = "hc-wizard"
 _OUTDOOR_WORDS = ("kulso", "külső", "kinti", "outdoor", "outside", "udvar", "kert")  # 0.45.0: not "bthome" (indoor ones too)
 GAS_KWH_PER_M3 = 9.61  # typical Hungarian calorific value (MVM bills: 34.6 MJ/m³) – core/fuel.GAS_DEFAULT
 BOILER_EFFICIENCY = 0.9
@@ -77,11 +77,6 @@ async def async_setup_wizard(hass: HomeAssistant) -> None:
     await hass.http.async_register_static_paths(
         [StaticPathConfig(STATIC_URL, str(Path(__file__).parent / "www"), False)])
     await async_register_panels(hass)
-    websocket_api.async_register_command(hass, ws_info_list)
-    websocket_api.async_register_command(hass, ws_hp_history)  # 0.64.0
-    websocket_api.async_register_command(hass, ws_info)
-    websocket_api.async_register_command(hass, ws_ai_report_run)  # 0.71.0
-    websocket_api.async_register_command(hass, ws_week_set)  # 0.72.0
     websocket_api.async_register_command(hass, ws_start)
     websocket_api.async_register_command(hass, ws_derive)
     websocket_api.async_register_command(hass, ws_apply)
@@ -90,30 +85,54 @@ async def async_setup_wizard(hass: HomeAssistant) -> None:
     from .system_setup import ws_system, ws_system_read  # 0.61.0: the buffer system setup path; 0.94.0: edited
     websocket_api.async_register_command(hass, ws_system)
     websocket_api.async_register_command(hass, ws_system_read)
-    from .readiness import ws_readiness  # 0.83.0: the go-live checklist
-    websocket_api.async_register_command(hass, ws_readiness)
-    from .tuning_ha import ws_advice  # 0.89.0: advice from the last days' numbers
-    websocket_api.async_register_command(hass, ws_advice)
+    from .home_ha import (async_homes, ws_home_delete, ws_home_history, ws_home_image, ws_home_ai_image, ws_home_list, ws_home_save,  # 0.95.0
+                          ws_home_scan)
+    await async_homes(hass)  # 0.96.0: read once, so the info payload has the home plan without waiting
+    from .home_ha import plan_for, plan_readings
+    from .providers import offer
+    offer(hass, "home_plan", plan_for)  # 0.106.0 (M4a): for the display (info.py), without an import
+    offer(hass, "home_readings", plan_readings)
+    for cmd in (ws_home_scan, ws_home_save, ws_home_delete, ws_home_list, ws_home_history, ws_home_image, ws_home_ai_image):  # 0.97/0.98/0.99
+        websocket_api.async_register_command(hass, cmd)
+    from .system_ha import async_setup_system_model  # 0.103.0 (M1): the system model, read only
+    async_setup_system_model(hass)
+
+
+def _static_check(hass):
+    """0.108.0 (M6a): the go-live checklist from the settings alone, offered by the entry point (no import of the
+    diagnostics). Not offered: it raises, and the callers fail closed as they did when the checklist failed."""
+    from .providers import ask
+
+    def missing(*_a, **_k):
+        raise RuntimeError("the go-live checklist is not set up")
+    return ask(hass, "static_check", missing)
 
 
 INFO_URL = "hc-info"
+HC_URL = "hc"  # 0.106.0: the one HC panel
 _PANELS = f"{DOMAIN}_panels"
 
 
 async def async_register_panels(hass: HomeAssistant) -> None:
-    """The two sidebar panels (admins only); again after async_remove_panels (0.45.0)."""
+    """The HC panel in the sidebar and the two older pages (admins only); again after async_remove_panels (0.45.0)."""
     if hass.data.get(_PANELS):
         return
     hass.data[_PANELS] = True
     version = await hass.async_add_executor_job(_version)
+    # 0.106.0 (M4b): one sidebar entry "HC" with tabs (Home, Rooms, System, Setup, Diagnostics)
+    await panel_custom.async_register_panel(
+        hass, frontend_url_path=HC_URL, webcomponent_name="hc-panel",
+        sidebar_title="HC", sidebar_icon="mdi:home-thermometer-outline", module_url=f"{STATIC_URL}/hc-panel.js?v={version}",
+        require_admin=True, config={"version": version})
+    # the two older pages stay at their addresses (bookmarks, the dial card's link, the tablet), off the sidebar
     await panel_custom.async_register_panel(
         hass, frontend_url_path=PANEL_URL, webcomponent_name="hc-wizard-panel",
-        sidebar_title=panel_title(hass), sidebar_icon="mdi:auto-fix", module_url=f"{STATIC_URL}/hc-wizard-panel.js?v={version}",
+        sidebar_title=None, sidebar_icon=None, module_url=f"{STATIC_URL}/hc-wizard-panel.js?v={version}",
         require_admin=True, config={})
     # info panel (0.34.0): everything an instance knows, read only
     await panel_custom.async_register_panel(
         hass, frontend_url_path=INFO_URL, webcomponent_name="hc-info-panel",
-        sidebar_title="HC info", sidebar_icon="mdi:information-outline", module_url=f"{STATIC_URL}/hc-info-panel.js?v={version}",
+        sidebar_title=None, sidebar_icon=None, module_url=f"{STATIC_URL}/hc-info-panel.js?v={version}",
         require_admin=True, config={"version": version})  # 0.78.1: shown in the panel's header
 
 
@@ -123,7 +142,7 @@ def async_remove_panels(hass: HomeAssistant) -> None:
     if not hass.data.pop(_PANELS, None):
         return
     from homeassistant.components import frontend
-    for url in (PANEL_URL, INFO_URL):
+    for url in (HC_URL, PANEL_URL, INFO_URL):
         try:
             frontend.async_remove_panel(hass, url)
         except Exception:  # already gone
@@ -184,7 +203,7 @@ def _candidates(hass) -> dict[str, list[dict]]:
 
 
 def _entries(hass) -> list[dict]:
-    from .info import house_links
+    from .system_ha import house_links  # 0.106.0: the designer works it out
     links = house_links(hass)  # 0.94.0: the setup panel shows a home as one tile, as the info panel does
     res = []
     for e in hass.config_entries.async_entries(DOMAIN):
@@ -206,7 +225,7 @@ def _entries(hass) -> list[dict]:
 
 
 def _rooms_of(hass, conf: dict) -> dict:
-    if conf.get(CONF_ROLE, "standalone") != "standalone" or conf.get(CONF_CONTROL) not in ("tpi", "pid", "trv"):
+    if conf.get(CONF_ROLE, "standalone") != "standalone" or not (drive(conf.get(CONF_CONTROL)).pwm_cycle or not drive(conf.get(CONF_CONTROL)).switches):
         return {"rooms": [], "leading_room": None}
     try:
         specs, leading = room_specs_for(hass, conf)
@@ -252,7 +271,7 @@ def ws_rooms(hass: HomeAssistant, connection, msg) -> None:
 def wizard_rooms(hass, control: str, rooms, leading, indoor: str | None, entry_id: str | None = None) -> dict | None:
     """The room options the wizard writes (tpi / pid only; None: leave them as they are). HC's own climates are no
     TRV heads; a head is in one room only."""
-    if not isinstance(rooms, list) or control not in ("tpi", "pid", "trv"):
+    if not isinstance(rooms, list) or not (drive(control).pwm_cycle or not drive(control).switches):
         return None
     from homeassistant.helpers import entity_registry as er
     try:
@@ -294,7 +313,7 @@ def ws_trv(hass: HomeAssistant, connection, msg) -> None:
 def trv_options(control: str, trv: dict | None) -> dict | None:
     """The TRV options the wizard writes (tpi / pid only; None: leave them as they are). Every head not given a
     thermometer uses its own; the old switch trv_calibration is replaced by trv_sensors."""
-    if trv is None or control not in ("tpi", "pid", "trv"):
+    if trv is None or not (drive(control).pwm_cycle or not drive(control).switches):
         return None
     heads = [h for h in dict.fromkeys(trv.get(CONF_ROOM_TRVS) or []) if isinstance(h, str) and h.startswith("climate.")]
     sensors = {h: v for h, v in (trv.get(CONF_TRV_SENSORS) or {}).items()
@@ -403,7 +422,7 @@ async def ws_derive(hass: HomeAssistant, connection, msg) -> None:
                       **({"options": options} if options else {})})
 
     base = HcConfig()
-    if control in ("tpi", "pid"):
+    if drive(control).pwm_cycle:
         t = default_timing(system, source)
         floor = system.startswith("floor")
         room = system == "room_unit"
@@ -423,7 +442,7 @@ async def ws_derive(hass: HomeAssistant, connection, msg) -> None:
                   "később kezdődik a hasznos fűtés; a HC ennyivel megtoldja a nyitást, és a kis igényeket összevonja; 0 = nincs",
                   "when the valve opens slowly (thermoelectric ~5 min) or the pump is started late by its own control: the "
                   "useful heat starts this much later; HC lengthens the run by it and merges small demands; 0 = none"), "s")
-    if system.startswith("floor") and control in ("tpi", "pid", "onoff", "curve"):
+    if system.startswith("floor") and (drive(control).relay or drive(control).flow):
         # floor limit (0.37.0): 0 = by the covering and where the sensor sits
         add("floor_max", 0.0,
             T("padlóhőfok-limit: e fölött nem fűt; 0 = a burkolat és a szenzor helye szerint (burkolat nélkül elektromos padlónál 27 °C, vizes padlónál 29 °C)",
@@ -436,7 +455,7 @@ async def ws_derive(hass: HomeAssistant, connection, msg) -> None:
                                         "where the floor sensor sits: deeper it reads warmer, so the limit is higher (an electric floor always uses the under-covering value); the deeper limits are estimates – under wood, parquet, laminate a sensor right under the covering is recommended"),
             options=[["surface", "A burkolat alatt", "Under the covering"], ["screed", "Az esztrichben, a csövek között (becslés)", "In the screed, between the pipes (estimate)"],
                      ["above_pipe", "Cső fölött (becslés)", "Above a supply pipe (estimate)"]])
-    if system.startswith("floor") and control in ("tpi", "pid", "onoff"):
+    if system.startswith("floor") and drive(control).relay:
         # floor tempering (0.35.0): comfort, off by default
         add("floor_temper", False, T("padlótemperálás: a padló meleg marad akkor is, ha a helyiség már elég meleg (padlószenzor kell)",
                                      "floor tempering: the floor stays warm even when the room is warm enough (needs a floor sensor)"))
@@ -446,20 +465,20 @@ async def ws_derive(hass: HomeAssistant, connection, msg) -> None:
                                          "the floor target at night / in the sleep preset; 0 = as by day"), "°C")
         add("floor_fallback", True, T("ha a helyiséghőmérő kiesik, a padlószenzor szerint tartja a padlót (vakon fűtés helyett)",
                                       "if the room thermometer is lost, the floor is held by the floor sensor (instead of blind heat)"))
-    if source == "heat_pump" and control in ("curve", "onoff"):
+    if source == "heat_pump" and drive(control).long_runs:
         why = T("hőszivattyú: hosszú futások, ritka indítás (kíméli a kompresszort)", "heat pump: long runs, few starts (spares the compressor)")
         add("hp_min_on_s", base.hp_min_on_s, why, "s")
         add("hp_min_off_s", base.hp_min_off_s, why, "s")
-        if control == "onoff":
+        if (drive(control).finish == ONOFF):
             add("onoff_hysteresis", base.onoff_hysteresis, T("ennyivel a cél alatt indul, a cél fölött áll le",
                 "starts this far below the target, stops above it"), "°C")
-    if control == "curve":
+    if drive(control).flow:
         c = default_curve(system, source)
         why = T("kezdő fűtési görbe a rendszer és a hőforrás szerint", "starting heating curve for this system and source")
         add("curve_slope", c["curve_slope"], why)
         add("flow_max", c["flow_max"], why, "°C")
         add("flow_min", c["flow_min"], why, "°C")
-    if control == "ac" and (st := hass.states.get(ent.get(CONF_EXTERNAL) or "")):
+    if drive(control).exact_mode and (st := hass.states.get(ent.get(CONF_EXTERNAL) or "")):
         a = climate_attrs_c(hass, st.attributes)  # 0.45.0: a °F unit shown in °C
         add("unit_step", round(a.get("target_temp_step") or 1, 2), T("a klíma lépésköze (a készülékből)", "the unit's step (from the device)"), "°C", False)
         add("unit_range", f"{_r1(a.get('min_temp'))}–{_r1(a.get('max_temp'))}", T("a klíma határai: ezen kívül nem állítható, a határon a HC szünetet tart",
@@ -505,18 +524,18 @@ async def ws_derive(hass: HomeAssistant, connection, msg) -> None:
             add(CONF_ENERGY_FACTOR, round(BOILER_EFFICIENCY / 3.6, 3), T("energia MJ-ban: ÷ 3,6 × hatásfok", "energy in MJ: ÷ 3.6 × efficiency"))
         elif unit == "gj":
             add(CONF_ENERGY_FACTOR, round(BOILER_EFFICIENCY * 1000 / 3.6, 1), T("energia GJ-ban: × 277,8 × hatásfok", "energy in GJ: × 277.8 × efficiency"))
-    if control in ("tpi", "pid", "curve") and source in ("onoff_boiler", "modulating_boiler", "heat_pump", "electric_boiler"):
+    if (drive(control).pwm_cycle or drive(control).flow) and source in ("onoff_boiler", "modulating_boiler", "heat_pump", "electric_boiler"):
         # a whole-house source: its output turns the learned heat need into a base demand (a room heater has none)
         add("boiler_power_kw", base.boiler_power_kw or 0.0, T("a kazán hasznos teljesítménye (adattábla); 0 = a hőigényből számolt alapigény ki",
             "the boiler's output (nameplate); 0 = no heat-need feed-forward"), "kW")
-    targets = {"target_home": 21.0, "target_night": 19.0, "target_away": 17.0} if control != "ac" else \
+    targets = {"target_home": 21.0, "target_night": 19.0, "target_away": 17.0} if not drive(control).exact_mode else \
         {"target_home": 21.0, "target_night": 19.0, "target_away": 16.0}
     for k, v in targets.items():
         add(k, v, T("kezdő cél, a presetek a beállításokban finomíthatók", "starting target; presets can be refined in the options"), "°C")
     add("night_start", "22:00:00", T("éjszakai cél kezdete", "night target from"))
     add("night_end", "06:00:00", T("éjszakai cél vége", "night target until"))
     rooms = []
-    if control in ("tpi", "pid", "trv") and ent.get(CONF_INDOOR):
+    if (drive(control).pwm_cycle or not drive(control).switches) and ent.get(CONF_INDOOR):
         rooms = suggest_room_sensors(hass, {CONF_INDOOR: ent.get(CONF_INDOOR), CONF_OUTDOOR: ent.get(CONF_OUTDOOR)})
     c = cell(system, source)
     connection.send_result(msg["id"], {"items": items, "rooms": rooms,
@@ -535,6 +554,9 @@ async def ws_derive(hass: HomeAssistant, connection, msg) -> None:
     vol.Optional("leading_room"): vol.Any(vol.All(str, vol.Length(max=wc.MAX_NAME)), None),
     vol.Optional("home_name"): vol.Any(vol.All(str, vol.Length(max=wc.MAX_NAME)), None),  # 0.46.0: the house drawing
     vol.Optional("start_active", default=False): bool,  # 0.45.0: a new instance may start live (confirmed in the panel)
+    # 0.110.0 (M6c): a new instance drawn on the System tab – its house (the host's entry id) and always shadow mode
+    vol.Optional("house_link"): vol.Any(vol.All(str, vol.Length(max=64)), None),
+    vol.Optional("from_drawing", default=False): bool,
 })
 @websocket_api.async_response
 async def ws_apply(hass: HomeAssistant, connection, msg) -> None:
@@ -556,7 +578,7 @@ async def ws_apply(hass: HomeAssistant, connection, msg) -> None:
                                         float(sets.get("min_on_s", 300)), float(sets.get("min_off_s", 300)))
     except (TypeError, ValueError):
         pass
-    if not ents.get(CONF_INDOOR) and not (control in ("tpi", "pid", "onoff") and ents.get(CONF_DEMAND)):
+    if not ents.get(CONF_INDOOR) and not (drive(control).relay and ents.get(CONF_DEMAND)):
         # 0.38.0: a relay control may take its demand from a wired wall thermostat instead
         connection.send_error(msg["id"], "missing_indoor", "an indoor thermometer (or a wall thermostat contact) is required")
         return
@@ -565,10 +587,10 @@ async def ws_apply(hass: HomeAssistant, connection, msg) -> None:
     if not ents.get(need):
         connection.send_error(msg["id"], "missing_device", f"{need} is required")
         return
-    if electric_floor(system, source) and control in ("tpi", "pid") and not ents.get(CONF_FLOOR):
+    if electric_floor(system, source) and drive(control).pwm_cycle and not ents.get(CONF_FLOOR):
         connection.send_error(msg["id"], "missing_floor", "an electric floor needs a floor temperature sensor")
         return
-    if control == "trv":  # 0.81.0: TRV heads only – at least one room with a head, or nothing would heat
+    if not drive(control).switches:  # 0.81.0: TRV heads only – at least one room with a head, or nothing would heat
         from .core.room_model import parse_rooms
         try:
             heads = any(s.trvs for s in parse_rooms(msg.get("rooms") or []))
@@ -615,9 +637,8 @@ async def ws_apply(hass: HomeAssistant, connection, msg) -> None:
         if merged.get(CONF_MODE, MODE_SHADOW) != MODE_SHADOW:
             # 0.92.0 (audit HC-088): a live instance changed here stays live only when the go-live checklist still
             # passes with the new devices and settings
-            from .readiness import static_check
             try:
-                ready = static_check(hass, merged, entry_id=entry.entry_id)
+                ready = _static_check(hass)(hass, merged, entry_id=entry.entry_id)
             except Exception:  # fail closed
                 _LOGGER.exception("The go-live checklist failed")
                 connection.send_error(msg["id"], "readiness_failed", "the go-live checklist could not run")
@@ -640,12 +661,17 @@ async def ws_apply(hass: HomeAssistant, connection, msg) -> None:
     if ents.get(CONF_EXTERNAL) in excluded_climates(hass):
         connection.send_error(msg["id"], "climate_taken", "an HC thermostat, or driven by another HC instance")
         return
-    mode = MODE_ACTIVE if msg.get("start_active") else MODE_SHADOW
+    mode = MODE_ACTIVE if msg.get("start_active") and not msg.get("from_drawing") else MODE_SHADOW
     data = {"name": name, CONF_ROLE: "standalone", CONF_HEAT_SOURCE: source, CONF_SYSTEM: system,
             CONF_CONTROL: control, **ents, **sets, **(trv or {}), CONF_MODE: mode}
-    from .readiness import static_check  # 0.83.0: the go-live checklist, from the settings alone
-    try:
-        ready = static_check(hass, data)
+    if (link := msg.get("house_link")):  # 0.110.0 (M6c): core/house.py rule 2 – the drawn house, not a guess
+        host = hass.config_entries.async_get_entry(link)
+        if host is None or host.domain != DOMAIN:
+            connection.send_error(msg["id"], "invalid_value", "house_link: no such HC instance")
+            return
+        data[CONF_HOUSE_LINK] = link
+    try:  # 0.83.0: the go-live checklist, from the settings alone
+        ready = _static_check(hass)(hass, data)
     except Exception:  # 0.92.0 (audit HC-034): fail closed – a new instance starting live needs a checklist that runs
         _LOGGER.exception("The go-live checklist failed")
         ready = None
@@ -656,7 +682,7 @@ async def ws_apply(hass: HomeAssistant, connection, msg) -> None:
         blockers = "; ".join(i["title"] for i in ready["items"] if i["level"] == "block")
         connection.send_error(msg["id"], "not_ready", blockers)
         return
-    if control == "curve":
+    if drive(control).flow:
         data = {**default_curve(system, source), **data}
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "wizard"}, data=data)
     entry_id = getattr(result.get("result"), "entry_id", None)

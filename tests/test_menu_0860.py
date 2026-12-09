@@ -36,7 +36,7 @@ class _Coord:
                 "shadow": True, "note": "Árnyék mód: ezt tenné, de nem kapcsol."}
 
 
-def test_the_menu_by_task_with_a_status_line(monkeypatch):
+def test_the_menu_by_task_with_a_status_line(monkeypatch, hc_set_up):
     async def ready(hass, entry, lang=None, conf=None):
         return {"ready": True, "head": "Élesíthető, 1 figyelmeztetéssel", "items": [{"id": "short_shadow", "level": "warn",
                 "title": "Csak 3 órája fut árnyék módban (javasolt: 24 óra)", "fix": "Nézd át az árnyék döntéseket"}]}
@@ -68,7 +68,7 @@ def test_the_other_roles_keep_their_own_forms():
         assert kind == "form" and kw["step_id"] == role
 
 
-def test_the_check_page_is_read_only_and_goes_back(monkeypatch):
+def test_the_check_page_is_read_only_and_goes_back(monkeypatch, hc_set_up):
     async def ready(hass, entry, lang=None, conf=None):
         return {"ready": False, "head": "Még nem élesíthető: 1 akadály", "items": [
             {"id": "entity_unavailable", "level": "block", "title": "Benti hőmérő nem elérhető: sensor.living",

@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from core.floor import FLOOR_LIMITS, floor_limit, temper_offset
+from core.emitter_profiles import floor_limit_from, floor_limit_of, temper_offset_of  # 0.104.0 (M2c)
 from core.matrix import default_timing, floor_system, source_defaults
 from core.model import HcConfig, Inputs, Reading, Reason
 from core.supervisor import Supervisor
@@ -36,11 +37,11 @@ def test_override_electric_default_and_none():
 
 def test_config_properties():
     c = HcConfig(floor_covering="laminate", floor_probe="screed")
-    assert c.floor_limit == 33.0 and c.floor_limit_from == "covering"
+    assert floor_limit_of(c) == 33.0 and floor_limit_from(c) == "covering"
     c = HcConfig.from_mapping({**source_defaults("floor_single", "electric_heater"), "floor_max": 0.0})
-    assert c.floor_limit == 27.0 and c.floor_limit_from == "electric"
+    assert floor_limit_of(c) == 27.0 and floor_limit_from(c) == "electric"
     c = HcConfig.from_mapping({**source_defaults("floor_single", "onoff_boiler")})  # a stored-less old water floor
-    assert c.floor_limit == 29.0 and c.floor_limit_from == "manual"  # source default kept: no change
+    assert floor_limit_of(c) == 29.0 and floor_limit_from(c) == "manual"  # source default kept: no change
 
 
 def test_offset_by_covering():
@@ -49,7 +50,7 @@ def test_offset_by_covering():
         assert temper_offset(0.0, cover) == 3.0
     assert temper_offset(0.0, "") == 2.0 and temper_offset(0.0, "none") == 2.0
     assert temper_offset(1.5, "carpet") == 1.5
-    assert HcConfig(floor_covering="wood").temper_offset == 3.0
+    assert temper_offset_of(HcConfig(floor_covering="wood")) == 3.0
 
 
 def test_supervisor_uses_the_effective_limit():

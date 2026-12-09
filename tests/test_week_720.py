@@ -111,4 +111,4 @@ def test_panel_editor_and_command():
     panel = (BASE / "www" / "hc-info-panel.js").read_text()
     for s in ("_wkModal", "_wkButton", "hc_thermostat/week_set", "const WK", "elementFromPoint", "if (this._wk) return;"):
         assert s in panel
-    assert "ws_week_set" in (BASE / "wizard.py").read_text()
+    assert "ws_week_set" in (BASE / "__init__.py").read_text()  # 0.108.0 (M6a): the entry point registers it

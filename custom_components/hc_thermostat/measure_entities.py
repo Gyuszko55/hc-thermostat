@@ -14,6 +14,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
+from .core.drives import drive  # 0.104.0 (M2b)
 from .const import (CONF_ACTUATOR, CONF_FLAME, CONF_FLOW_TEMP, CONF_HEAT_ENERGY, CONF_HEAT_OUTPUT, CONF_HUMIDITY,
                     CONF_REFERENCE, CONF_RETURN, DOMAIN)
 from .core.room_model import slugify
@@ -24,7 +25,7 @@ _RISK_WORD = {"hu": "Penész-kockázat", "en": "Mould risk"}
 
 
 def counted(c) -> bool:
-    return c.cfg.control not in ("external", "ac", "trv") and any(c.conf.get(k) for k in (CONF_ACTUATOR, CONF_FLAME, CONF_REFERENCE))
+    return drive(c.cfg.control).own_demand and any(c.conf.get(k) for k in (CONF_ACTUATOR, CONF_FLAME, CONF_REFERENCE))
 
 
 def measure_sensors(hass, entry, c) -> list:

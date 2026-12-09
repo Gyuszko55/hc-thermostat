@@ -102,6 +102,7 @@ const T = {
     start_active_on: "Élesen indul – azonnal kapcsol.",
     start_active_trv: "Élesen indul: a HC azonnal állítja a szelepfejeket (csak ha semmi más nem vezérli ugyanazokat a fejeket)",
     start_active_on_trv: "Élesen indul – azonnal állítja a fejeket.", name_taken: "Már van ilyen nevű példány.",
+    from_drawing: "A Rendszer rajzáról: a hőforrás, a rendszer, a név, a ház és – ha van – a helyiség hőmérője előre kitöltve. A kimenetet neked kell kiválasztanod; a példány árnyék módban indul.",
     summary_edit: "A meglévő példány beállításai frissülnek; az üzemmódja (éles/árnyék) nem változik. A példány újratöltődik.",
     ready_hint: "Árnyék módban fut. Élesítés előtt a HC info panel „Élesíthető?” blokkja mutatja, mi hiányzik még – a próbafutással együtt.",
     done_new: "Elkészült az új példány.", done_edit: "A példány beállításai frissültek.", open_integration: "Megnyitás a beállításokban",
@@ -205,6 +206,7 @@ const T = {
     start_active_on: "Starts live – switches at once.",
     start_active_trv: "Start live: HC sets the TRV heads at once (only when nothing else controls the same heads)",
     start_active_on_trv: "Starts live – sets the heads at once.", name_taken: "An instance with this name exists already.",
+    from_drawing: "From the System drawing: the heat source, the system, the name, the house and – when there is one – the room's thermometer are filled in. Pick the output yourself; the instance starts in shadow mode.",
     summary_edit: "The instance's settings are updated; its mode (live/shadow) stays. The instance reloads.",
     ready_hint: "It runs in shadow mode. Before going live, the HC info panel's \"Ready to go live?\" block shows what is still missing – with the shadow run.",
     done_new: "The new instance is ready.", done_edit: "The instance's settings are updated.", open_integration: "Open in settings",
@@ -214,7 +216,7 @@ const T = {
   },
 };
 // 0.45.0: every name, title or server text goes into the HTML through esc()
-const esc = (x) => String(x ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const { esc } = await import(new URL(`./hc-common.js${new URL(import.meta.url).search}`, import.meta.url).href);  // 0.106.0: shared (hc-common.js)
 const SOURCE_ICON = { onoff_boiler: "mdi:fire", modulating_boiler: "mdi:fire-circle", heat_pump: "mdi:heat-pump", electric_boiler: "mdi:water-boiler",
   air_conditioner: "mdi:air-conditioner", electric_heater: "mdi:radiator", storage_heater: "mdi:heat-wave", district_heating: "mdi:city", external_heat: "mdi:valve", pellet_boiler: "mdi:fire" };
 const SETTING_KEYS = ["cycle_s", "min_on_s", "min_off_s", "keep_alive_s", "power_idle_w", "power_burn_w", "boiler_power_kw", "energy_factor",
@@ -255,6 +257,18 @@ const SYSP = import(new URL(`./hc-system-setup.js${new URL(import.meta.url).sear
   console.warn("HC setup: buffer system path not loaded", e); return null;
 });
 
+// 0.95.0: the home setup (areas, devices, rooms)
+let HOME = null;
+const HOMEP = import(new URL(`./hc-home-setup.js${new URL(import.meta.url).search}`, import.meta.url).href).then((m) => { HOME = m; return m; }).catch((e) => {
+  console.warn("HC setup: home setup not loaded", e); return null;
+});
+
+// 0.103.0 (M1): the system view (the system model, read only)
+let SV = null;
+const SVP = import(new URL(`./hc-system-view.js${new URL(import.meta.url).search}`, import.meta.url).href).then((m) => { SV = m; return m; }).catch((e) => {
+  console.warn("HC setup: system view not loaded", e); return null;
+});
+
 class HcWizardPanel extends HTMLElement {
   constructor() {
     super();
@@ -286,7 +300,38 @@ class HcWizardPanel extends HTMLElement {
     }
     await this._ensureForm();
     await SYSP;
+    await HOMEP;
+    await SVP;
+    await this._loadHomes();
     this._render();
+  }
+  // ---------- 0.95.0: the home setup ----------
+  async _loadHomes() {
+    try { this._homes = await this._hass.callWS({ type: "hc_thermostat/home/list" }); } catch (e) { this._homes = []; }
+  }
+  _openHome(opts) {
+    if (!HOME) return;
+    this._home = new HOME.HomeSetup(this, opts); this._homeMode = true; this._render(); this._home.load();
+  }
+  async _closeHome(refresh) {
+    this._homeMode = false; this._home = null;
+    if (refresh) {
+      try { this._start = await this._hass.callWS({ type: "hc_thermostat/wizard/start" }); } catch (e) { /* the old list stays */ }
+      await this._loadHomes();
+      this._status = {}; this._statusAsked = false;
+    }
+    this._render();
+  }
+  _homeTile(host) {
+    if (!HOME) return "";
+    const H = HOME.HOME_TXT[this._hu ? "hu" : "en"];
+    return `<button class="opt" data-homeedit="${esc(host)}"><ha-icon icon="mdi:floor-plan"></ha-icon><b>${esc(H.edit_title)}</b><small>${esc(H.tile_edit_hint)}</small></button>`;
+  }
+  _planTiles() {
+    if (!HOME) return "";
+    const H = HOME.HOME_TXT[this._hu ? "hu" : "en"], ids = new Set((this._start?.entries || []).map((e) => e.entry_id));
+    return (this._homes || []).filter((p) => !p.host || !ids.has(p.host)).map((p) => `<button class="opt inst" data-plan="${esc(p.id)}"><span class="mode">${esc(H.no_instance)}</span>
+      <ha-icon icon="mdi:home-plus-outline"></ha-icon><b>${esc(p.name)}</b><small>${esc(this._fill(H.plan_tile, { h: p.heated, u: p.unheated, a: p.floor_area_m2 ? ` · ${String(p.floor_area_m2).replace(".", this._hu ? "," : ".")} m²` : "" }))}</small></button>`).join("");
   }
   async _ensureForm() {
     if (customElements.get("ha-form")) return;
@@ -577,7 +622,8 @@ class HcWizardPanel extends HTMLElement {
         ? { rooms: s.multi ? s.roomList : [], leading_room: s.multi ? s.leading || null : null, home_name: s.home_name || "" } : {};
       const res = await this._hass.callWS({ type: "hc_thermostat/wizard/apply", entry_id: s.entry_id, name: s.name,
         heat_source: s.heat_source, system: s.system, control: s.control, entities: ents, settings: s.settings, ...rooms,
-        ...(s.entry_id ? {} : { start_active: !!s.start_active }) });
+        ...(s.entry_id ? {} : { start_active: !!s.start_active && !s.from_drawing }),
+        ...(!s.entry_id && s.house_link ? { house_link: s.house_link, from_drawing: true } : {}) });  // 0.110.0 (M6c)
       this._done = res;
     } catch (e) {
       if (e?.code === "name_taken") { this._step = 3; this._error = null; this._saving = false; this._render(); return; }
@@ -679,12 +725,15 @@ class HcWizardPanel extends HTMLElement {
       .crumb { display:flex; gap:8px; align-items:center; flex-wrap:wrap; } .crumb a { color: var(--primary-color); cursor:pointer; text-decoration:none; }
       .status { color: var(--secondary-text-color); } .fdesc { min-width:0; } .fbtn { display:flex; justify-content:flex-end; gap:10px; flex-wrap:wrap; }
       @media (max-width: 520px) { td.k { width:auto; } .sum > div > span:first-child { min-width:0; width:100%; } }
-      @media (prefers-reduced-motion: reduce) { * { transition:none !important; } }`;
-    const head = `<div class="bar"><ha-menu-button></ha-menu-button><span>${t.title}</span></div>`;
+      @media (prefers-reduced-motion: reduce) { * { transition:none !important; } }${HOME ? HOME.HOME_CSS : ""}${SV ? SV.VIEW_CSS : ""}`;
+    // 0.106.0: inside the HC panel (a tab) the panel's own bar is the header
+    const head = this.hasAttribute("embedded") ? "" : `<div class="bar"><ha-menu-button></ha-menu-button><span>${t.title}</span></div>`;
     let body = "";
     if (this._error && !this._start) body = `<p class="err">${esc(this._error)}</p>`;
     else if (!this._start) body = `<p class="hint">…</p>`;
+    else if (this._homeMode && this._home) body = `<div id="homeroot" style="display:grid;gap:18px">${this._home.html()}</div>`;
     else if (this._sysMode && this._sys) body = `<div id="sysroot" style="display:grid;gap:18px">${this._sys.html()}</div>`;
+    else if (this._svMode && this._sv) body = `<div id="svroot" style="display:grid;gap:18px">${this._sv.html()}</div>`;
     else if (this._done) body = this._renderDone();
     else if (this._view === "inst") body = this._renderInst();
     else if (this._view === "house") body = this._renderHouse();
@@ -695,7 +744,9 @@ class HcWizardPanel extends HTMLElement {
     this.shadowRoot.innerHTML = `<style>${css}</style>${head}<div class="wrap body">${body}</div>`;
     const mb = this.shadowRoot.querySelector("ha-menu-button");
     if (mb) { mb.hass = this._hass; mb.narrow = this._narrow; }
+    if (this._homeMode && this._home) { this._home.bind(this.shadowRoot); return; }
     if (this._sysMode && this._sys) { this._sys.bind(this.shadowRoot); return; }
+    if (this._svMode && this._sv) { this._sv.bind(this.shadowRoot); return; }
     this._bind();
     this._bindHome();
   }
@@ -720,8 +771,10 @@ class HcWizardPanel extends HTMLElement {
     const tiles = [...groups.entries()].map(([host, ms]) => (ms.length > 1 ? this._houseTile(host, ms) : tile(ms[0]))).join("");
     return `<h1>${esc(t.title)}</h1><div class="grid">
       <button class="opt" id="wiz-new"><ha-icon icon="mdi:plus-circle-outline"></ha-icon><b>${t.new_inst}</b><small>${t.new_hint}</small></button>
+      ${HOME ? `<button class="opt" id="home-new"><ha-icon icon="mdi:home-plus-outline"></ha-icon><b>${esc(HOME.HOME_TXT[L].tile_new)}</b><small>${esc(HOME.HOME_TXT[L].tile_new_hint)}</small></button>` : ""}
       ${SYS ? `<button class="opt" id="sysopen"><ha-icon icon="mdi:water-boiler"></ha-icon><b>${esc(SYS.SYS_TXT[L].title)}</b><small>${esc(SYS.SYS_TXT[L].hint)}</small></button>` : ""}
-      </div><h1 style="font-size:18px">${esc(h.homes)}</h1><div class="grid">${tiles}</div>`;
+      ${SV ? `<button class="opt" id="svopen"><ha-icon icon="mdi:sitemap-outline"></ha-icon><b>${esc(SV.VIEW_TXT[L].tile)}</b><small>${esc(SV.VIEW_TXT[L].tile_hint)}</small></button>` : ""}
+      </div><h1 style="font-size:18px">${esc(h.homes)}</h1><div class="grid">${tiles}${this._planTiles()}</div>`;
   }
   _tileOf(e) {
     const t = this._t, h = t.hm;
@@ -772,10 +825,11 @@ class HcWizardPanel extends HTMLElement {
     const tasks = [
       rooms.some((e) => e.role !== "lite") ? `<button class="opt" id="htargets"><ha-icon icon="mdi:thermometer"></ha-icon><b>${esc(h.targets_all)}</b><small>${esc(h.targets_all_hint)}</small></button>` : "",
       tank && SYS ? `<button class="opt" id="sysedit" data-buffer="${esc(tank.entry_id)}"><ha-icon icon="mdi:water-boiler"></ha-icon><b>${esc(h.sys_edit)}</b><small>${esc(h.sys_edit_hint)}</small></button>` : "",
+      this._homeTile(host),
       !tank && hostE && hostE.role === "standalone" ? `<button class="opt" id="wiz-house" data-host="${esc(host)}"><ha-icon icon="mdi:auto-fix"></ha-icon><b>${esc(h.wizard)} – ${esc(hostE.title)}</b><small>${esc(h.wizard_hint)}</small></button>` : "",
     ].join("");
     return crumb + `<h1>${esc(name)}</h1><p class="hint">${esc(this._fill(h.house_n, { n: ms.length }))}</p>
-      <div class="nav" style="justify-content:flex-start"><a class="btn ghost" href="/hc-info">${esc(h.info)}</a></div>
+      <div class="nav" style="justify-content:flex-start"><a class="btn ghost" href="/hc#home">${esc(h.info)}</a></div>
       <h1 style="font-size:18px">${esc(h.tasks)}</h1><div class="grid">${tasks}</div>
       <h1 style="font-size:18px">${esc(h.rooms_h)}</h1><div class="grid">${rooms.map((e) => this._tileOf(e)).join("")}</div>
       ${others.length ? `<h1 style="font-size:18px">${esc(h.sources_h)}</h1><div class="grid">${others.map((e) => this._tileOf(e)).join("")}</div>` : ""}`;
@@ -854,6 +908,27 @@ class HcWizardPanel extends HTMLElement {
     this._ht.msg = this._fill(h.saved_n, { n: ok }) + (bad.length ? ` ${h.save_err} ${bad.join(", ")}` : "");
     this._ht.err = bad.length > 0;
     this._render();
+  }
+  // 0.110.0 (M6c): a new instance drawn on the System tab – the wizard (or the buffer system setup for a zone), filled
+  // from the drawing (core/system_draft.py). Nothing is saved until the wizard's own save.
+  async openDraft(d) {
+    for (let i = 0; i < 50 && !this._start; i++) await new Promise((r) => setTimeout(r, 200));
+    if (!this._start || !d) return;
+    this._svMode = false; this._homeMode = false; this._home = null; this._done = null; this._error = null;
+    if (d.kind === "zone") {
+      await this._openSysEdit(d.tank);
+      if (this._sysMode && this._sys) {
+        this._sys.s.rooms.push({ name: d.room || "", rad: !!d.rad, floor: !!d.floor });
+        this._sys.s.step = 2; this._render();
+      }
+      return;
+    }
+    this._sysMode = false; this._view = "wizard";
+    this._pickEntry(null);
+    const s = this._s;
+    Object.assign(s, { name: d.name || s.name, heat_source: d.heat_source, system: d.system, control: null,
+      entities: { ...s.entities, ...(d.entities || {}) }, house_link: d.house_link || null, from_drawing: true, start_active: false });
+    this._step = 1; this._render();
   }
   async _openSysEdit(tank) {
     try {
@@ -937,8 +1012,9 @@ class HcWizardPanel extends HTMLElement {
     if (!this._tiles) return crumb + `<p class="hint">${esc(h.loading)}</p>`;
     const status = this._instStatus ? `<div class="card status"><ha-markdown breaks id="istatus"></ha-markdown></div>` : "";
     const wiz = e && e.role === "standalone" ? `<button class="opt" id="wiz-edit"><ha-icon icon="mdi:auto-fix"></ha-icon><b>${esc(h.wizard)}</b><small>${esc(h.wizard_hint)}</small></button>` : "";
-    return crumb + `<h1>${esc(e?.title || "")}</h1>${status}<div class="nav" style="justify-content:flex-start"><a class="btn ghost" href="/hc-info">${esc(h.info)}</a></div>
-      <h1 style="font-size:18px">${esc(h.tasks)}</h1><div class="grid">${this._tiles.map((k) => `<button class="opt" data-tile="${esc(k)}"><b>${esc(R[base + k] || k)}</b></button>`).join("")}${wiz}</div>`;
+    const homeT = e && (e.role === "standalone" || e.role === "zone") && this._members(e.house || e.entry_id).length < 2 ? this._homeTile(e.house || e.entry_id) : "";
+    return crumb + `<h1>${esc(e?.title || "")}</h1>${status}<div class="nav" style="justify-content:flex-start"><a class="btn ghost" href="/hc#home">${esc(h.info)}</a></div>
+      <h1 style="font-size:18px">${esc(h.tasks)}</h1><div class="grid">${this._tiles.map((k) => `<button class="opt" data-tile="${esc(k)}"><b>${esc(R[base + k] || k)}</b></button>`).join("")}${wiz}${homeT}</div>`;
   }
   _renderFlow() {
     const t = this._t, h = t.hm, f = this._flow || {}, e = this._entry(this._inst), R = this._R || {};
@@ -995,12 +1071,16 @@ class HcWizardPanel extends HTMLElement {
   }
   _bindHome() {
     const r = this.shadowRoot;
+    r.getElementById("svopen")?.addEventListener("click", () => { this._sv = new SV.SystemView(this); this._svMode = true; this._render(); this._sv.load(); });
     r.querySelectorAll("[data-inst]").forEach((b) => b.addEventListener("click", () => {
       const e = this._entry(b.dataset.inst);
       if (this._view === "home") this._house = e && this._members(e.house || e.entry_id).length > 1 ? e.house : null;
       this._openInst(b.dataset.inst);
     }));
     r.querySelectorAll("[data-house]").forEach((b) => b.addEventListener("click", () => this._openHouse(b.dataset.house)));
+    r.getElementById("home-new")?.addEventListener("click", () => this._openHome({}));  // 0.95.0
+    r.querySelectorAll("[data-homeedit]").forEach((b) => b.addEventListener("click", () => this._openHome({ host: b.dataset.homeedit })));
+    r.querySelectorAll("[data-plan]").forEach((b) => b.addEventListener("click", () => this._openHome({ id: b.dataset.plan })));
     const toHouse = () => { if (this._flow?.flow_id && this._flow.type === "form") this._flowDrop(this._flow.flow_id); this._flow = null; this._openHouse(this._house); };
     r.getElementById("tohouse")?.addEventListener("click", toHouse);
     r.getElementById("tohouse2")?.addEventListener("click", toHouse);
@@ -1033,7 +1113,8 @@ class HcWizardPanel extends HTMLElement {
   }
   _renderStep() {
     const t = this._t, s = this._s, st = this._start;
-    const top = this._stepsBar() + `<h1>${t.steps[this._step]}</h1>`;
+    const top = this._stepsBar() + `<h1>${t.steps[this._step]}</h1>`
+      + (s.from_drawing && this._step > 0 ? `<div class="card"><p class="muted small" style="margin:0">${esc(t.from_drawing)}</p></div>` : "");
     if (this._step === 0) {
       const entries = (st.entries || []).filter((e) => e.role === "standalone");
       return top + `<div class="grid">
@@ -1094,7 +1175,7 @@ class HcWizardPanel extends HTMLElement {
       const u = typeof v === "boolean" || typeof v === "string" ? "" : unitOf(k);
       return line(this._keyLabel(k), `${shown(k, v)}${u ? " " + u : ""}`);
     }).join("");
-    const live = s.entry_id ? "" : `<label class="chk live"><input type="checkbox" id="start_active" ${s.start_active ? "checked" : ""}>${esc(s.control === "trv" ? t.start_active_trv : t.start_active)}</label>`;
+    const live = s.entry_id || s.from_drawing ? "" : `<label class="chk live"><input type="checkbox" id="start_active" ${s.start_active ? "checked" : ""}>${esc(s.control === "trv" ? t.start_active_trv : t.start_active)}</label>`;
     return top + `<div class="card sum">
       ${line(t.fields.name, s.name || "–")}${line(t.steps[1], t.sources[s.heat_source][0])}${line(t.steps[2], `${t.systems[s.system]} · ${t.controls[s.control][0]}`)}
       ${m ? line("", `<span class="badge ${esc(m.status)}">${t.status[m.status]}</span> ${esc(m.text)}`, true) : ""}${ents}${sets}

@@ -13,7 +13,8 @@ from homeassistant.util import dt as dt_util
 import voluptuous as vol
 from homeassistant.components import websocket_api
 
-from .ai_report import _history, _series
+from .core.drives import drive  # 0.104.0 (M2b)
+from .recorder_read import history as _history, series as _series  # 0.108.0 (M6a): not from the AI report
 from .const import DOMAIN
 from .core import day_report as dr
 
@@ -75,7 +76,7 @@ async def async_stats(hass, entry, conf: dict) -> dict | None:
     end = dt_util.now()
     start = end - timedelta(days=DAYS)
     climate = _thermostat(hass, entry)
-    actuator = conf.get("actuator_entity") if (conf.get("control") or "tpi") in ("tpi", "pid", "onoff") else None
+    actuator = conf.get("actuator_entity") if drive(conf.get("control") or "tpi").relay else None
     indoor = conf.get("indoor_entity")
     ids = [e for e in (climate, actuator, indoor) if isinstance(e, str)]
     data = await _history(hass, ids, start, end)

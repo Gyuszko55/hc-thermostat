@@ -3,6 +3,7 @@
 from datetime import datetime, timedelta, timezone
 
 from core.floor import temper_offset
+from core.emitter_profiles import temper_offset_of  # 0.104.0 (M2c)
 from core.matrix import default_timing, floor_system, source_defaults
 from core.messages import explain
 from core.model import HcConfig, Inputs, Presence, Reading, Reason
@@ -29,7 +30,7 @@ def step(sup, minute, indoor=21.5, floor=22.0, outdoor=5.0, **kw):
 
 def test_default_offset_and_floor_system():
     assert temper_offset(0.0) == 2.0 and temper_offset(3.5) == 3.5
-    assert HcConfig().temper_offset == 2.0
+    assert temper_offset_of(HcConfig()) == 2.0
     assert floor_system("floor_single") and floor_system("floor_zones") and not floor_system("radiator_single")
     assert not HcConfig().floor_temper  # opt-in
 

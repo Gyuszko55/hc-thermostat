@@ -65,12 +65,8 @@ class HcAiReportNow(HcEntity, ButtonEntity):
         super().__init__(coordinator, "ai_report_now")
 
     async def async_press(self) -> None:
-        from homeassistant.exceptions import HomeAssistantError
-        from .ai_report import AiLimited
-        try:
-            await self.coordinator.ai.async_run(manual=True)  # 0.78.2: rate limited
-        except AiLimited as err:
-            raise HomeAssistantError(str(err)) from err
+        # 0.78.2: rate limited – the refusal is a HomeAssistantError (0.106.0: raised as it is, the same message)
+        await self.coordinator.ai.async_run(manual=True)
         self.coordinator.async_update_listeners()
 
 

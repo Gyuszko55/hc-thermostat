@@ -146,11 +146,17 @@ def test_house_facts_and_the_house_keys_of_the_info(monkeypatch):
                                                                                 rm.RoomSpec(key="k", name="K", area="konyha")], "n")))
     ac = SimpleNamespace(entry_id="a", title="Klíma", data={"role": "standalone", "indoor_entity": "sensor.t"}, options={},
                          runtime_data=SimpleNamespace())
-    f = info.house_facts(None, boiler)
+    sh = importlib.import_module("hc_thermostat.system_ha")  # 0.106.0: the designer works the house out
+    f = sh.house_facts(None, boiler)
     assert f.rooms == (("n", "nappali"), ("k", "konyha")) and f.leading_area == "nappali" and f.zone_area == "terasz"
-    assert info.house_facts(None, ac).leading_area == "terasz"
-    monkeypatch.setattr(info, "_loaded", lambda hass: [boiler, ac])
-    links = info.house_links(None)
+    assert sh.house_facts(None, ac).leading_area == "terasz"
+    monkeypatch.setattr(sh, "_loaded", lambda hass: [boiler, ac])
+    links = sh.house_links(None)
+    # the display asks for it through the providers
+    from hc_thermostat.providers import offer
+    hass = SimpleNamespace(data={})
+    offer(hass, "house_links", sh.house_links)
+    assert info.house_links(hass) == links and info.house_links(SimpleNamespace(data={})) == {}
     assert info._house_brief(links, "a") == {"house": "b", "house_area": "terasz", "house_room": None, "house_why": "area",
                                              "house_members": []}
     assert info._house_brief(links, "b") == {"house": None, "house_members": ["a"]}
@@ -158,8 +164,9 @@ def test_house_facts_and_the_house_keys_of_the_info(monkeypatch):
 
 
 def test_house_links_never_raise(monkeypatch):
-    monkeypatch.setattr(info, "_loaded", lambda hass: 1 / 0)
-    assert info.house_links(None) == {}
+    sh = importlib.import_module("hc_thermostat.system_ha")
+    monkeypatch.setattr(sh, "_loaded", lambda hass: 1 / 0)
+    assert sh.house_links(None) == {}
 
 
 # --- the setting ---------------------------------------------------------------------------------------------------

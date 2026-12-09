@@ -17,6 +17,8 @@ from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
+from .core.emitter_profiles import floor_limit_of  # 0.104.0 (M2c)
+from .core.drives import drive  # 0.104.0 (M2b)
 from .const import (CONF_ACTUATOR, CONF_BOILER, CONF_BUFFER_BOTTOM, CONF_BUFFER_LOWER, CONF_BUFFER_TOP,
                     CONF_BUFFER_UPPER, CONF_CIRCUIT_BUFFER, CONF_CIRCUIT_OUTPUT, CONF_CONTROL, CONF_EXTERNAL,
                     CONF_FLAME, CONF_FLOOR, CONF_FLOW, CONF_HEAT_ENABLE, CONF_HP_BUFFER, CONF_HP_DEMAND_OUT,
@@ -67,7 +69,7 @@ def outputs_of(conf: dict) -> list[tuple[str, str]]:
     elif role == "lite":
         keys = []
     else:
-        keys = ([] if control == "trv" else [CONF_ACTUATOR]) + [CONF_EXTERNAL, CONF_FLOW, CONF_HEAT_ENABLE]
+        keys = ([] if not drive(control).switches else [CONF_ACTUATOR]) + [CONF_EXTERNAL, CONF_FLOW, CONF_HEAT_ENABLE]
     out = [(k, e) for k in keys for e in _list(conf.get(k))]
     if role in ("standalone", "zone"):
         out += [("trv_heads", h) for h in _heads(conf)]
@@ -91,7 +93,7 @@ def inputs_of(conf: dict) -> list[tuple[str, str, str]]:
         add(CONF_OUTDOOR, "core" if role == "circuit" else "input")
     elif role in ("standalone", "zone"):
         add(CONF_INDOOR, "core")
-        add(CONF_OUTDOOR, "core" if control == "curve" else "input")
+        add(CONF_OUTDOOR, "core" if drive(control).flow else "input")
         out.extend(("room_sensors", e, "input") for e in _room_sensors(conf))
         for k in (CONF_FLOOR, CONF_WINDOWS, CONF_PRESENCE, CONF_FLAME):
             add(k, "input")
@@ -103,9 +105,9 @@ def missing_of(hass, conf: dict) -> list[str]:
     role, control = conf.get(CONF_ROLE, "standalone"), conf.get(CONF_CONTROL, "tpi")
     missing: list[str] = []
     if role in ("standalone", "zone"):
-        if not conf.get(CONF_INDOOR) and control not in ("external", "ac", "trv") and not _room_sensors(conf):
+        if not conf.get(CONF_INDOOR) and drive(control).own_demand and not _room_sensors(conf):
             missing.append(CONF_INDOOR)
-        if control == "curve" and not conf.get(CONF_OUTDOOR):
+        if drive(control).flow and not conf.get(CONF_OUTDOOR):
             missing.append(CONF_OUTDOOR)
         if not outputs_of(conf):
             missing.append("output")
@@ -194,14 +196,14 @@ def _settings(c, conf: dict) -> dict | None:
     cfg = getattr(c, "cfg", None)
     if cfg is None or not hasattr(cfg, "cycle_s"):
         return None
-    from .core.matrix import default_timing
+    from .core.defaults import default_timing  # 0.107.0: the defaults, not the designer
     g = lambda k: getattr(cfg, k, None)  # noqa: E731
-    return {"pwm": cfg.control in ("tpi", "pid"), "curve": cfg.control == "curve",
+    return {"pwm": drive(cfg.control).pwm_cycle, "curve": drive(cfg.control).flow,
             "rec": default_timing(conf.get("system") or "", conf.get("heat_source")),
             "cycle_s": g("cycle_s"), "min_on_s": g("min_on_s"), "min_off_s": g("min_off_s"),
             "floor": bool(g("floor_system")), "electric_floor": bool(g("floor_required")),
-            "floor_limit": cfg.floor_limit if g("floor_system") else None,
-            "heat_pump": bool(g("heat_pump")) and cfg.control in ("curve", "onoff"),
+            "floor_limit": floor_limit_of(cfg) if g("floor_system") else None,
+            "heat_pump": bool(g("heat_pump")) and drive(cfg.control).long_runs,
             "hp_min_on_s": g("hp_min_on_s"), "hp_min_off_s": g("hp_min_off_s"), "frost_temp": g("frost_temp"),
             "flow_max": g("flow_max"), "guard": bool(conf.get("guard_url")),
             "guard_every_s": g("guard_every_s"), "guard_ttl_s": g("guard_ttl_s")}

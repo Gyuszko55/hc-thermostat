@@ -7,7 +7,6 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Any, Mapping
 
-from .floor import floor_limit, temper_offset
 
 
 class Presence(StrEnum):
@@ -389,21 +388,8 @@ class HcConfig:
     return_max: float = 0.0
     return_hysteresis: float = 3.0  # many humidity sensors report only on a change
 
-    @property
-    def temper_offset(self) -> float:
-        """The floor tempering offset in effect (°C above the room target)."""
-        return temper_offset(self.floor_temper_offset, self.floor_covering)
-
-    @property
-    def floor_limit(self) -> float:
-        """The floor limit in effect: floor_max, else by the covering and the probe (0.37.0), else 27 °C electric /
-        29 °C water."""
-        return floor_limit(self.floor_max, self.floor_covering, self.floor_probe, self.floor_required)[0]
-
-    @property
-    def floor_limit_from(self) -> str:
-        """Where the floor limit comes from: manual | covering | electric | water."""
-        return floor_limit(self.floor_max, self.floor_covering, self.floor_probe, self.floor_required)[1]
+    # 0.104.0 (M2c): the floor limit in effect and the tempering offset are worked out by the heat emitter module
+    # (core/emitter_profiles.py floor_limit_of / floor_limit_from / temper_offset_of), no longer properties here.
 
     @classmethod
     def from_mapping(cls, data: Mapping[str, Any]) -> "HcConfig":

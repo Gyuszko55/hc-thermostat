@@ -11,6 +11,7 @@ restart and announced with the `hc_thermostat_ai_report` event.
 from __future__ import annotations
 
 from datetime import datetime, timedelta
+from homeassistant.exceptions import HomeAssistantError
 import json
 import logging
 
@@ -23,6 +24,7 @@ from .const import (CONF_BOILER_POWER, CONF_BOILER_PRICE, CONF_BOILER_PRICE_MANU
                     CONF_HEAT_ENERGY, CONF_HEAT_SOURCE, CONF_MODE, CONF_OTHER_PRICE, CONF_OTHER_PRICE_MANUAL,
                     CONF_OUTDOOR, CONF_ROLE, CONF_SYSTEM, DOMAIN, MODE_ACTIVE, MODE_SHADOW)
 from .core import day_report as dr
+from .recorder_read import history as _history, series as _series  # 0.108.0 (M6a): an input adapter now
 
 _LOGGER = logging.getLogger(__name__)
 CONF_AI_TASK = "ai_task_entity"
@@ -56,47 +58,15 @@ def day_bounds(now: datetime) -> tuple[datetime, datetime]:
     return today - timedelta(days=1), today
 
 
-async def _history(hass, entity_ids: list[str], start: datetime, end: datetime) -> dict:
-    if not entity_ids:
-        return {}
-    from homeassistant.components.recorder import get_instance, history
-
-    def fetch():
-        return history.get_significant_states(hass, start - timedelta(hours=6), end, entity_ids,
-                                              significant_changes_only=False, minimal_response=False,
-                                              no_attributes=False, include_start_time_state=True)
-    try:
-        return await get_instance(hass).async_add_executor_job(fetch) or {}
-    except Exception:  # no recorder, a purged day: the numbers that can be had
-        _LOGGER.debug("No history for the AI report", exc_info=True)
-        return {}
-
-
-def _series(states, kind: str) -> list:
-    out = []
-    for s in states or []:
-        t = getattr(s, "last_updated", None) or getattr(s, "last_changed", None)
-        v = s.state
-        if kind == "number":
-            v = _num(v)
-        elif kind == "on":
-            v = None if v in ("unavailable", "unknown") else v == "on"
-        elif kind == "climate":
-            a = s.attributes or {}
-            v = (s.state, _num(a.get("current_temperature")), _num(a.get("temperature")), a.get("hvac_action"),
-                 a.get("preset_mode"))
-        out.append((t, v))
-    return out
-
-
 def house_entries(hass, host_id: str) -> list:
     """The host instance first, then the members of its house (loaded ones only).
 
     0.78.5: when the host controls (active mode), only the members that control too are analysed – a shadow member
     (evaluation, a simulation) only computes and is not the live heating. With a shadow host (the house is still
     being evaluated) every member stays in."""
-    from .info import house_links
-    link = house_links(hass).get(host_id)
+    from .providers import ask  # 0.106.0: offered by the designer (system_ha.py), not imported from the display
+    fn = ask(hass, "house_links")
+    link = (fn(hass) if fn is not None else {}).get(host_id)
     ids = [host_id] + ([m for m in link.members if m != host_id] if link is not None and link.host == host_id else [])
     out = []
     for i in ids:
@@ -258,8 +228,11 @@ MANUAL_COOLDOWN_S = 900.0  # 0.78.2 (security review): a manual run at most ever
 MANUAL_PER_DAY = 6  # ... and at most this many a day – each one is a (paid) AI Task call and a day of history
 
 
-class AiLimited(Exception):
-    """0.78.2: a manual run refused by the rate limit; the message says when the next one may come."""
+class AiLimited(HomeAssistantError):
+    """0.78.2: a manual run refused by the rate limit; the message says when the next one may come.
+    0.106.0: a HomeAssistantError marked `rate_limited`, so the display (button, info panel) need not import it."""
+
+    rate_limited = True
 
 
 class AiReporter:

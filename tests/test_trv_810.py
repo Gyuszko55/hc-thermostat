@@ -41,16 +41,20 @@ def test_the_supervisor_switches_nothing():
 
 def test_no_relay_asked_anywhere():
     cf = (ROOT / "config_flow.py").read_text("utf-8")
-    assert 'elif self._data[CONF_CONTROL] != "trv":' in cf and 'elif new != "trv":' in cf
-    assert 'control in ("tpi", "pid", "trv")' in cf, "rooms allowed"
+    # 0.105.0 (M3): the setup asks the heat source driver (core/drives.py) – "trv" switches nothing
+    assert 'elif drive(self._data[CONF_CONTROL]).switches:' in cf and 'elif drive(new).switches:' in cf
+    assert '(drive(control).pwm_cycle or not drive(control).switches)' in cf, "rooms allowed"
     wz = (ROOT / "wizard.py").read_text("utf-8")
     assert '"trv": CONF_INDOOR' in wz and "missing_heads" in wz
-    assert wz.count('("tpi", "pid", "trv")') >= 4
+    assert wz.count('pwm_cycle or not drive(') >= 4
     assert 'trv: "indoor_entity"' in JS and '["tpi", "pid", "trv"].includes(this._s.control)' in JS
     assert 'c !== "external" && c !== "trv") sc.push(ent("return_temp_entity"' in JS, "no district return"
     assert 's.system === "radiator_trv" && ctl.includes("trv")' in JS
-    assert 'rooms_supported' in (ROOT / "climate.py").read_text() and '("tpi", "pid", "trv")' in (ROOT / "climate.py").read_text()
-    assert '("external", "ac", "trv")' in (ROOT / "sensor.py").read_text(), "no demand sensors"
+    # 0.104.0 (M2b): the control's abilities come from its driver (core/drives.py)
+    from core.drives import drive
+    assert not drive("trv").switches and not drive("trv").own_demand and drive("tpi").pwm_cycle
+    assert 'rooms_supported' in (ROOT / "climate.py").read_text() and '(d.pwm_cycle or not d.switches)' in (ROOT / "climate.py").read_text()
+    assert 'drive(c.cfg.control).own_demand' in (ROOT / "sensor.py").read_text(), "no demand sensors"
 
 
 def test_texts():
@@ -76,7 +80,7 @@ def test_rooms_step_starts_with_the_heads_and_no_boiler_sensors():
     assert 's.multi = s.roomList.length > 0 || s.control === "trv"' in JS
     assert "hint_trv:" in JS and 's.control === "trv" ? t.hint_trv : t.hint' in JS
     bs = (ROOT / "binary_sensor.py").read_text("utf-8")
-    assert '[HcFault(c)] if c.cfg.control == "trv"' in bs and '("external", "ac", "trv")' in bs
+    assert '[HcFault(c)] if not drive(c.cfg.control).switches' in bs and 'drive(c.cfg.control).own_demand' in bs
 
 
 def test_heat_type_of_district_heating_is_not_a_gas_boiler():

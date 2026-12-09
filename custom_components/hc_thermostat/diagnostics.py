@@ -11,7 +11,7 @@ from typing import Any
 from homeassistant.components.diagnostics import async_redact_data
 from homeassistant.core import HomeAssistant
 
-from .const import DOMAIN
+from .const import DOMAIN, SYSTEM_MODEL_KEY
 
 TO_REDACT = {"home_name", "custom_rooms", "latitude", "longitude", "password", "token", "api_key",
              "guard_token", "guard_push_url", "tok", "guard_password", "guard_url",
@@ -54,7 +54,8 @@ def redact_rooms(obj: Any, names: dict[str, str] | None = None) -> Any:
 
 
 async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry) -> dict[str, Any]:
-    from .info import _instance, jsonable
+    from .providers import ask  # 0.107.0 (M5): the display offers its instance data (view_ha.py), not imported
+    _instance, jsonable = ask(hass, "instance_info"), ask(hass, "jsonable", lambda v: v)
     manifest = {}
     try:
         from homeassistant.loader import async_get_integration
@@ -72,8 +73,28 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry) -> dict
                         "settings_error": getattr(c, "pushed_error", None)}
         return data
     try:
+        if _instance is None:
+            raise RuntimeError("the display is not loaded yet")
         info = jsonable(_instance(hass, entry))
         data["info"] = redact_rooms(async_redact_data(info, TO_REDACT), {**room_names(info), **names})
     except Exception as err:  # a half-loaded instance: the settings are still worth having
         data["info_error"] = repr(err)
+    # 0.103.0 (M1): the house's system model without names or entity ids (offered by system_ha, not imported)
+    try:
+        get, brief = hass.data.get(SYSTEM_MODEL_KEY), hass.data.get(f"{SYSTEM_MODEL_KEY}_summary")
+        if get and brief:
+            data["system_model"] = brief(await get(hass), entry.entry_id)
+    except Exception as err:
+        data["system_model_error"] = repr(err)
+    # 0.107.0 (M5): the instance's diagnostics (state, inputs, events, hcd) – without entity names
+    try:
+        from .diag_ha import async_diag
+        dg = await async_diag(hass, entry)
+        data["diag"] = {"state": redact_rooms(dg.get("state"), names),
+                        "inputs": [{k: v for k, v in i.items() if k not in ("entity_id", "name")} for i in dg.get("inputs") or []],
+                        "events": [{k: v for k, v in e.items() if k in ("t", "kind", "reason", "on", "output", "severity", "key")}
+                                   for e in dg.get("events") or []][:100],
+                        "hcd": {k: v for k, v in (dg.get("hcd") or {}).items() if k in ("version", "core", "today", "disagreements_n", "error")}}
+    except Exception as err:
+        data["diag_error"] = repr(err)
     return data

@@ -131,7 +131,7 @@ def test_a_buffer_sensor_is_judged_by_its_age_and_lite_is_left_out():
     assert asyncio.run(rd.async_check(_hass({}, [lite]), lite))["ready"] is None
 
 
-def test_going_live_is_refused_only_from_shadow_with_a_blocker(monkeypatch):
+def test_going_live_is_refused_only_from_shadow_with_a_blocker(monkeypatch, hc_set_up):
     async def blocked(hass, entry, lang=None, conf=None):
         return {"ready": False}
     monkeypatch.setattr(rd, "async_check", blocked)

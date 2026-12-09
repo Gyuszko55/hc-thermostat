@@ -30,10 +30,33 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     """The setup wizard panel ("HC setup" in the sidebar), available at any time."""
     note_ha_start(hass)  # 0.45.0: the restart protection counts from here
+    _setup_shared(hass)  # 0.108.0 (M6a): before the wizard, which asks for the go-live checklist
     await async_setup_wizard(hass)
+    from .diag_ha import async_setup_diag  # 0.107.0 (M5): the Diagnostics tab's data
+    async_setup_diag(hass)
     from .lite import async_register_actions
     async_register_actions(hass)  # 0.82.0: HC Lite comfort / vacation
     return True
+
+
+def _setup_shared(hass: HomeAssistant) -> None:
+    """0.108.0 (M6a): what one module needs of another, offered here (the one place that knows them all), and the
+    commands the setup wizard used to register for the others. Once per Home Assistant run."""
+    if hass.data.get(f"{DOMAIN}_shared"):
+        return
+    hass.data[f"{DOMAIN}_shared"] = True
+    from homeassistant.components import websocket_api
+    from .info import ws_ai_report_run, ws_hp_history, ws_info, ws_info_list, ws_week_set
+    from .providers import offer
+    from .readiness import async_check, outputs_of, static_check, ws_readiness
+    from .tuning_ha import ws_advice
+    offer(hass, "readiness_check", async_check)  # the settings: going live waits for it
+    offer(hass, "static_check", static_check)  # the setup wizard: a new or changed instance
+    offer(hass, "outputs_of", outputs_of)  # the settings: did a restore change the outputs
+    for cmd in (ws_info_list, ws_hp_history, ws_info, ws_ai_report_run, ws_week_set,  # 0.34–0.72: the info page
+                ws_readiness,  # 0.83.0: the go-live checklist
+                ws_advice):  # 0.89.0: advice from the last days' numbers
+        websocket_api.async_register_command(hass, cmd)
 
 
 def _central(entry: ConfigEntry) -> bool:

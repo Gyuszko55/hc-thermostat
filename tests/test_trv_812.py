@@ -173,9 +173,9 @@ def test_a_tenth_of_a_degree_is_a_change():
 
 def test_no_relay_is_driven_and_a_switch_clears_it():
     src = (ROOT / "coordinator.py").read_text("utf-8")
-    assert 'None if self.cfg.control == "trv" else data.get(CONF_ACTUATOR)' in src
+    assert 'None if not drive(self.cfg.control).switches else data.get(CONF_ACTUATOR)' in src  # 0.104.0: by the driver
     cf = (ROOT / "config_flow.py").read_text("utf-8")
-    assert 'if new == "trv":' in cf and "data[k] = None" in cf
+    assert 'if not drive(new).switches:' in cf and "data[k] = None" in cf  # 0.105.0: by the driver
 
 
 def test_repairs_entry_without_any_head(monkeypatch):

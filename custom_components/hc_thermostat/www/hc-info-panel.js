@@ -12,12 +12,17 @@ const HOUSE = import(new URL(`./hc-house-view.js${new URL(import.meta.url).searc
 });
 
 // 0.60.0: the overview, the hydraulic diagram and the heating curve
+// 0.97.0: the floor plan and the dollhouse (hc-floorplan.js, with this file's own ?v=)
+let FP = null;
+const FPP = import(new URL(`./hc-floorplan.js${new URL(import.meta.url).search}`, import.meta.url).href).then((m) => { FP = m; return m; }).catch((e) => {
+  console.warn("HC info: floor plan not loaded", e); return null;
+});
 let OV = null;
 const OVP = import(new URL(`./hc-overview.js${new URL(import.meta.url).search}`, import.meta.url).href).then((m) => { OV = m; return m; }).catch((e) => {
   console.warn("HC info: overview not loaded", e); return null;
 });
 
-const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const { esc } = await import(new URL(`./hc-common.js${new URL(import.meta.url).search}`, import.meta.url).href);  // 0.106.0: shared (hc-common.js)
 // a signed number ("+0.5", "-1"); a missing value is "–" (never "+null")
 const sgn = (v) => (v == null || v === "" || Number.isNaN(Number(v)) ? "–" : `${Number(v) >= 0 ? "+" : ""}${v}`);
 
@@ -548,9 +553,32 @@ class HcInfoPanel extends HTMLElement {
     HcInfoPanel._fonts();
     if (!this.shadowRoot) this.attachShadow({ mode: "open" });
     this._timer = setInterval(() => this._load(), 5000);
+    // 0.96.0: a phone held upright scrolls the drawing sideways; turned on its side the drawing fills the screen
+    if (!this._mq && window.matchMedia) {
+      this._mq = { up: window.matchMedia("(max-width: 1000px) and (orientation: portrait)"),
+        side: window.matchMedia("(orientation: landscape) and (max-height: 520px)") };
+      this._mqOn = () => this._render();
+      for (const m of Object.values(this._mq)) m.addEventListener?.("change", this._mqOn);
+    }
+    if (!this._esc) {
+      this._esc = (e) => { if (e.key === "Escape" && this._fs) { this._fs = false; this._render(); } };
+      window.addEventListener("keydown", this._esc);
+    }
     if (this._hass) this._start();
   }
-  disconnectedCallback() { clearInterval(this._timer); }
+  disconnectedCallback() {
+    clearInterval(this._timer);
+    if (this._mq) for (const m of Object.values(this._mq)) m.removeEventListener?.("change", this._mqOn);
+    this._mq = null;
+    if (this._esc) window.removeEventListener("keydown", this._esc);
+    this._esc = null;
+  }
+  // 0.96.0: the details beside the drawing (wide screens) – closed at first, then as last left
+  get _sideOpen() {
+    if (this._side == null) { try { this._side = localStorage.getItem("hc-info:side") || "closed"; } catch (e) { this._side = "closed"; } }
+    return this._side === "open";
+  }
+  get _fsOn() { return !!this._fs || !!this._mq?.side?.matches; }
 
   async _start() {
     if (this._started) return;  // set hass and connectedCallback may both start it
@@ -565,6 +593,7 @@ class HcInfoPanel extends HTMLElement {
     this._open = this._open || { decision: true, presets: true, devices_in: true, devices_out: true, house_src: true, curve: true, hp_chart: true };
     try { this._view = localStorage.getItem("hc-info:view") || "house"; } catch (e) { this._view = "house"; }
     await OVP;
+    await FPP;
     if (await this._fromUrl()) return;
     await this._load();
   }
@@ -1071,6 +1100,156 @@ class HcInfoPanel extends HTMLElement {
     el.info = hd;
     el.selected = this._selKey || (this._hd && this._hd.entry_id !== d.entry_id ? `member:${d.entry_id}` : null);
   }
+  // ---------------------------------------------------------------- 0.97.0: the floor plan views
+  get _hview() {
+    // 0.98.0: a home with its own picture opens on it, unless another view was chosen before
+    if (this._hv == null) { try { this._hv = localStorage.getItem("hc-info:hview") || ""; } catch (e) { this._hv = ""; } }
+    if (!this._hv) return (this._hd || this._d)?.home_plan?.image ? "pic" : "cut";
+    return ["pic", "cut", "plan", "iso"].includes(this._hv) ? this._hv : "cut";
+  }
+  // ---------------------------------------------------------------- 0.98.0: the home's own picture
+  _picView(rooms) {
+    const hd = this._hd || this._d, img = hd.home_plan.image, L = this._hu ? "hu" : "en";
+    if (!this._picUrl || this._picUrl.file !== img.file) {
+      if (!this._picAsk) this._picLoad(hd.entry_id, img.file);
+      return `<div class="empty">${esc(this._hu ? "A kép betöltése…" : "Loading the picture…")}</div>`;
+    }
+    if (!this._picUrl.url) return `<div class="empty">${esc(this._hu ? "A kép nem érhető el." : "The picture is not available.")}</div>`;
+    const lay = this._picL || (this._picL = { temps: true, heat: false, marks: true });
+    const marks = (hd.home_plan.markers || []).map((m) => ({ ...m, ...this._mkState(m, rooms), sel: this._picSel === m.id }));
+    const svg = FP.renderPicture(rooms, { url: this._picUrl.url, w: img.w, h: img.h, corners: img.corners }, { lang: L, markers: marks, layers: { temps: lay.temps, heat: lay.heat, marks: lay.marks } });
+    const tg = (k, n) => `<button class="${lay[k] ? "sel" : ""}" data-picl="${k}" aria-pressed="${!!lay[k]}">${esc(n)}</button>`;
+    const h = this._fpHist && this._fpHist.host === hd.entry_id ? this._fpHist.data : null;
+    if (!h && !this._fpAsk) this._fpLoad(hd.entry_id);
+    const n = h ? h.n : 0, idx = this._fpIdx;
+    const at = (i) => new Date((h.start + i * h.step_s) * 1000).toLocaleTimeString(this._hu ? "hu-HU" : "en-GB", { hour: "2-digit", minute: "2-digit" });
+    const bar = h && n > 1 ? `<div class="fpbar"><button class="dbtn" data-fpplay>${this._fpTimer ? "❚❚" : "▶"} ${esc(this._fpTimer ? (this._hu ? "Megállítás" : "Pause") : (this._hu ? "Elmúlt 24 óra" : "Last 24 h"))}</button>
+      <input type="range" min="0" max="${n}" value="${idx == null ? n : idx}" data-fpslide aria-label="${esc(this._hu ? "Időpont" : "Time")}"><span class="muted">${esc(idx == null ? (this._hu ? "most" : "now") : at(idx))}</span></div>` : "";
+    return `<div class="hvsw piclay">${tg("temps", this._hu ? "Hőmérsékletek" : "Temperatures")}${tg("heat", this._hu ? "Hőtérkép" : "Heat map")}${tg("marks", this._hu ? "Eszközök" : "Devices")}</div>
+      <div class="fpwrap picwrap">${svg}</div>${bar}${this._picMsg ? `<div class="picmsg">${esc(this._picMsg)}</div>` : ""}`;
+  }
+  async _picLoad(host, file) {
+    this._picAsk = true;
+    try { const r = await this._hass.callWS({ type: "hc_thermostat/home/image", host }); this._picUrl = { file, url: r.url }; }
+    catch (e) { this._picUrl = { file, url: null }; }
+    this._picAsk = false;
+    this._render();
+  }
+  // a marker's look and words: a device by its own state, a radiator by whether its room gets warm water (measured),
+  // a stove as what it is – never controlled
+  _mkState(m, rooms) {
+    const hu = this._hu, st = this._hass?.states || {}, [kind, rest] = [m.id.slice(0, m.id.indexOf(":")), m.id.slice(m.id.indexOf(":") + 1)];
+    const off = "#5b6770", on = "#e8590c";
+    if (["boiler", "acin", "acout", "hp"].includes(kind)) {  // 0.102.0: by the entity tied to it, if any
+      const L = hu ? "hu" : "en", nm = { boiler: hu ? "Kazán" : "Boiler", acin: hu ? "Klíma, beltéri egység" : "AC indoor unit",
+        acout: hu ? "Klíma, kültéri egység" : "AC outdoor unit", hp: hu ? "Hőszivattyú" : "Heat pump" }[kind], ic = FP.ITEM_KINDS[kind].ic[L];
+      const e = m.entity && st[m.entity];
+      if (!m.entity) return { ic, col: off, title: nm };
+      if (!e) return { ic, col: off, title: `${nm}: ${hu ? "nem elérhető" : "not available"}` };
+      const a = e.attributes || {}, act = a.hvac_action;
+      const busy = act ? ["heating", "preheating", "defrosting"].includes(act) : e.state === "on" || e.state === "heat";
+      return { ic, col: busy ? on : off, title: `${nm} – ${a.friendly_name || m.entity}: ${e.state}${act ? ` · ${act}` : ""}${a.current_temperature != null ? ` · ${a.current_temperature} °C` : ""}` };
+    }
+    if (kind === "stove") { const r = rooms.find((x) => x.key === rest.split(":")[0]); return { ic: "C", col: "#2f7d4f", title: `${hu ? "Cserépkályha / kandalló" : "Tiled stove / fireplace"}${r ? ` – ${r.name}` : ""}: ${hu ? "nem vezérelt hőforrás" : "a heat source HC does not control"}` }; }
+    if (kind === "rad") {
+      const area = rest.split(":")[0], r = rooms.find((x) => x.key === area), vr = (this._house?._vm?.rooms || []).find((x) => x.area_id === area), flow = this._house?._vm?.pipeState === "flow";
+      const warm = !!(vr && vr.heating && flow);
+      return { ic: "R", col: warm ? on : off, title: `${hu ? "Radiátor" : "Radiator"}${r ? ` – ${r.name}` : ""}: ${warm ? (hu ? "meleg vizet kap (mért)" : "gets warm water (measured)") : (hu ? "most nem kap meleg vizet" : "no warm water now")}` };
+    }
+    const s = st[rest], name = s?.attributes?.friendly_name || rest, dom = rest.split(".")[0];
+    if (!s) return { ic: "?", col: off, title: `${name}: ${hu ? "nem elérhető" : "not available"}` };
+    if (dom === "climate") {
+      const a = s.attributes || {}, act = a.hvac_action, busy = act === "heating" || act === "preheating";
+      return { ic: "T", col: busy ? on : off, title: `${name}: ${s.state}${act ? ` · ${act}` : ""}${a.current_temperature != null ? ` · ${a.current_temperature} °C` : ""}${a.temperature != null ? ` → ${a.temperature} °C` : ""}` };
+    }
+    if (dom === "binary_sensor") return { ic: "A", col: s.state === "on" ? "#c62828" : off, title: `${name}: ${s.state === "on" ? (hu ? "nyitva" : "open") : (hu ? "zárva" : "closed")}` };
+    return { ic: "K", col: s.state === "on" ? on : off, title: `${name}: ${s.state === "on" ? (hu ? "be" : "on") : s.state === "off" ? (hu ? "ki" : "off") : s.state}` };
+  }
+  _fpRooms() {
+    const hd = this._hd || this._d, plan = hd?.home_plan;
+    if (!FP || !plan || !plan.rooms || !Object.values(plan.rooms).some((r) => (r.rects || []).length)) return null;
+    if (!this._house?._vm && this._d) { this._houseEl(); this._houseUpdate(); }  // the room readings come from its model
+    const areas = Object.fromEntries((hd.areas || []).map((a) => [a.area_id, a]));
+    const floors = Object.fromEntries((hd.floors || []).map((f) => [f.floor_id, f]));
+    const vmRooms = this._house?._vm?.rooms || [];
+    const hist = this._fpHist && this._fpHist.host === hd.entry_id ? this._fpHist.data : null, idx = this._fpIdx;
+    const out = [];
+    for (const [aid, st] of Object.entries(plan.areas || {})) {
+      if (st !== "heated" && st !== "unheated") continue;
+      const pr = plan.rooms[aid] || {}, a = areas[aid], vr = vmRooms.find((r) => r.area_id === aid);
+      if (!(pr.rects || []).length) continue;
+      let temp = vr ? (vr.thermostat?.temp ?? vr.temp ?? null) : null;
+      if (hist && idx != null) temp = (hist.rooms?.[aid] || [])[idx] ?? null;
+      const f = a?.floor_id != null ? floors[a.floor_id] : null;
+      out.push({ key: aid, vmKey: vr?.key || null, name: a?.name || aid, state: st, h: pr.height_m || 2.6, rects: pr.rects, temp,
+        wired: vr ? vr.dataState !== "unwired" : false, floor: f ? { id: f.floor_id, name: f.name, level: f.level ?? 0 } : null });
+    }
+    return out.length ? out : null;
+  }
+  _fpView(rooms, hv) {
+    const L = this._hu ? "hu" : "en", hd = this._hd || this._d, h = this._fpHist && this._fpHist.host === hd.entry_id ? this._fpHist.data : null;
+    if (!h && !this._fpAsk) this._fpLoad(hd.entry_id);
+    const n = h ? h.n : 0, idx = this._fpIdx;
+    const at = (i) => { const d = new Date((h.start + i * h.step_s) * 1000); return d.toLocaleTimeString(this._hu ? "hu-HU" : "en-GB", { hour: "2-digit", minute: "2-digit" }); };
+    const out = h && idx != null ? (h.outdoor || [])[idx] : null;
+    const cap = idx != null && h ? `${at(idx)}${out != null ? ` · ${this._hu ? "kint" : "outdoor"} ${String(out.toFixed(1)).replace(".", this._hu ? "," : ".")} °C` : ""}` : (this._hu ? "most" : "now");
+    const plan = hd?.home_plan || {};  // 0.101.0: the doors and windows, the wall between two rooms
+    // 0.102.0: the heat sources on the plan view, with their live state
+    const items = hv === "iso" ? [] : (plan.markers || []).filter((m) => FP.ITEM_KINDS[FP.itemKind(m.id).kind]).map((m) => ({ ...m, ...this._mkState(m, rooms),
+      room: FP.itemKind(m.id).room || FP.roomAt(rooms, m.x, m.y) }));
+    const opts = { lang: L, selected: this._fpSel || null, caption: cap, rot: this._fpRot || 0, openings: plan.openings || [], wall: plan.wall_m || 0, items };
+    const svg = hv === "iso" ? FP.renderIso(rooms, opts) : FP.renderPlan(rooms, opts);
+    const bar = h && n > 1 ? `<div class="fpbar"><button class="dbtn" data-fpplay>${this._fpTimer ? "❚❚" : "▶"} ${esc(this._fpTimer ? (this._hu ? "Megállítás" : "Pause") : (this._hu ? "Elmúlt 24 óra" : "Last 24 h"))}</button>
+      <input type="range" min="0" max="${n}" value="${idx == null ? n : idx}" data-fpslide aria-label="${esc(this._hu ? "Időpont" : "Time")}"><span class="muted">${esc(idx == null ? (this._hu ? "most" : "now") : at(idx))}</span></div>` : "";
+    return `<div class="fpwrap">${svg}</div>${bar}<div class="fpleg muted"><span>17 °C</span><i class="fpramp"></i><span>25 °C</span></div>`;
+  }
+  async _fpLoad(host) {
+    this._fpAsk = true;
+    try {
+      const data = await this._hass.callWS({ type: "hc_thermostat/home/history", host, hours: 24 });
+      this._fpHist = { host, data, at: Date.now() };
+    } catch (e) { this._fpHist = { host, data: null, at: Date.now() }; }
+    setTimeout(() => { this._fpAsk = false; }, 300000);  // asked again at most every 5 minutes
+    this._render();
+  }
+  _fpBind() {
+    const r = this.shadowRoot;
+    r.querySelectorAll("[data-hview]").forEach((b) => b.addEventListener("click", () => {
+      this._hv = b.dataset.hview;
+      try { localStorage.setItem("hc-info:hview", this._hv); } catch (e) { /* private mode */ }
+      this._render();
+    }));
+    r.querySelectorAll("[data-picl]").forEach((b) => b.addEventListener("click", () => { this._picL[b.dataset.picl] = !this._picL[b.dataset.picl]; this._render(); }));
+    r.querySelectorAll(".picwrap [data-mk]").forEach((g) => {
+      const go = () => { this._picSel = this._picSel === g.dataset.mk ? null : g.dataset.mk; this._picMsg = this._picSel ? g.querySelector("title")?.textContent || "" : ""; this._render(); };
+      g.addEventListener("click", go);
+      g.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } });
+    });
+    r.querySelector("[data-fprot]")?.addEventListener("click", () => { this._fpRot = ((this._fpRot || 0) + 1) % 4; this._render(); });
+    const sl = r.querySelector("[data-fpslide]");
+    sl?.addEventListener("input", () => { const n = +sl.max; this._fpIdx = +sl.value >= n ? null : +sl.value; this._render(); });
+    r.querySelector("[data-fpplay]")?.addEventListener("click", () => {
+      if (this._fpTimer) { clearInterval(this._fpTimer); this._fpTimer = null; this._render(); return; }
+      const n = this._fpHist?.data?.n || 0;
+      if (!n) return;
+      if (this._fpIdx == null || this._fpIdx >= n - 1) this._fpIdx = 0;
+      this._fpTimer = setInterval(() => {
+        this._fpIdx = (this._fpIdx ?? 0) + 1;
+        if (this._fpIdx >= n) { this._fpIdx = null; clearInterval(this._fpTimer); this._fpTimer = null; }
+        this._render();
+      }, 400);
+      this._render();
+    });
+    r.querySelectorAll(".fpwrap [data-key]").forEach((g) => {
+      const go = () => {
+        const aid = g.dataset.key.slice(5), room = (this._fpRooms() || []).find((x) => x.key === aid);
+        this._fpSel = aid;
+        if (room?.vmKey) this._pickPart(`room:${room.vmKey}`); else this._render();
+      };
+      g.addEventListener("click", go);
+      g.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } });
+    });
+  }
   // a click on the drawing: the matching data card (a room or a head: the room's own card), scrolled into view
   _pickPart(key) {
     if (!key || !this._d) return;
@@ -1497,6 +1676,13 @@ class HcInfoPanel extends HTMLElement {
       const tabs = multi ? `<div class="ovtabs">${[["house", this._hu ? "Rajz" : "Drawing"], ["overview", this._hu ? "Áttekintés" : "Overview"], ["schematic", this._hu ? "Rendszerrajz" : "Hydraulic diagram"]]
         .map(([k, n]) => `<button data-view="${k}" class="${view === k ? "sel" : ""}">${esc(n)}</button>`).join("")}</div>` : "";
       let pic = dr.house ? `<div class="houseslot"></div>` : `<svg viewBox="0 0 1000 700">${dr.svg}${this._markSvg()}</svg>`, dcards = dr.cards;
+      // 0.97.0: a home with a floor plan – the cutaway, the plan from above or the dollhouse, with the last hours' replay
+      const fpRooms = view === "house" && dr.house ? this._fpRooms() : null, hasPic = !!(fpRooms && (this._hd || this._d)?.home_plan?.image);
+      let hv = fpRooms ? this._hview : "cut";
+      if (hv === "pic" && !hasPic) hv = "cut";
+      const hvsw = fpRooms ? `<div class="hvsw">${[...(hasPic ? [["pic", this._hu ? "Kép" : "Picture"]] : []), ["cut", this._hu ? "Metszet" : "Cutaway"], ["plan", this._hu ? "Alaprajz" : "Floor plan"], ["iso", this._hu ? "Babaház" : "Dollhouse"]]
+        .map(([k, n]) => `<button data-hview="${k}" class="${hv === k ? "sel" : ""}">${esc(n)}</button>`).join("")}${hv === "iso" ? `<button data-fprot title="${esc(this._hu ? "Forgatás 90°" : "Rotate 90°")}"><ha-icon icon="mdi:rotate-right"></ha-icon></button>` : ""}</div>` : "";
+      if (fpRooms && hv !== "cut") { pic = hv === "pic" ? this._picView(fpRooms) : this._fpView(fpRooms, hv); }
       if (view === "overview") { pic = `<div class="ovwrap">${OV.renderOverview(all, { lang: L2 })}</div>`; dcards = ""; }
       else if (view === "schematic") {  // 0.79.3: two depths and an info-first part panel beside the drawing
         const depth = this._schDepth(), part = this._schKey && OV.partInfo ? OV.partInfo(all, this._schKey, { lang: L2, depth, reason: (r) => this._reason(r) }) : "";
@@ -1504,19 +1690,39 @@ class HcInfoPanel extends HTMLElement {
         pic = `${OV.depthSwitch ? OV.depthSwitch(depth, { lang: L2 }) : ""}<div class="schlay"><div class="schwrap">${OV.renderSchematic(all, { lang: L2, depth })}</div>${part}</div>`; dcards = "";
       }
       const aiHost = this._hd || d;  // 0.71.0: the house's AI analysis – a button on the drawing, the report on a tap
-      const aiBtn = view === "house" && aiHost.ai_report ? this._aiButton(aiHost.ai_report) : "";
-      main = `${head}<div class="grid"><div class="draw">${tabs}<div class="stage">${aiBtn}${pic}<div class="cards">${dcards}</div></div></div>
+      const aiBtn = view === "house" && hv === "cut" && aiHost.ai_report ? this._aiButton(aiHost.ai_report) : "";  // 0.98.0: on the cutaway only
+      // 0.96.0: full screen (the button, or a phone on its side) and the details opened / closed beside the drawing
+      const fsOn = this._fsOn, sideOpen = this._sideOpen;
+      const fsT = fsOn ? (this._hu ? "Kilépés a teljes képernyőből" : "Leave full screen") : (this._hu ? "Teljes képernyő" : "Full screen");
+      const ctl = `<div class="dctl">${!fsOn ? `<button class="dbtn sidebtn" data-side aria-pressed="${sideOpen}"><ha-icon icon="${sideOpen ? "mdi:dock-right" : "mdi:page-layout-sidebar-right"}"></ha-icon>${esc(this._hu ? (sideOpen ? "Részletek elrejtése" : "Részletek") : (sideOpen ? "Hide details" : "Details"))}</button>` : ""}
+        <button class="dbtn" data-fs title="${esc(fsT)}" aria-label="${esc(fsT)}"><ha-icon icon="${fsOn ? "mdi:fullscreen-exit" : "mdi:fullscreen"}"></ha-icon></button></div>`;
+      main = `${head}<div class="grid ${sideOpen ? "" : "noside"}"><div class="draw ${fsOn ? "fs" : ""}"><div class="dhead"><div class="dleft">${tabs}${hvsw}</div>${ctl}</div><div class="stage">${aiBtn}${pic}<div class="cards">${fsOn ? "" : dcards}</div></div></div>
         <div class="side">${side}</div></div>`;
     } else main = `<div class="empty">${esc(this._err || "…")}</div>`;
 
     const scroll = this.shadowRoot.querySelector(".side")?.scrollTop || 0;
     const aiScroll = this.shadowRoot.querySelector(".aibox")?.scrollTop || 0;  // 0.71.0: the refresh keeps it
     const pickScroll = this.shadowRoot.querySelector(".picks")?.scrollLeft || 0;
-    this.shadowRoot.innerHTML = `<style>${CSS}${OV ? OV.OV_CSS : ""}</style>
+    this.shadowRoot.innerHTML = `<style>${CSS}${OV ? OV.OV_CSS : ""}${FP ? FP.FP_CSS + FP.PIC_CSS : ""}</style>
       <div class="top"><ha-icon icon="mdi:information-outline"></ha-icon><h1>${t.title}</h1>${this._ver() ? `<span class="ver" title="HC Thermostat">v${esc(this._ver())}</span>` : ""}<div class="picks">${pick}</div><span class="muted">${t.refresh}</span></div>
       <div class="main">${main}</div>${this._aiOpen && (this._hd || this._d)?.ai_report ? this._aiModal((this._hd || this._d).ai_report) : ""}${this._wk ? this._wkModal() : ""}`;
+    this._fpBind();  // 0.97.0
     const slot = this.shadowRoot.querySelector(".houseslot");
-    if (slot) { slot.appendChild(this._houseEl()); this._houseUpdate(); }  // one element kept across refreshes
+    if (!slot && this._d) this._houseUpdate();  // the plan views read the cutaway's model (room readings)
+    if (slot) {  // one element kept across refreshes
+      const el = this._houseEl();
+      el.toggleAttribute("scroll", !!this._mq?.up?.matches && !this._fsOn);  // 0.96.0
+      slot.appendChild(el); this._houseUpdate();
+    }
+    this.shadowRoot.querySelector("[data-fs]")?.addEventListener("click", () => {
+      if (this._mq?.side?.matches && !this._fs) return;  // on its side the phone stays full screen
+      this._fs = !this._fs; this._render();
+    });
+    this.shadowRoot.querySelector("[data-side]")?.addEventListener("click", () => {
+      this._side = this._sideOpen ? "closed" : "open";
+      try { localStorage.setItem("hc-info:side", this._side); } catch (e) { /* private mode */ }
+      this._render();
+    });
     const side = this.shadowRoot.querySelector(".side");
     if (side) side.scrollTop = scroll;
     const aiBox = this.shadowRoot.querySelector(".aibox");
@@ -1828,6 +2034,28 @@ table.mx tr.off td { opacity:.38; }
 .aifoot { display:flex; justify-content:space-between; align-items:center; margin-top:12px; gap:8px; }
 .airun { padding:6px 14px; border-radius:16px; border:none; background:var(--primary-color); color:var(--text-primary-color, #fff); font:inherit; cursor:pointer; } .airun[disabled] { opacity:.6; cursor:default; }
 .houseslot { display:block; width:100%; }
+/* 0.96.0: the drawing's own buttons, full screen, the details closed */
+.dleft { display:flex; flex-wrap:wrap; gap:6px 12px; align-items:center; min-width:0; } .dleft .ovtabs { margin:0; }
+.hvsw { display:flex; gap:4px; flex-wrap:wrap; }
+.hvsw button { border:1px solid var(--divider-color); background:transparent; color:var(--primary-text-color); border-radius:14px; padding:3px 11px; font:inherit; font-size:12.5px; cursor:pointer; display:inline-flex; align-items:center; }
+.hvsw button.sel { border-color:var(--primary-color); color:var(--primary-color); } .hvsw ha-icon { --mdc-icon-size:16px; }
+.picwrap { background:#2a2f33; padding:0; } .picwrap .fp { max-height:none; }
+.piclay { margin:0 0 8px; } .picmsg { margin-top:8px; padding:8px 12px; border-radius:8px; background:var(--secondary-background-color); font-size:13px; }
+.fpwrap { background:#1a1f23; border-radius:12px; padding:8px; overflow-x:auto; }
+.fpwrap .fp { min-width:520px; max-height:62vh; }
+.draw.fs .fpwrap .fp { max-height:none; }
+.fpbar { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:10px; align-items:center; margin-top:8px; }
+.fpbar input { width:100%; accent-color:var(--primary-color); }
+.fpleg { display:flex; gap:8px; align-items:center; font-size:12px; margin-top:6px; }
+.dhead { display:flex; justify-content:space-between; align-items:flex-start; gap:8px; margin:0 0 8px; } .dhead .ovtabs { margin:0; }
+.dctl { display:flex; gap:6px; flex:none; }
+.dbtn { display:inline-flex; align-items:center; gap:4px; border:1px solid var(--divider-color); background:var(--card-background-color); color:var(--primary-text-color); border-radius:16px; padding:4px 10px; font:inherit; font-size:13px; cursor:pointer; box-shadow:0 1px 3px rgba(0,0,0,.18); }
+.dbtn ha-icon { --mdc-icon-size:18px; }
+.dbtn:focus-visible { outline:2px solid var(--primary-color); outline-offset:2px; }
+.grid.noside { grid-template-columns:minmax(0,1fr); } .grid.noside .side { display:none; }
+.draw.fs { position:fixed; inset:0; z-index:15; border-radius:0; padding:10px 12px; overflow:auto; }
+.draw.fs .stage svg { max-height:none; }
+
 .houseslot hc-house-view { display:block; width:100%; }
 .card.flash, details.sec.flash { outline:2px solid var(--primary-color); outline-offset:2px; transition:outline-color .3s; }
 @media (prefers-reduced-motion: reduce) { .card.flash, details.sec.flash { transition:none; } }
@@ -1905,6 +2133,9 @@ svg .num circle { fill:var(--primary-color); }
 svg .num text { fill:var(--text-primary-color, #fff); font-size:19px; font-weight:700; text-anchor:middle; }
 /* phone / narrow: the drawing alone at full width, the cards listed under it (no overlap) */
 @media (max-width: 1000px) {
+  .sidebtn { display:none; }
+  .grid.noside .side { display:block; }
+  .schwrap { overflow-x:auto; } .schwrap > svg { min-width:760px; }
   .main { height:auto; padding:8px; }
   .grid { grid-template-columns:1fr; gap:10px; }
   .draw { padding:6px; overflow:visible; }

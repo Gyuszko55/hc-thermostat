@@ -1,0 +1,242 @@
+# M0 (2026-12-09) – the module map of HC Thermostat. Every source file belongs to one module; tests/test_module_boundaries.py
+# checks that a module only imports the modules it may (`allow`). Imports that break a rule today are listed under
+# [exceptions] – removing them is the work of M1–M2; a NEW one fails the test. See docs/MODULES.md (docs/MODULES.hu.md).
+#
+# Paths are relative to the repository root. A file in `files` is a Python module unless it ends in .js.
+
+[modules.base]
+name = "Common base"
+name_hu = "Közös alap"
+allow = []
+files = [
+  "custom_components/hc_thermostat/core/summary_roles.py",
+  "custom_components/hc_thermostat/core/summary.py",
+  "custom_components/hc_thermostat/core/matrix.py",  # 0.108.0 (M6a): the shared table of sources, systems, controls
+  "custom_components/hc_thermostat/core/__init__.py",
+  "custom_components/hc_thermostat/core/clock.py",
+  "custom_components/hc_thermostat/core/defaults.py",
+  "custom_components/hc_thermostat/core/model.py",
+  "custom_components/hc_thermostat/core/messages.py",
+  "custom_components/hc_thermostat/core/setpoint_hold.py",
+  "custom_components/hc_thermostat/core/system.py",
+  "custom_components/hc_thermostat/core/states.py",
+  "custom_components/hc_thermostat/core/week.py",
+]
+
+[modules.sources]
+name = "1 Heat sources"
+name_hu = "1 Hőtermelők"
+allow = ["base"]
+files = [
+  "custom_components/hc_thermostat/core/ac.py",
+  "custom_components/hc_thermostat/core/boiler_health.py",
+  "custom_components/hc_thermostat/core/buffer.py",
+  "custom_components/hc_thermostat/core/cost.py",
+  "custom_components/hc_thermostat/core/curve.py",
+  "custom_components/hc_thermostat/core/drives.py",
+  "custom_components/hc_thermostat/core/fuel.py",
+  "custom_components/hc_thermostat/core/heat_meter.py",
+  "custom_components/hc_thermostat/core/hp_coord.py",
+  "custom_components/hc_thermostat/core/load.py",
+  "custom_components/hc_thermostat/core/storage.py",
+  "custom_components/hc_thermostat/core/stratified.py",
+  "custom_components/hc_thermostat/core/wood.py",
+]
+
+[modules.emitters]
+name = "2 Heat emitters"
+name_hu = "2 Hőleadók"
+allow = ["base"]
+files = [
+  "custom_components/hc_thermostat/core/emitter_profiles.py",
+  "custom_components/hc_thermostat/core/exercise.py",
+  "custom_components/hc_thermostat/core/fancoil.py",
+  "custom_components/hc_thermostat/core/floor.py",
+  "custom_components/hc_thermostat/core/room_model.py",
+  "custom_components/hc_thermostat/core/rooms.py",
+  "custom_components/hc_thermostat/core/trv.py",
+  "custom_components/hc_thermostat/core/zone.py",
+]
+
+[modules.core]
+name = "3 Control core"
+name_hu = "3 Vezérlő mag"
+allow = ["base", "sources", "emitters", "safety"]
+files = [
+  "custom_components/hc_thermostat/core/central.py",
+  "custom_components/hc_thermostat/core/circuit.py",
+  "custom_components/hc_thermostat/core/cooling.py",
+  "custom_components/hc_thermostat/core/flatline.py",
+  "custom_components/hc_thermostat/core/heat_need.py",
+  "custom_components/hc_thermostat/core/inputs.py",
+  "custom_components/hc_thermostat/core/learning.py",
+  "custom_components/hc_thermostat/core/output_guard.py",
+  "custom_components/hc_thermostat/core/plausibility.py",
+  "custom_components/hc_thermostat/core/ports.py",
+  "custom_components/hc_thermostat/core/pwm.py",
+  "custom_components/hc_thermostat/core/regulators.py",
+  "custom_components/hc_thermostat/core/response.py",
+  "custom_components/hc_thermostat/core/schedule.py",
+  "custom_components/hc_thermostat/core/settings_schema.py",
+  "custom_components/hc_thermostat/core/supervisor.py",
+  "custom_components/hc_thermostat/core/target_source.py",
+  "custom_components/hc_thermostat/core/thermal.py",
+  "custom_components/hc_thermostat/core/window_drop.py",
+]
+
+[modules.display]
+# 0.106.0 (M4a): room_groups.py makes entities (display); rooms_ha.py and plain.py are Home Assistant glue (io);
+# core/summary*.py turn a decision into plain words, like core/messages.py (base)
+name = "4 Display"
+name_hu = "4 Megjelenítés"
+allow = ["base", "core", "sources", "emitters", "safety", "io", "diag_calc"]
+files = [
+  "custom_components/hc_thermostat/room_groups.py",
+  "custom_components/hc_thermostat/binary_sensor.py",
+  "custom_components/hc_thermostat/button.py",
+  "custom_components/hc_thermostat/climate.py",
+  "custom_components/hc_thermostat/info.py",
+  "custom_components/hc_thermostat/measure_entities.py",
+  "custom_components/hc_thermostat/number.py",
+  "custom_components/hc_thermostat/sensor.py",
+  "custom_components/hc_thermostat/switch.py",
+  "custom_components/hc_thermostat/view_ha.py",
+  "custom_components/hc_thermostat/www/hc-common.js",
+  "custom_components/hc_thermostat/www/hc-info-panel.js",
+  "custom_components/hc_thermostat/www/hc-overview.js",
+  "custom_components/hc_thermostat/www/hc-panel.js",
+  "custom_components/hc_thermostat/www/hc-views.js",
+  "frontend/hc-dial-card.js",
+]
+
+[modules.diag_calc]
+name = "5a Diagnostic calculations"
+name_hu = "5a Diagnosztikai számítások"
+# 0.107.0 (M5): the diagnostics' pure calculations (measurements, the mixing circuit's chain, the heat pump's phases,
+# the day's numbers, the go-live rules) – the runner feeds them every step, so inputs / outputs may call them
+allow = ["base", "core", "sources", "emitters"]
+files = [
+  "custom_components/hc_thermostat/core/circuit_watch.py",
+  "custom_components/hc_thermostat/core/day_report.py",
+  "custom_components/hc_thermostat/core/energy_rating.py",  # 0.108.0 (M6a): a computed measure
+  "custom_components/hc_thermostat/core/hp_phases.py",
+  "custom_components/hc_thermostat/core/measures.py",
+  "custom_components/hc_thermostat/core/readiness.py",
+]
+
+[modules.diagnostics]
+name = "5 Diagnostics"
+name_hu = "5 Diagnosztika"
+allow = ["base", "core", "sources", "emitters", "safety", "io", "diag_calc"]
+files = [
+  "custom_components/hc_thermostat/ai_report.py",
+  "custom_components/hc_thermostat/diag_ha.py",
+  "custom_components/hc_thermostat/diagnostics.py",
+  "custom_components/hc_thermostat/intent.py",
+  "custom_components/hc_thermostat/readiness.py",
+]
+
+[modules.settings]
+name = "6 Settings"
+name_hu = "6 Beállítás"
+allow = ["base", "core", "sources", "emitters", "safety", "io", "diag_calc"]
+files = [
+  "custom_components/hc_thermostat/core/settings_diff.py",
+  "custom_components/hc_thermostat/core/tuning.py",
+  "custom_components/hc_thermostat/config_flow.py",
+  "custom_components/hc_thermostat/history.py",
+  "custom_components/hc_thermostat/room_form.py",
+  "custom_components/hc_thermostat/tuning_ha.py",
+  "custom_components/hc_thermostat/validate.py",
+]
+
+[modules.designer]
+name = "7 System designer"
+name_hu = "7 Rendszertervező"
+# 0.108.0 (M6a): the designer builds on the settings (their checks; from M6b it writes them), never the other way
+allow = ["base", "core", "sources", "emitters", "safety", "io", "diag_calc", "settings"]
+files = [
+  "custom_components/hc_thermostat/core/home_plan.py",
+  "custom_components/hc_thermostat/core/house.py",
+  "custom_components/hc_thermostat/core/system_build.py",
+  "custom_components/hc_thermostat/core/system_edit.py",  # 0.109.0 (M6b): editing on the drawing
+  "custom_components/hc_thermostat/core/system_draft.py",  # 0.110.0 (M6c): a new instance from the drawing
+  "custom_components/hc_thermostat/wizard_check.py",  # 0.108.0 (M6a): checks the designer's input
+  "custom_components/hc_thermostat/home_ha.py",
+  "custom_components/hc_thermostat/system_ha.py",
+  "custom_components/hc_thermostat/system_setup.py",
+  "custom_components/hc_thermostat/wizard.py",
+  "custom_components/hc_thermostat/www/hc-floorplan.js",
+  "custom_components/hc_thermostat/www/hc-home-setup.js",
+  "custom_components/hc_thermostat/www/hc-house-view.js",
+  "custom_components/hc_thermostat/www/hc-system-setup.js",
+  "custom_components/hc_thermostat/www/hc-system-view.js",
+  "custom_components/hc_thermostat/www/hc-wizard-panel.js",
+]
+
+[modules.io]
+name = "Inputs and outputs (adapters, bodies)"
+name_hu = "Ki- és bemenet (adapterek, futtatók)"
+allow = ["base", "core", "sources", "emitters", "safety", "diag_calc"]
+files = [
+  "hcd/hcd/import_ha.py",
+  "hcd/hcd/config.py",
+  "hcd/hcd/compare.py",
+  "custom_components/hc_thermostat/rooms_ha.py",
+  "custom_components/hc_thermostat/plain.py",
+  "custom_components/hc_thermostat/recorder_read.py",  # 0.108.0 (M6a)
+  "custom_components/hc_thermostat/core/adapters.py",
+  "custom_components/hc_thermostat/core/lite.py",
+  "custom_components/hc_thermostat/buffer_coordinator.py",
+  "custom_components/hc_thermostat/calls.py",
+  "custom_components/hc_thermostat/central_coordinator.py",
+  "custom_components/hc_thermostat/circuit_coordinator.py",
+  "custom_components/hc_thermostat/const.py",
+  "custom_components/hc_thermostat/coordinator.py",
+  "custom_components/hc_thermostat/entity.py",
+  "custom_components/hc_thermostat/executor.py",
+  "custom_components/hc_thermostat/hp_coord_coordinator.py",
+  "custom_components/hc_thermostat/lite.py",
+  "custom_components/hc_thermostat/output_writer.py",
+  "custom_components/hc_thermostat/providers.py",
+  "custom_components/hc_thermostat/rename.py",
+  "custom_components/hc_thermostat/seen_view.py",
+  "custom_components/hc_thermostat/units.py",
+  "hcd/hcd/__init__.py",
+  "hcd/hcd/__main__.py",
+  "hcd/hcd/engine.py",
+  "hcd/hcd/feeds.py",
+  "hcd/hcd/web.py",
+  "guard/shelly/hc_lite.js",
+  "guard/shelly/hc_lite.min.js",
+  "guard/shelly/hc_lite_ui.js",
+]
+
+[modules.assembly]
+name = "Assembly (the integration's entry point)"
+name_hu = "Összeállítás (az integráció belépési pontja)"
+# 0.107.0 (M5): __init__.py sets every module up – the one place that may know them all
+allow = ["base", "sources", "emitters", "core", "display", "diag_calc", "diagnostics", "settings", "designer", "io", "safety"]
+files = [
+  "custom_components/hc_thermostat/__init__.py",
+]
+
+[modules.safety]
+name = "Safety layer"
+name_hu = "Biztonsági réteg"
+allow = ["base", "io"]
+files = [
+  "custom_components/hc_thermostat/core/guard.py",
+  "custom_components/hc_thermostat/core/safety.py",
+  "custom_components/hc_thermostat/failsafe.py",
+  "custom_components/hc_thermostat/guard_client.py",
+  "custom_components/hc_thermostat/safety_hub.py",
+  "guard/shelly/hc_guard.js",
+]
+
+# Imports that break a rule today ("importer -> imported", repository paths). Filled from the M0 run; each one is
+# removed by M1–M2 work. The test fails on a new one, and also on a listed one that no longer exists (so the list
+# only shrinks and stays true).
+[exceptions]
+imports = [
+]

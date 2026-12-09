@@ -22,9 +22,11 @@ class _Entries:
 
 
 def _hass(entries, monkeypatch, host, members):
-    import custom_components.hc_thermostat.info as info
-    monkeypatch.setattr(info, "house_links", lambda hass: {host: SimpleNamespace(host=host, members=members)})
-    return SimpleNamespace(config_entries=_Entries(entries))
+    # 0.106.0: the house links are offered by the designer through hass.data (providers.py), not imported
+    from custom_components.hc_thermostat.providers import offer
+    hass = SimpleNamespace(config_entries=_Entries(entries), data={})
+    offer(hass, "house_links", lambda h: {host: SimpleNamespace(host=host, members=members)})
+    return hass
 
 
 def test_active_host_keeps_only_active_members(monkeypatch):

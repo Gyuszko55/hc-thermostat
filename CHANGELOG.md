@@ -1,5 +1,385 @@
 # Changelog
 
+## 0.110.0 – 2026-12-09 (M6c of the module work)
+
+**A new instance from the drawing.**
+
+- In the System tab's edit mode each house offers what its drawing misses: a boiler / heat pump / AC drawn on the home
+  plan that no instance drives, a heated room no instance controls (an AC or an electric heater by its heating types,
+  or a zone of the house's buffer system), a circuit without a heat source (its editor); and "Another heat source"
+  for any other.
+- The button opens the setup wizard (Setup tab) filled from the drawing (decision A: no second form): the heat
+  source, the emitter system (from the plan's heating types), a unique name, the room's thermometer, and the house
+  (`house_link` = the house's host, core/house.py rule 2). The output is always picked by the user; a drawn instance
+  always starts in shadow mode ("start live" is not offered and refused by the backend). A zone opens the buffer
+  system setup with the room added.
+- `core/system_draft.py` (designer, pure): `offers`, `draft`; websocket `hc_thermostat/system/draft`; `system/get`
+  also gives the offers; `wizard/apply` takes `house_link` (checked) and `from_drawing`.
+- No decision changed: the golden replay decides the same at every step.
+
+## 0.109.0 – 2026-12-09 (M6b of the module work)
+
+**The System tab edits the system.**
+
+- **Edit** on the System tab (and the setup page's System view): a pencil on what can change – a heat source's kind,
+  a circuit's emitter system (a mixing circuit's radiator / floor), who feeds a zone (central, tank, mixing circuits),
+  a mixing circuit's or heat pump's tank, and on the home plan a room heated or not and its heating types. The changes
+  gather in a list; **Preview** shows old → new per instance and per room, what blocks the save (a control that would
+  not work with the new pair, a crossing setting, …), what to look at (a pair the recommendation table does not
+  recommend, timing and curve left as they were, a room marked unheated that an instance still heats) and the drawing
+  after the save.
+- **Save** only when nothing changed since the preview and no changed instance is heating up, after-heating or
+  burning; the settings before go to the settings history (the options menu's "restore an earlier setting" brings
+  them back); only the changed instances reload.
+- An instance not in shadow mode, and HC Lite, is locked (a padlock: "switch it to shadow mode first"); the home plan
+  can be edited for every house (HC does not decide by it).
+- `core/system_edit.py` (designer, pure): the edits → the settings and plan changes, blockers and warnings, and the
+  builder inputs after the save; websocket `hc_thermostat/system/preview` and `hc_thermostat/system/apply`;
+  `system/get` also gives the editor's choices and who lists each zone today.
+- No decision changed: the golden replay decides the same at every step.
+
+## 0.108.0 – 2026-12-09 (M6a of the module work)
+
+**No module boundary crossed any more (15 → 0 exceptions).** No behaviour changed.
+
+- `core/matrix.py` (the shared table of heat sources, systems and controls) is in the common base, `wizard_check.py`
+  in the designer, `core/energy_rating.py` among the diagnostic calculations; the designer may use the settings
+  (never the other way).
+- `recorder_read.py` (inputs / outputs): reading the recorder for the AI report and the tuning advice alike – the
+  tuning advice no longer imports the AI report.
+- The entry point (`__init__.py`) registers the commands of the info page, the go-live checklist and the tuning
+  advice (the setup wizard did) and offers the go-live checklist to the settings and the wizard through
+  `providers.py`; without the offer going live fails closed, as on a checklist that cannot run.
+- "Add integration" → setup wizard: Home Assistant sets the integration up (`async_setup_component`), so the panel
+  and every command are there; `PANEL_URL` is in `const.py`.
+- No decision changed: the golden replay decides the same at every step.
+
+## 0.107.0 – 2026-12-09 (M5 of the module work)
+
+**One place for the diagnostics.**
+
+- `diag_ha.py` (diagnostics) and websocket `hc_thermostat/diag` (admins, `entry_id`): per instance its state (why it
+  heats or not, the boiler's health, the life-safety latch), its inputs (every sensor it reads with its value, its
+  age – the device's own "last seen" where it has one – and what HC found wrong with it), one event timeline of the
+  last 24 h (decisions, switching, HC's open repair issues, the safety latch) and, when hcd follows the instance,
+  hcd's comparison (version, settings followed, today's disagreements). A part that cannot be read is left out with
+  its error.
+- **Diagnostics tab**: one card per instance, opened on demand – State, Inputs (an old reading marked), the event log
+  with a filter (all / decisions / switching / warnings), the hcd comparison and the go-live checklist; refreshed
+  with every new decision.
+- The downloadable diagnostics also carry the summary (without entity ids and names; at most 100 events).
+- Modules: the diagnostics' pure calculations (`core/measures.py`, `circuit_watch.py`, `hp_phases.py`,
+  `day_report.py`, `readiness.py`) are a module of their own ("diagnostic calculations") the runner may call – it
+  feeds them every step; `__init__.py` is the assembly (it sets every module up); hcd's own files are one unit of the
+  inputs / outputs; the downloadable diagnostics ask the display for the instance data through the providers. 15
+  exceptions left (28), all between the settings and the designer (M6).
+- No decision changed: the golden replay decides the same at every step.
+
+## 0.106.0 – 2026-12-09 (M4 of the module work)
+
+**One HC panel – the display in one package.**
+
+- **One sidebar entry, "HC"**, with tabs: *Home* (the house, its instances, drawing and overview – the HC info page
+  as it was), *Rooms* (every room now and its target, which instance heats it – live), *System* (the system model),
+  *Setup* (the HC setup page as it was), *Diagnostics* (per instance why it heats or not, and the go-live
+  checklist). The tab is in the address (`/hc#rooms`). The old addresses `/hc-info` and `/hc-wizard` still open the
+  old pages, off the sidebar (bookmarks, the dial card's link, the tablet).
+- **State API** (`view_ha.py`, display): `hc_thermostat/view` – every instance with its house, its decision in plain
+  words, its thermostat and its rooms; `hc_thermostat/view/subscribe` – an event after every new decision, so the
+  panel does not poll.
+- **Shared frontend base** `www/hc-common.js` (escaping, language, numbers, times, websocket calls, reason colours);
+  the eight pages use its escape instead of their own copies.
+- **Module boundaries:** the display no longer reaches into the diagnostics, the settings or the designer – the
+  house links and the home plan are offered through `providers.py` (hass.data); `house_facts` / `house_links` moved
+  to the designer (`system_ha.py`); the AI report's rate limit is a HomeAssistantError marked `rate_limited`;
+  the timing rules (`timing_advice`, `fit_cycle`, `min_cycle_s`) joined the defaults. Files placed where they
+  belong: `core/summary*.py` (decision → plain words, like `core/messages.py`) in the common base, `plain.py` and
+  `rooms_ha.py` (Home Assistant glue) in inputs / outputs, `room_groups.py` (entities) in the display. 28 exceptions
+  left (56); the display has none.
+- `tools/attr_contract.py`: the attribute keys of every HC entity in a running Home Assistant, to check that a
+  version loses none (other cards read them).
+- No decision changed: the golden replay decides the same at every step.
+- Follow-up after going live (same version, frontend only): the HC panel takes over properties Home Assistant set
+  before the element was defined (it loads its parts first – the panel stayed empty); the Rooms tab shows a zone
+  instance without a room list as one room, and the houses under the system model's names; the Diagnostics tab
+  shows a dot (heating or not) instead of the reason's code.
+
+## 0.105.0 / hcd 0.1.8 – 2026-12-09 (M3 of the module work)
+
+**One settings schema – hcd follows the integration's settings.**
+
+- `core/settings_schema.py` (control core): `build_config(conf)` – an instance's HcConfig from its settings, the one
+  way for every body of HC (the coordinator's own build moved here word for word; hcd and the replay use it too);
+  `DECISION_KEYS` (the fields of HcConfig: what the decision core reads), `decision_settings`, `differences`,
+  `follow(mine, theirs, keep)`. A redacted value is never taken.
+- `core/defaults.py` (common base): the defaults by heat source and system (safety defaults, first timing, starting
+  curve, room / electric sources, floor systems) out of the designer's matrix (`core/matrix.py` re-exports them). The
+  coordinator and hcd no longer reach into the designer: 56 exceptions left (58).
+- **hcd 0.1.8**: with `learned_from` it also takes the integration's decision settings from the same diagnostics
+  (`follow_settings`, on by default; `settings_keep: [keys]` keeps hcd's own). A changed key rebuilds the supervisor
+  with its state kept, as the integration reloads an instance; `/api/status` shows `settings_from` (when, which keys).
+  A night target changed in Home Assistant reaches hcd within `learned_every_s` (12-08: it stayed behind for a week).
+- The setup flows (config flow, wizard) ask the heat source driver too (51 checks); `core/drives.py` gets
+  `long_runs` (a heat pump's run timing, curve / on-off) – the readiness check and the advice used `may_cool` for it.
+- Checked: `build_config` gives the coordinator's old HcConfig for every source × system × role × control × contact
+  (2 560 cases); the golden replay (16 simulated, 7 real days) decides the same at every step; 1694 tests.
+
+## hcd 0.1.7 – 2026-12-09
+
+- **hcd on the 0.104.0 core** (heat source drivers, emitter profiles – no change in decisions: the golden replay,
+  recorded real days through hcd's own engine among them, decides the same at every step). No hcd code change.
+
+## 0.104.0 – 2026-12-09 (M2b–M2c of the module work)
+
+**Heat source drivers and heat emitter profiles – no change in behaviour.**
+
+- `core/drives.py` (heat sources module): what each control can do – a relay through PWM (TPI / PID), long runs
+  (on/off), a flow temperature (curve), a managed thermostat (external), an air conditioner, a storage heater, TRV
+  heads only – as flags (relay, PWM cycle, managed, adopt manual, exact mode, flow, may cool, own demand, switches)
+  and the decision step that ends the supervisor's step.
+- The supervisor no longer asks for control names (21 places), nor do the coordinator (13), the sensors, the
+  climate, the measurements, the readiness check, the info panel and the advice (15): they ask the driver. A new way
+  of driving a source is one entry in `core/drives.py` and its decision step. The setup flows (config flow, wizard)
+  keep their own checks until M3 (one settings schema).
+- **M2c – heat emitter profiles.** `core/emitter_profiles.py` (heat emitters module): per hydraulic system the
+  emitters it means (radiator, floor, fan coil, room unit), floor / zones / TRV; and the floor rules of an instance
+  (`floor_limit_of`, `floor_limit_from`, `temper_offset_of`) – until now properties of HcConfig, which made the common
+  model depend on the floor. `core/matrix.py floor_system` and the system model's emitters ask the profiles.
+- `core/setpoint_hold.py` (a generic "give a new target out only now and then" helper, used by the mixing circuit
+  and the heat pump coordination) belongs to the common base. The common base, the heat sources, the heat emitters
+  and the control core now cross no boundary; 58 exceptions remain, all between the display, settings, designer and
+  diagnostics modules (M4–M6 remove them).
+- Checked: the golden replay (16 simulated days, every control and emitter; 7 recorded real days) decides the same
+  at every step; the drivers' flags are tested against the old checks for every control.
+
+## M2a replay and golden master – 2026-12-09 (no version change)
+
+- `tools/replay.py`: the decision core stepped every 30 s through 16 simulated 48-hour days – every control (TPI,
+  PID, on/off, curve, external thermostat, AC, storage heater, TRV only) and emitter (radiator, floor, electric floor,
+  fan coil, floor cooling, district heating's return) on tests/sim.py's houses, with a window, presence, a lost
+  sensor, a cold front, presets, a manual target and a restart – and through recorded real days (Home Assistant's
+  history fed through hcd's engine). Every decision is kept (reason, output, demand, target, external command, flow
+  target, details) and the supervisor's state at the end.
+- `tests/test_replay_golden.py`: today's decisions are the golden master; a later change of the core must decide
+  the same at every step. The simulated recordings are in `tests/data/replay/` (92 160 steps); the real days stay
+  outside the repository (private) and are checked only where they exist.
+- No running code changed.
+
+## 0.103.1 – 2026-12-09
+
+- System model: an HC Lite instance (its thermometer is read on the Shelly) shows as one room under its own name, not
+  as a circuit without rooms.
+
+## 0.103.0 – 2026-12-09 (M1 of the module work)
+
+**The system model – read only.**
+
+- `core/system.py`: one house's heating in one shape – heat sources (with the tank they charge or the room a room
+  unit heats) → circuits / zones (direct, zone, mixing; a zone's mixing circuits) → rooms → heat emitters (radiator,
+  floor, fan coil, AC indoor, electric, a stove HC never switches).
+- `core/system_build.py`: built from today's settings and the home plans; the houses are the info panel's, joined
+  along the pipes (a central boiler's / tank's / mixing circuit's zones, a circuit or heat pump on its tank). Notes:
+  a heated room without an emitter, a circuit without a source, a plan room no instance heats, two live instances
+  leading one room, a boiler / heat pump / AC unit drawn on the plan without an instance, no home plan.
+- `system_ha.py`: websocket `hc_thermostat/system/get` (admins); the diagnostics get the model's summary without
+  names or entity ids (through `hass.data`, no import across modules).
+- HC setup panel: a new **System** tile – the model per house (sources, circuits, rooms with size, emitters, TRVs,
+  which instance heats what) and the notes. Nothing can be changed there.
+- Nothing reads the model to decide or switch; the decisions do not change. 24 new tests, among them the developer's
+  house and the buffer reference house from their live settings (anonymised). Module map: 3 new files, no new
+  boundary crossing (60 exceptions, unchanged).
+
+## M0 module map – 2026-12-09 (no version change)
+
+- **Seven modules around one system model** (decided 9 December): heat sources, heat emitters, control core,
+  display, diagnostics, settings, system designer – plus the inputs / outputs and the independent safety layer.
+- `modules.toml` maps all 111 Python files and 12 scripts; `tools/module_map.py` reports the files per module and
+  the imports that cross a boundary; `tests/test_module_boundaries.py` (5 tests) fails on a new crossing, on a
+  stale exception and on a Home Assistant import in `core/`. Today 60 crossings are listed as exceptions, to be
+  removed in M1–M2. See `docs/MODULES.md` / `docs/MODULES.hu.md`.
+- No running code changed; 1637 tests pass.
+
+## hcd 0.1.6 – 2026-12-08
+
+- **hcd on the 0.102.0 core.** The add-on had run the 0.79.2 core since 25 November; it is rebuilt with the current
+  one (no hcd code change, the 23 hcd tests pass, a local shadow start with the developer's settings decided as the
+  integration did).
+- Shadow comparison in the developer's house: from 2 December the targets agreed only 70–78 % of the time and hcd
+  burned 13–22 % less – its settings file still had the night target of 21 °C, the integration 21.5 °C. A settings
+  file is not followed by `learned_from` (that takes only the learned values and the regulator), so a change of an
+  option has to be made in `hcd.yaml` too.
+
+## 0.102.0 – 2026-12-06
+
+**Heat sources on the floor plan.**
+
+- **Home setup, Fixtures step – heat sources.** Beside *Door* and *Window*: *Radiator*, *Stove / fireplace*,
+  *Boiler*, *AC, indoor*, *AC, outdoor*, *Heat pump*. Click where it goes: a radiator, the boiler and an AC indoor
+  unit go just inside the room's nearest wall; a stove anywhere in the room; an AC outdoor unit and a heat pump may
+  stand outside the house (a 2.5 m strip round it). A room may have more radiators and stoves. Drag them; a radiator
+  or a stove dragged into another room belongs to that room.
+- **Tied to a device.** The boiler, the AC units and the heat pump can be tied to a climate, switch, water heater or
+  binary sensor entity; HC info's markers then show its live state (orange while it heats, defrosts or is on). A
+  radiator has a length (0.8 m to start with), drawn along its wall.
+- **The devices are placed here too.** The ticked TRV heads, switches and window sensors not yet on the plan are
+  listed under *Devices to put on the plan*: a click puts one into its room, then drag it into place. Deleting a
+  device only takes it off the plan.
+- **One set of markers.** They are the picture's markers (the picture step still fine-tunes them on the picture) and
+  are now saved with the plan whether there is a picture or not. HC info's plan view draws the heat sources with
+  their state; the drawing widens for an outdoor unit outside the house.
+- Plan markers: new ids `boiler:N`, `acin:N`, `acout:N`, `hp:N`, `stove:<room>:N`; optional `entity` and a radiator's
+  `w`; only `acout` and `hp` may lie before the house (down to −10 m).
+
+## 0.101.0 – 2026-12-06
+
+**Doors and windows on the floor plan.**
+
+- **Home setup, new 5th step – Fixtures** (the picture is the 6th step, the summary the 7th). Choose *Door* or
+  *Window*, then click on a wall: it sticks to the nearest wall (within 60 cm) and stays on it – a door 0.90 × 2.05 m,
+  a window 1.20 × 1.20 m on a 0.90 m sill to start with. Placed ones can be dragged along the wall or onto another
+  wall, moved 5 cm at a time with the arrow keys, deleted with the Delete key or the button; width, height and a
+  window's sill are set in the box below the plan. Where two parts of one room touch there is no wall to put one on.
+- **The other side is found from the plan.** Each door and window shows the rooms it joins (*Kitchen ↔ Living
+  room*) or that it leads outdoors, using the wall thickness between rooms. A door belongs to the room it opens into;
+  *Open into the other room* turns it round.
+- **They go with their room.** Dragging a whole room in the 4th step takes its doors and windows along; on the way
+  to the 5th step each is put back on a wall of its own room (one whose room left the plan is dropped).
+- **Drawn everywhere the plan is drawn.** HC info's plan: a brown band and the door's swing, a light blue window
+  across the wall. The dollhouse: doors and windows on the walls (on the cut front walls as far as they reach). The
+  AI picture's drawing has them too, and its text tells per room where the windows are and where each door leads
+  (by room kind only – no names).
+- Plan: new optional `openings` (at most 120: `kind`, `room`, `to`, `ori`, `dir`, `x`, `y`, `w`, `h`, `sill`),
+  checked by `home/save` and kept by the store; `home/ai_image` takes `openings`.
+
+## 0.100.0 – 2026-12-06
+
+**Rooms by their sizes: width × length, the floor area worked out.**
+
+- **Home setup, 3rd step – the size in parts.** Each room is one rectangular part to start with: width × length,
+  inside measure, without the walls. A room that is no rectangle (an L, a T) gets more parts with *+ part* (at most
+  6); a part can be deleted. The floor area is worked out from the parts as you type and is what HC saves – no
+  more floor area typed by hand that the drawing then disagrees with. The ceiling height stays per room.
+- **"I do not know the sizes".** A room can still be given only its floor area (as before 0.100.0); it then counts
+  in the heat loss but is not on the floor plan. *Enter the sizes* turns it back. A room of an older plan without a
+  drawing opens this way.
+- **4th step – placing, no drawing.** The parts come with their sizes; on the way to the step every part without a
+  place is laid out once (a room's parts side by side, the rooms in rows, below what is already placed), then you
+  drag them into place. *Lay out again* re-arranges the floor (it asks first). Sizing a part on the plan changes its
+  size in the 3rd step too.
+- **Parts stick together, rooms a wall apart.** The parts of one room snap to each other with no gap, and parts that
+  touch move together as one room. Two rooms snap a wall's thickness apart: one wall thickness for the home
+  (`wall_m`), 12 cm for a new home. A plan drawn before 0.100.0 has its rooms touching, so it keeps 0 cm until it is
+  set. The picture step and its markers see only the rooms on the plan.
+- Plan: new optional `wall_m` (0–0.6 m) checked by `home/save` and kept by the store.
+
+## 0.99.0 – 2026-12-03
+
+**The house's picture made by your own AI (Gemini), on a button press.**
+
+- **Home setup, 5th step – Make a picture with AI.** Shown when an AI Task entity can make pictures (the one the
+  instances use for the daily report, else the first such entity). HC sends the dollhouse of the plan's largest floor
+  (walls cut at 1.1 m, no text, neutral colours, drawn into a PNG by the panel) as the layout to follow, and a text
+  made from the plan: the room kinds from a fixed word list (an area named after a person is just "room"), sizes,
+  where each room lies, the heat sources (radiator, tiled stove, heat pump unit…), unheated rooms. No names,
+  addresses, device names or readings. Three styles (daylight, evening lights, white scale model) plus one wish of
+  your own (at most 300 characters).
+- **The drawing's corners become the picture's.** The AI keeps the drawing's framing, so the four corners start in
+  place – usually only a small correction is needed. Markers already placed stay (they are in plan metres).
+- **Keep or ask again.** The drawing and the AI's picture side by side; *Use this one* takes it into the corners and
+  markers steps, *Make another* asks again. Nothing is saved until the plan is saved; the drawing is written to the
+  media folder only for the request and removed after it.
+- **Cost guard.** Only on a button press, at most 5 pictures a day per home (counted in `hc_thermostat.ai_images`);
+  the panel shows how many are left. A failure shows the AI service's own words.
+- New websocket command `hc_thermostat/home/ai_image`; `home/scan` tells `ai_image`, `ai_entity_name`, `ai_left`.
+
+## 0.98.0 – 2026-12-02
+
+**The home's own picture with live data on it.**
+
+- **Home setup, 5th step – Picture (optional, after the floor plan).** Upload any picture of the house – an
+  AI-made top-down dollhouse picture, a 3D render, a photo of the plan. The panel makes it at most 2000 px wide
+  (WebP) before it is sent. **Four corners:** drag four points onto the house's corners (back left, back right,
+  front right, front left, as on the plan); the plan's outline is drawn over the picture through a homography, so a
+  perspective picture fits as well. **Markers:** the devices ticked in step 2 (TRV heads / thermostats, switches /
+  relays, windows / doors), a radiator for every room heated by radiators and the tiled stoves; dragged into place
+  and kept in plan metres, so a new picture only needs its four corners again.
+- **HC info – Picture.** The drawing tab's first view when there is a picture (until another view is chosen):
+  the room temperatures where the rooms are, a heat map layer, and the markers in their live state – a TRV head or
+  thermostat heating, a relay on, a window open, a radiator only when its room gets warm water by measurement, a
+  stove as a heat source HC does not control. A tap tells what a marker measures and does. The 24-hour replay works
+  here too. The AI analysis button stays on the cutaway.
+- The picture is stored next to Home Assistant's configuration (`hc_thermostat/home_<home>.<webp|png|jpeg>`),
+  checked to be a real picture of at most 3 MB, one per home, removed when taken off – and never served as a public
+  file: the panel gets it over the websocket (`hc_thermostat/home/image`). Information only: no instance controls
+  differently because of it.
+
+## 0.97.0 – 2026-12-02
+
+**The floor plan: an editor in the home setup, the plan from above and a dollhouse in HC info, a 24-hour replay.**
+
+- **Home setup, 4th step – Floor plan (optional).** The house is put together from rectangles in metres, per Home
+  Assistant floor; a room may be several rectangles (an L-shaped hall). Drag a room, size it at its corner, nudge it
+  5 cm with the arrow keys, edges within 25 cm snap together; or type its position and size. Each room shows its
+  drawn area against the floor area entered (✓ within 5 %, otherwise the difference – the entered one stays, one
+  button takes the drawn one). *Lay out from the m² entered* gives a first layout (two 4.4 m deep rows, the small
+  rooms stacked in a 1.2 m column); a room with no floor area gets a guessed box that is never saved as its area
+  until it is sized by hand. Skipped or deleted: HC info draws the cutaway as before.
+- **HC info – Cutaway · Floor plan · Dollhouse.** With a floor plan the drawing tab gets a view switch (remembered,
+  the cutaway first). The plan from above and the dollhouse (isometric SVG, back walls full height, front walls cut
+  low, ceiling height from the home, floors stacked, turned in 90° steps) colour every room by its temperature on one
+  scale (17 °C blue – 21 °C – 25 °C red); unheated rooms are hatched, rooms without a reading grey and say why. A tap
+  opens the room's details. The cutaway takes its room order from the plan (left to right).
+- **Replay.** `hc_thermostat/home/history` gives each room's thermometers (their mean) and the outside temperature
+  every half hour for the last 24 hours from the recorder; a slider and a play button show the house cooling off at
+  night. Asked at most every 5 minutes.
+- **A room only the plan knows has its reading.** The info payload carries the plan's room thermometers read now
+  (`home_readings`), so such a room (a WC no instance reads) is drawn with its number in every view.
+
+## 0.96.0 – 2026-12-02
+
+**The house drawing from the home plan, honest about what it knows, and on any screen.**
+
+- **Layout from the home plan.** When the home is described (0.95.0), the drawing has every room of it – the
+  unheated ones too, marked so, and the rooms only the plan knows with the emitter their heating types name – and
+  leaves out the areas that are not part of the home. One row per Home Assistant floor (the lowest first, the floor's
+  name in the wall when there are several, the plant room on the lowest), no empty staircases; each room as wide as
+  its floor area says against the median (0.55–1.9). A single storey of many rooms gets a little taller rooms. A
+  tiled stove or fireplace is named in its room ("not controlled"). Without a plan the drawing is as before.
+- **Honest readings.** A room without a number says why: *no reading* (it has a thermometer, no value now) or *not
+  wired* (no thermometer) – in a dashed box, never a made-up number. In a narrow room the window moves right of the
+  thermostat or is left out (an open one is still said).
+- **Pipes show what is measured.** Flowing water only when a measurement confirms the heat (a flame signal, or the
+  boiler's power above its burning level); the command alone – or shadow mode – is a dashed line, and the radiators
+  and floors do not glow. A boiler with its power measured and no flame signal shows its flame only when the power
+  says it burns.
+- **HC info: full screen, details, phones.** A full-screen button for the drawing, the overview and the hydraulic
+  diagram (Esc closes it); a phone turned on its side goes full screen by itself. On wide screens the details beside
+  the drawing can be closed – closed at first, then as last left (`hc-info:side`). A phone held upright scrolls a
+  laid-out house sideways at a readable size instead of shrinking it; the hydraulic diagram scrolls too.
+- The info payload carries the host's saved home plan (`home_plan`); the plans are read at start.
+
+## 0.95.0 – 2026-12-02
+
+**The home setup: areas, devices, rooms – the base the house drawing will build on.**
+
+- **Areas in three states.** A new task of the HC setup panel (*Add a home* on the start page, a tile on a home's
+  page) lists every Home Assistant area as heated, unheated (drawn and counted, never controlled) or not part of the
+  home; an area another home (a saved plan or another instance's room) has is taken; an outdoor area may give the
+  outside thermometer. An existing home starts from what its instances use now.
+- **Devices per area with a role and a reason.** Room thermometer, humidity, TRV head / thermostat, switch / valve,
+  floor and radiator surface thermometers, power meter, window / door, presence – ticked as suggested. Left out, with
+  the reason: fridge / freezer (by name, or a reading below 8 °C), plant sensors (by the device), a TRV head's own
+  thermometer, pipe / boiler thermometers, calculated values (template, statistics, powercalc…), a stand-alone
+  thermostat, a head another instance drives. A reading above 30 °C is suggested as a radiator surface thermometer;
+  a humidity sensor goes with its device's thermometer. A relay's own consumption, configuration entities and
+  switches on a climate device are not listed; what is not heating by its name is folded away.
+- **Rooms:** several heating types each, among them *tiled stove / fireplace – not controlled* (an unheated room may
+  have one); floor area and ceiling height in metric or US customary units as Home Assistant is set (stored metric);
+  the home's heat loss (learned, else set) shared out by volume once every heated room has a floor area – W/K, design
+  (−15 °C) and current demand.
+- Websocket commands `hc_thermostat/home/{scan,save,list,delete}`, the store `hc_thermostat.homes` (core/home_plan.py,
+  home_ha.py, www/hc-home-setup.js). Information only: no instance controls differently because of it.
+
 ## 0.94.0 – 2026-12-02
 
 **The HC setup panel takes a home as one (feedback from a buffer system: nine instances, nine tiles).**

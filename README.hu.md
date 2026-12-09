@@ -72,7 +72,7 @@ A kerek termosztát kártya külön projekt: [hc-dial-card](https://github.com/G
 
 ### Beállító varázsló
 
-Oldalsáv-panel, **HC beállítás** (csak adminnak), hat lépésben: mit állítunk be (új vagy meglévő példány) →
+A **HC** panel **Beállítás** fülén (csak adminnak; korábban a *HC beállítás* oldalsáv-panel, a `/hc-wizard` cím továbbra is megnyitja), hat lépésben: mit állítunk be (új vagy meglévő példány) →
 hőforrás → rendszer és szabályozás, a javaslati mátrix értékelésével és indoklásával → eszközök (csak a
 választott szabályozáshoz kellő mezők, előre kitöltött javaslatokkal) → az ezekből kiszámolt beállítások,
 mindegyik indoklással és átírható (ciklus és minimális égés a rendszerből, a klíma lépésköze és határai, a gáz
@@ -88,6 +88,45 @@ táblában, kiemelve, ahol eltérnek; csak az űrlapon átírt mezők kerülnek 
 rendszernél pedig a **Pufferes rendszer módosítása** – a pufferes beállító a meglévő rendszerrel kitöltve: az átírt
 eszközök a puffer, a körök és a hőszivattyú-koordináció beállításába kerülnek, új helyiség vagy kör árnyék módban
 jön létre, a kivett helyiség csak kikerül a rendszerből. Semmi nem törlődik; hibás mentésnél minden visszaáll.
+
+**Az otthon: területek, eszközök, helyiségek (0.95.0).** A kezdőlapon **Új otthon felvétele**, egy meglévő otthon
+lapján pedig a saját csempéje. Három lépés és egy összegzés:
+1. **Területek.** Minden Home Assistant-terület látszik. Mindegyik **fűtött**, **fűtetlen** (kamra, garázs: nem kap
+   szabályozást, de rajzon van, és beszámít az alapterületbe) vagy **nem tartozik** az otthonhoz. Egy másik otthon
+   területe foglalt. Kültéri területből választható a kinti hőmérő forrása.
+2. **Eszközök.** Területenként a fűtéshez kapcsolódó entitások (helyiséghőmérő, páratartalom, szelepfej / termosztát,
+   kapcsoló / szelep, padlóhőmérő, radiátor-felület hőmérője, teljesítménymérő, ablak / ajtó, jelenlét)
+   jelölőnégyzettel. Ami kimarad, annál ott az ok: hűtőben vagy fagyasztóban van, növényszenzor, a szelepfej saját
+   hőmérője, cső- vagy kazánhőmérő, számított érték, túl hideg egy lakott helyiséghez, vagy egy másik HC-példány
+   vezérli. A 30 °C fölötti „helyiséghőmérő” radiátor-felület hőmérőnek ajánlott. Ami a nevéből nem fűtés (lámpa,
+   dugalj), az összecsukva látszik.
+3. **Helyiségek.** Fűtéstípusok (több is lehet: radiátor, padló-, falfűtés, fan-coil, klíma, elektromos fűtő,
+   hőtárolós kályha, **cserépkályha / kandalló – nem vezérelt**, egyéb), alapterület és belmagasság (metrikus vagy
+   angolszász, a Home Assistant beállítása szerint). Ha a HC már ismeri a ház hőveszteségét, a helyiségek a
+   térfogatuk arányában kapnak belőle (W/K, méretezési és mostani hőigény).
+
+A leírás a `hc_thermostat.homes` tárba kerül; egyik példány sem szabályoz másképp tőle.
+
+**A ház rajza ebből (0.96.0).** A HC info a leírt otthon minden helyiségét rajzolja – a fűtetleneket jelölve, a nem
+hozzá tartozó területeket kihagyva –, Home Assistant-szintenként egy sorban, a helyiségeket az alapterületük
+arányában szélesen. Ahol nincs szám, ott „nincs adat” vagy „nincs bekötve” áll. A csövekben csak akkor folyik a víz,
+ha mérés (lángjel vagy a kazán áramfelvétele) igazolja a fűtést; a puszta parancs és az árnyék mód szaggatott. A
+rajznak teljes képernyős gombja van (mobil fekvőben magától teljes képernyő, állóban oldalra görgethető), széles
+képernyőn a mellette lévő részletek bezárhatók.
+
+**Alaprajz (0.97.0).** Az otthon-varázsló 4. lépésében téglalapokból, méterben rajzolható meg a ház (húzás,
+méretezés, illesztés; a rajzolt terület a beírthoz képest; első elrendezés az alapterületekből). A HC info Rajz
+fülén ezután Metszet, Alaprajz és Babaház közül lehet választani, a helyiségek színe a hőmérsékletük (17–25 °C), az
+elmúlt 24 óra visszajátszható; a metszet sorrendje az alaprajzot követi.
+
+**Saját házkép (0.98.0).** Az 5. lépésben bármilyen kép feltölthető a házról (jól működik egy AI-val készült
+babaház-kép), amelyet a négy sarka köt az alaprajzhoz; a bepipált eszközök, a radiátorok és a cserépkályhák jelölői
+rákerülnek. A HC info ezután a képpel nyit: helyiséghőmérsékletek, hőtérkép és az eszközök élő állapota.
+
+**Házkép az AI-tól (0.99.0).** Ha van képkészítésre képes AI Task (Google Gemini), az 5. lépésben a HC maga kéri meg
+a képet: elküldi az alaprajzodból rajzolt babaházat (csak a falak) és a helyiségek leírását (fajta, méret, hőforrás –
+név, eszköz és mérés nélkül), három stílus egyikében, a saját kiegészítéseddel. A kép a mintát követi, ezért a négy
+sarok eleve a helyén van. Csak gombnyomásra, naponta legfeljebb 5; az el nem fogadott kép nem marad meg.
 
 ### Egyszerűbb beállítás
 
@@ -219,7 +258,7 @@ a hőforrás × fűtőkészülék mátrixszal: [DECISION_CHAIN.hu.md](DECISION_C
 
 ### HC info panel
 
-Oldalsávi panel, **HC info** (csak adminoknak, csak olvas): egy példány minden adata. A fűtési rendszere a típusa
+A **HC** panel **Otthon** füle (csak adminoknak, csak olvas; korábban a *HC info* oldalsávi panel, a `/hc-info` cím továbbra is megnyitja): egy példány minden adata. A fűtési rendszere a típusa
 szerint lerajzolva (kazán, hőszivattyú, távfűtési hőközpont, pellet, elektromos, hőtároló, klíma; radiátor,
 szelepfej, padló, fan-coil; központi kazán a zónáival, puffertartály), minden elem mellett a saját adataival; a rajz
 mellett a döntés, presetek és célok, a bemeneti és kimeneti eszközök élő állapottal, a bemenetek, amikre döntött (a
@@ -305,6 +344,53 @@ amikor a tetőnek még van állítható tartaléka az igény fölött, és csak 
 igény + leállítási tartalékot (legfeljebb amit a csőkígyó el tud érni). Előbb is indít, ha a puffer egyenletesen hűl,
 és ezzel az ütemmel a tartalék a hőszivattyú előfutási idején belül (alapból 60 perc) elfogyna – ennyi idő kell, mire
 a csőkígyó hője felér. A kettő egymás mellett látszik; egy beállítás dönti el, melyik vezérel (alapból a klasszikus).
+
+### A HC panel (0.106.0)
+
+Egy oldalmenü-bejegyzés, **HC** (adminoknak), öt füllel – a cím megőrzi a fület (`/hc#rooms`, …):
+
+- **Otthon** – a ház, a példányai, a rajz és az áttekintés (a lenti HC info panel);
+- **Helyiségek** – minden ház minden helyisége: most, cél, melyik példány fűti – élőben;
+- **Rendszer** – a fűtés egy modellként (lent): megtekintés, szerkesztés, hozzáadás;
+- **Beállítás** – új példány, otthon-terv, pufferes rendszer (a fenti varázsló);
+- **Diagnosztika** – példányonként: miért fűt vagy miért nem, minden bemenet a korával (a régi mérés kiemelve), egy
+  24 órás, szűrhető eseménynapló (döntések, kapcsolások, figyelmeztetések), az árnyék-szolgáltatás (hcd)
+  összevetése és az élesítési lista. A letölthető diagnosztika ugyanezt az összefoglalót tartalmazza, nevek és
+  entitás-azonosítók nélkül.
+
+A régi `/hc-info` és `/hc-wizard` cím továbbra is megnyitja a régi oldalt (könyvjelző, a tárcsakártya hivatkozása),
+az oldalmenüben már nem látszanak.
+
+### Otthon-terv és házrajz (0.95.0–0.102.0)
+
+*Beállítás* → az otthon lapján egyszer kell leírni az otthont: minden terület fűtött, fűtetlen vagy nem tartozik
+hozzá; a helyiségek mérete (szélesség × hosszúság vagy részekből), belmagassága és fűtéstípusai (a HC által nem
+kapcsolt cserépkályha „nem vezérelt”); ajtók és ablakok a falakon; a hőforrások (radiátor, kályha, kazán, klíma bel- és
+kültéri egység, hőszivattyú) egy alaprajz-szerkesztőben elhelyezve. Az *Otthon* fül ebből rajzolja a házat –
+szintenként egy sor, felülnézeti alaprajz és babaház hőtérképpel, 24 órás visszajátszással –, és megmondja, amit nem
+tud („nincs bekötve”, „nincs adat”). Saját házkép is felrakható élő jelölőkkel, és egy AI-feladat entitás (pl. Gemini)
+gombnyomásra rajzol egyet (napi öt). A terv nem változtat a HC döntésein.
+
+### Rendszer: megtekintés, szerkesztés, hozzáadás (0.103.0–0.110.0)
+
+A *Rendszer* fül minden házat egy modellként mutat – hőtermelők → körök / zónák → helyiségek → hőleadók –, a
+példányok beállításaiból és az otthon-tervből, megjegyzésekkel arról, ami hiányosnak látszik.
+
+- **Szerkesztés:** ceruza jelzi, mi módosítható – a hőtermelő fajtája, a kör hőleadó-rendszere, honnan kap hőt egy
+  zóna (központi kazán, puffer, keverőkörök), a keverőkör vagy hőszivattyú tartálya, az otthon-terven pedig, hogy egy
+  helyiség fűtött-e és milyen hőleadói vannak. A módosítások listába gyűlnek; az *Előnézet* példányonként régi → új
+  sort mutat, azt, ami a mentést megakadályozza (pl. a mostani vezérlés az új párosítással nem működne), amit érdemes
+  megnézni, és a rajzot mentés után. A *Mentés* csak akkor fut, ha az előnézet óta semmi nem változott, és egyik
+  érintett példány sem fűt fel vagy ég; az előző beállítás a beállítás-előzményekbe kerül (*Korábbi beállítás
+  visszaállítása*). Az élesen futó (nem árnyék módú) példány és a HC Lite zárolva van – előbb árnyék módba kell tenni.
+- **Hozzáadás:** minden ház felajánlja, ami a rajzáról hiányzik – a terven rajzolt kazán / hőszivattyú / klíma példány
+  nélkül, fűtött helyiség, amelyet egy példány sem vezérel, kör hőforrás nélkül –, és bármilyen más hőtermelőt. A
+  beállító varázsló a rajzból kitöltve nyílik meg (hőforrás, rendszer, név, a helyiség hőmérője, a ház); a kimenetet te
+  választod ki, és árnyék módban indul. Pufferes rendszer zónájánál a pufferes beállítás nyílik meg a helyiséggel.
+
+A kód rögzített határú modulokra oszlik (hőtermelők, hőleadók, vezérlő mag, megjelenítés, diagnosztika, beállítás,
+tervező, ki- és bemenet, biztonság) – lásd [docs/MODULES.hu.md](docs/MODULES.hu.md); minden új határsértés teszthibát
+okoz, és felvett napok visszajátszása igazolja, hogy egy átalakítás után lépésről lépésre ugyanúgy dönt.
 
 ## Hőforrások és rendszerek
 

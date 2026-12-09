@@ -118,16 +118,17 @@ def test_add_integration_offers_the_wizard_first(monkeypatch):
     kind, kw = asyncio.run(flow.async_step_user())
     assert kind == "menu" and kw["menu_options"] == ["open_wizard", "manual"]
     assert kw["step_id"] == "start" and hasattr(flow, "async_step_start")  # Home Assistant calls the menu's own step
-    wizard = importlib.import_module("hc_thermostat.wizard")
+    setup_mod = importlib.import_module("homeassistant.setup")
     called = []
 
-    async def setup(hass):
-        called.append(hass)
-    monkeypatch.setattr(wizard, "async_setup_wizard", setup)
+    async def setup(hass, domain, config):  # 0.108.0 (M6a): Home Assistant sets the integration up
+        called.append(domain)
+        return True
+    monkeypatch.setattr(setup_mod, "async_setup_component", setup)
     flow.hass = object()
     kind, kw = asyncio.run(flow.async_step_open_wizard())
     assert kind == "abort" and kw["reason"] == "use_wizard" and kw["description_placeholders"]["url"] == "/hc-wizard"
-    assert called  # the panel is served now – before, only after the first instance
+    assert called == ["hc_thermostat"]  # the panel is served now – before, only after the first instance
     kind, kw = asyncio.run(flow.async_step_manual())
     assert kind == "form" and kw["step_id"] == "user"
 
@@ -167,7 +168,7 @@ def test_texts():
         assert st["sections"]["regulation"]["data"]["valve_delay_s"]
     js = (ROOT / "www" / "hc-wizard-panel.js").read_text()
     assert 'external_heat: ["Külső vezérlésű hőtermelő"' in js and '"valve_delay_s"]' in js
-    assert json.loads((ROOT / "manifest.json").read_text())["version"] in ("0.47.0", "0.48.0", "0.48.1", "0.48.2", "0.48.3", "0.49.0", "0.50.0", "0.51.0", "0.51.1", "0.51.2", "0.52.0", "0.52.1", "0.53.0", "0.54.0", "0.55.0", "0.56.0", "0.56.1", "0.57.0", "0.57.1", "0.58.0", "0.59.0", "0.60.0", "0.61.0", "0.62.0", "0.63.0", "0.64.0", "0.64.1", "0.65.0", "0.65.1", "0.65.2", "0.65.3", "0.66.0", "0.67.0", "0.68.0", "0.69.0", "0.70.0", "0.70.1", "0.71.0", "0.71.1", "0.71.2", "0.71.3", "0.71.4", "0.72.0", "0.73.0", "0.74.0", "0.75.0", "0.76.0", "0.77.0", "0.77.1", "0.77.2", "0.77.3", "0.78.0", "0.78.1", "0.78.2", "0.78.3", "0.78.4", "0.79.0", "0.79.1", "0.79.2", "0.79.3", "0.79.4", "0.79.5", "0.79.6", "0.79.7", "0.79.8", "0.79.9", "0.80.0", "0.81.0", "0.81.1", "0.81.2", "0.82.0", "0.82.1", "0.82.2", "0.82.3", "0.82.4", "0.82.5", "0.82.6", "0.82.7", "0.83.0", "0.84.0", "0.85.0", "0.86.0", "0.87.0", "0.87.1", "0.88.0", "0.89.0", "0.89.1", "0.89.2", "0.89.3", "0.90.0", "0.90.1", "0.90.2", "0.91.0", "0.91.1", "0.92.0", "0.92.1", "0.93.0", "0.93.1", "0.94.0")
+    assert json.loads((ROOT / "manifest.json").read_text())["version"] in ("0.47.0", "0.48.0", "0.48.1", "0.48.2", "0.48.3", "0.49.0", "0.50.0", "0.51.0", "0.51.1", "0.51.2", "0.52.0", "0.52.1", "0.53.0", "0.54.0", "0.55.0", "0.56.0", "0.56.1", "0.57.0", "0.57.1", "0.58.0", "0.59.0", "0.60.0", "0.61.0", "0.62.0", "0.63.0", "0.64.0", "0.64.1", "0.65.0", "0.65.1", "0.65.2", "0.65.3", "0.66.0", "0.67.0", "0.68.0", "0.69.0", "0.70.0", "0.70.1", "0.71.0", "0.71.1", "0.71.2", "0.71.3", "0.71.4", "0.72.0", "0.73.0", "0.74.0", "0.75.0", "0.76.0", "0.77.0", "0.77.1", "0.77.2", "0.77.3", "0.78.0", "0.78.1", "0.78.2", "0.78.3", "0.78.4", "0.79.0", "0.79.1", "0.79.2", "0.79.3", "0.79.4", "0.79.5", "0.79.6", "0.79.7", "0.79.8", "0.79.9", "0.80.0", "0.81.0", "0.81.1", "0.81.2", "0.82.0", "0.82.1", "0.82.2", "0.82.3", "0.82.4", "0.82.5", "0.82.6", "0.82.7", "0.83.0", "0.84.0", "0.85.0", "0.86.0", "0.87.0", "0.87.1", "0.88.0", "0.89.0", "0.89.1", "0.89.2", "0.89.3", "0.90.0", "0.90.1", "0.90.2", "0.91.0", "0.91.1", "0.92.0", "0.92.1", "0.93.0", "0.93.1", "0.94.0", "0.95.0", "0.96.0", "0.97.0", "0.98.0", "0.99.0", "0.100.0", "0.101.0", "0.102.0", "0.103.0", "0.103.1", "0.104.0", "0.105.0", "0.106.0", "0.107.0", "0.108.0", "0.109.0", "0.110.0")
 
 
 # --- review of 11-12 evening: the failsafe covers the whole step, the executor's parts are separate, saves at once ---

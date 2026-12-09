@@ -315,3 +315,24 @@ def test_allow_list_resolves_a_host_name_right_after_a_boot(monkeypatch):
 
     assert asyncio.run(go("172.30.33.7")) == "passed"
     assert asyncio.run(go("172.30.33.8")).status == 403
+
+
+# --- 0.1.8: the integration's decision settings followed ------------------------------------------------------------
+def test_engine_follows_the_integrations_settings_and_keeps_its_state():
+    from datetime import datetime, timezone
+    from hc_core.inputs import SampleTable
+    from hcd.engine import Engine
+    hc = {"control": "tpi", "heat_source": "onoff_boiler", "system": "radiator_single", "indoor_entity": "sensor.t",
+          "outdoor_entity": "sensor.o", "target_night": 21.0, "house_area_m2": 55.0}
+    eng = Engine(hc, SampleTable(), None, datetime(2026, 12, 9, tzinfo=timezone.utc))
+    eng.sup.manual_target = 23.0
+    before = eng.sup.state()
+    changed = eng.follow_settings({**hc, "target_night": 21.5, "house_area_m2": 60.0, "indoor_entity": "sensor.ha"},
+                                  keep=())
+    assert changed == ["house_area_m2", "target_night"]
+    assert eng.cfg.target_night == 21.5 and eng.cfg.house_area_m2 == 60.0
+    assert eng.conf["indoor_entity"] == "sensor.t"  # its own sensors stay
+    assert eng.sup.manual_target == 23.0  # the supervisor's state is kept through the rebuild
+    assert eng.sup.state()["learner"] == before["learner"]
+    assert eng.follow_settings({**hc, "target_night": 21.5, "house_area_m2": 60.0}) == []
+    assert eng.follow_settings({"target_night": 22.0}, keep=("target_night",)) == []

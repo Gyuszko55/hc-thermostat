@@ -9,12 +9,14 @@ from __future__ import annotations
 from dataclasses import replace
 from datetime import datetime, time, timedelta
 
+from .emitter_profiles import floor_limit_of, temper_offset_of  # 0.104.0 (M2c)
 from . import schedule  # 0.67.0
 from . import week  # 0.72.0
 from .cooling import DewGuard
 from .fancoil import FanCoil
 from .storage import Discharge, StorageCharger, charge_fraction
 from .curve import CurveRegulator, RunGate
+from .drives import AC, CURVE, ONOFF, STORAGE, TRV, Drive, drive  # 0.104.0 (M2b): what the control can do
 from .exercise import ValveExercise
 from .flatline import FrozenSensor
 from .heat_need import HeatNeedEstimator
@@ -122,6 +124,11 @@ class Supervisor:
         self._fail_partial = False  # 0.69.0: this fault window had a heating step with only a part of the cycle
 
     # --- persistence -----------------------------------------------------------
+    @property
+    def drive(self) -> Drive:
+        """0.104.0 (M2b): the heat source driver of the current settings (core/drives.py)."""
+        return drive(self.cfg.control)
+
     def state(self) -> dict:
         return {
             "pwm": self.pwm.state(),
@@ -313,7 +320,7 @@ class Supervisor:
         self.regulator.hold(now)
         self._catchup_stop(now, "paused")
         target = self._target_shown or cfg.frost_temp
-        external = ExternalCommand("off", target) if cfg.control in ("external", "ac") else None
+        external = ExternalCommand("off", target) if self.drive.managed else None
         return Decision(now, Reason.SAFETY_STOP, target, inputs.indoor.fresh(cfg.sensor_max_age_s),
                         inputs.outdoor.fresh(cfg.sensor_max_age_s), demand=0.0, output=False,
                         limited_by="safety_stop", fault=self.fault, external=external, flow_setpoint=None,
@@ -521,7 +528,7 @@ class Supervisor:
         """The optimal start's sum (0.79.0: apart, so the time left before it can be told too): the minutes left until
         the night end and the minutes the rise would take. None when no optimal start is in question."""
         cfg, now = self.cfg, inputs.now
-        if not (cfg.optimal_start and cfg.control in ("tpi", "pid", "onoff")) or self.preset is not None \
+        if not (cfg.optimal_start and self.drive.relay) or self.preset is not None \
                 or self.manual_target is not None or inputs.presence != Presence.HOME or not self._is_night(now):
             return None
         until = self._night_end_at(now)
@@ -731,7 +738,7 @@ class Supervisor:
         if self._fail_start_temp is None:
             self._fail_start_temp = indoor
             self._fail_partial = False
-        if cfg.catchup_gap > 0 and cfg.control in ("tpi", "pid") and self._last_partial:
+        if cfg.catchup_gap > 0 and self.drive.pwm_cycle and self._last_partial:
             # 0.69.0: after a catch-up the room settles back towards where the TPI's share holds it – it cools while
             # the relay still runs part of the cycle. Only a window with the whole cycle given counts: a dead source
             # still shows, the catch-up gives the whole cycle 30 min after the room is 0.5 °C behind.
@@ -933,7 +940,7 @@ class Supervisor:
         """Summer: floor cooling by a reversible heat pump, never below the dew point (+ margin)."""
         cfg, now = self.cfg, inputs.now
         self.curve.hold(now)
-        curve = cfg.control == "curve"
+        curve = self.drive.flow
         want = indoor is not None and self.dew.wants(indoor)
         guard = self.dew.check(indoor, inputs.humidity.fresh(cfg.humidity_max_age_s),
                                inputs.floor.fresh(cfg.floor_max_age_s), curve)
@@ -1065,7 +1072,7 @@ class Supervisor:
         """Floor temperature limit: details when heating must stop (the floor is too warm, or – where the floor
         sensor is required – it has no fresh reading); None when the floor allows heat."""
         cfg = self.cfg
-        limit = cfg.floor_limit  # floor_max, or by the covering and the probe position (0.37.0)
+        limit = floor_limit_of(cfg)  # floor_max, or by the covering and the probe position (0.37.0)
         if limit <= 0 and not cfg.floor_required:
             return None
         # Many sensors report only on a change: a cold, still floor may stay silent for an hour. While heating the
@@ -1093,14 +1100,14 @@ class Supervisor:
         cfg = self.cfg
         if cfg.floor_temper_night > 0 and (self._is_night(now) or self.active_preset(now) == "sleep"):
             return cfg.floor_temper_night
-        return round(shown + cfg.temper_offset, 2)
+        return round(shown + temper_offset_of(cfg), 2)
 
     def _floor_latch(self, inputs: Inputs, shown: float, use: bool) -> dict | None:
         """Floor tempering (0.35.0) and the floor fallback of a lost room thermometer (0.36.0): the latch on the floor
         reading, with hysteresis. None when it does not apply (not used now, not a floor system, not a relay control,
         no fresh floor reading)."""
         cfg = self.cfg
-        if not (use and cfg.floor_system and cfg.control in ("tpi", "pid", "onoff")):
+        if not (use and cfg.floor_system and self.drive.relay):
             self._temper_on = False
             return None
         heating = self.pwm.output or self._gate.output  # the same freshness as the floor limit
@@ -1123,7 +1130,7 @@ class Supervisor:
             return reason, ExternalCommand("heat", cfg.frost_temp + 1.0)
         if reason in (Reason.DISABLED, Reason.WINDOW, Reason.SEASON_OFF):
             return reason, ExternalCommand("off", target)
-        if inputs.managed_off and cfg.control == "external":
+        if inputs.managed_off and self.drive.adopt_manual:
             # 0.42.0: switched off by hand on the thermostat itself – respected (only frost overrides it)
             return Reason.MANAGED_OFF, ExternalCommand("off", target)
         if (inputs.uptime_s < cfg.restart_burn_window_s and inputs.actual_heating and indoor is not None
@@ -1190,7 +1197,7 @@ class Supervisor:
             decision = replace(decision, details={**decision.details, "optimal_start": early})
         if inputs.hp_mode:
             decision = replace(decision, details={**decision.details, "hp_mode": inputs.hp_mode})
-        if self.cfg.control in ("tpi", "pid") and self.exercise.step(inputs.now, decision.reason, decision.output):
+        if self.drive.pwm_cycle and self.exercise.step(inputs.now, decision.reason, decision.output):
             decision = replace(decision, reason=Reason.VALVE_EXERCISE, output=True, demand=0.0, limited_by=None,
                                details={"exercise_until": self.exercise.running_since + timedelta(seconds=self.cfg.exercise_s)})
         if self.manual_target is None:
@@ -1204,7 +1211,7 @@ class Supervisor:
         indoor = inputs.indoor.fresh(cfg.sensor_max_age_s)
         frozen = None
         heating = False
-        if cfg.control in ("tpi", "pid", "onoff"):
+        if self.drive.relay:
             heating = inputs.actual_heating if inputs.actual_heating is not None else (self.pwm.output or self._gate.output)
             self._note_flame(now, bool(heating))
             if self.frozen.step(now, indoor, bool(heating), self._target_shown or None):
@@ -1215,7 +1222,7 @@ class Supervisor:
         target = self._target(inputs)
         shown = target  # what the user set; the regulation may run a little lower while a cheaper source leads
         self._target_shown, self._pre_hold, self._preheat_hold = shown, None, None
-        yielding = inputs.yield_margin > 0 and cfg.control in ("tpi", "pid")
+        yielding = inputs.yield_margin > 0 and self.drive.pwm_cycle
         if yielding:
             target = target - inputs.yield_margin
         window = self._window_active_flag = self._window_active(inputs)
@@ -1227,7 +1234,7 @@ class Supervisor:
         # 0.92.0 (audit HC-059): the regulation (feed-forward, the sensor-lost model) asks for the heat of the target it
         # really runs to – lower while a cheaper source leads
         need_ctl = self.heat_need.need_kw(target, outdoor) if outdoor is not None and yielding else need
-        if cfg.control in ("tpi", "pid", "onoff"):
+        if self.drive.relay:
             # 0.50.0: τ from the quiet stretches (no burn, window closed, no other source counted)
             self.tau.update(now, bool(heating), not window and not inputs.window_open and inputs.other_heat_kw < 0.05
                             and not self._frost and not inputs.hp_mode, indoor, self.equilibrium(outdoor))
@@ -1284,18 +1291,18 @@ class Supervisor:
         if frozen is not None:
             floor_details = {**floor_details, **frozen}
 
-        if cfg.control == "storage":
+        if self.drive.finish == STORAGE:
             return self._storage_decision(inputs, reason, target, indoor, outdoor, loss, need)
-        if cfg.floor_cooling and cfg.control in ("curve", "onoff") and reason == Reason.SEASON_OFF:
+        if cfg.floor_cooling and self.drive.may_cool and reason == Reason.SEASON_OFF:
             return self._cool_decision(inputs, indoor, outdoor, loss, need)
 
-        if cfg.control == "trv":  # 0.81.0: TRV heads only – the rooms' heads get their targets; nothing to switch here
+        if self.drive.finish == TRV:  # 0.81.0: TRV heads only – the rooms' heads get their targets; nothing to switch here
             return Decision(now, reason, target, indoor, outdoor, fault=self.fault, loss_kw_per_k=loss, heat_need_kw=need,
                             other_heat_kw=inputs.other_heat_kw, details=dict(floor_details))
-        if cfg.control in ("external", "ac"):
+        if self.drive.managed:
             reason, command = self._external(inputs, reason, target, indoor)
             details: dict = dict(floor_details)
-            if cfg.control == "ac":
+            if self.drive.finish == AC:
                 reason, command, details = self._ac(inputs, reason, command, target, indoor)
             return Decision(now, reason, target, indoor, outdoor, fault=self.fault, external=command,
                             output=command.hvac in ("heat", "cool"), loss_kw_per_k=loss, heat_need_kw=need,
@@ -1308,11 +1315,11 @@ class Supervisor:
         settled = self._target_since is not None and (now - self._target_since).total_seconds() >= cfg.learning_settle_s
         if (reason in (Reason.REGULATING, Reason.AT_TARGET) and inputs.presence == Presence.HOME and settled
                 and indoor is not None and self.learner.boost is None and not yielding and tempering is None
-                and cfg.control in ("tpi", "pid")):  # 0.92.0 (audit HC-054): the TPI strength learns from TPI / PID only
+                and self.drive.pwm_cycle):  # 0.92.0 (audit HC-054): the TPI strength learns from TPI / PID only
             self.learner.regulating(now, dt, target, indoor, saturated=self._catchup)
-        if cfg.control == "curve":
+        if self.drive.finish == CURVE:
             return self._curve_decision(inputs, reason, target, indoor, outdoor, loss, need)
-        if cfg.control == "onoff":
+        if self.drive.finish == ONOFF:
             self.regulator.hold(now)
             if reason == Reason.REGULATING and tempering is not None:
                 regulating = indoor <= target - cfg.onoff_hysteresis or (self._gate.output and not self._temper_run)
@@ -1332,7 +1339,7 @@ class Supervisor:
             while len(self._indoor_log) > 2 and self._indoor_log[1][0] <= cut:
                 self._indoor_log.pop(0)
         no_power = inputs.power_available is False  # controlled power off: no heat now, no integral wind-up
-        if cfg.control in ("tpi", "pid"):
+        if self.drive.pwm_cycle:
             self._catchup_mode(now, inputs.circuits, inputs.uptime_s < cfg.catchup_low_confirm_s)  # 0.74.0: before the catch-up – it sets its thresholds
         if reason == Reason.REGULATING and not no_power:
             if hasattr(self.regulator, "offset"):
@@ -1385,7 +1392,7 @@ class Supervisor:
             output, limited = self.pwm.step(now, demand, allow)
         if self.load is not None:
             self.load.report(output, limited == "load_limit", now)
-        if cfg.control in ("tpi", "pid"):
+        if self.drive.pwm_cycle:
             heating = inputs.actual_heating if inputs.actual_heating is not None else output
             self.response.step(now, bool(heating), indoor, target,
                                reason in (Reason.REGULATING, Reason.AT_TARGET) and not inputs.window_open
@@ -1408,7 +1415,7 @@ class Supervisor:
             details = {**details, **floor_details}
         if catchup is not None and reason == Reason.REGULATING:
             details = {**details, "catchup": catchup}
-        catchup_mode = self._catchup_mode_info(now) if cfg.control in ("tpi", "pid") else None
+        catchup_mode = self._catchup_mode_info(now) if self.drive.pwm_cycle else None
         if catchup_mode is not None:
             details = {**details, "catchup_mode": catchup_mode}
         if reason == Reason.FLOOR_TEMPER:

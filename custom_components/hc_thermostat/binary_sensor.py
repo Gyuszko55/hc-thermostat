@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from homeassistant.components.binary_sensor import BinarySensorDeviceClass, BinarySensorEntity
 
+from .core.drives import drive  # 0.104.0 (M2b)
 from .const import CONF_ROLE
 from .entity import HcEntity
 from .room_groups import RoomBinaryGroup, groups_of, remove_old_groups
@@ -28,11 +29,11 @@ async def async_setup_entry(hass, entry, async_add_entities) -> None:
         async_add_entities([HcHpEnable(c), HcHpHeatDemand(c), HcHpSummer(c), HcHpExercise(c), HcHpWriteProblem(c),
                             *([HcSafetyStop(c)] if getattr(c, "safety", None) is not None else [])])
         return
-    entities = [HcFault(c)] if c.cfg.control == "trv" else [HcDemand(c), HcFault(c)]  # 0.81.0: trv – no demand
+    entities = [HcFault(c)] if not drive(c.cfg.control).switches else [HcDemand(c), HcFault(c)]  # 0.81.0: trv – no demand
     if getattr(c, "safety", None) is not None:
         entities.append(HcSafetyStop(c))  # 0.77.0
     # 0.48.0: a measurement with a limit (pressure, fuel, a fault code, a radiator…) gets the problem sensor too
-    if (c.cfg.control not in ("external", "ac", "trv") and c.conf.get("heat_source") != "external_heat") or c.measure_keys():
+    if (drive(c.cfg.control).own_demand and c.conf.get("heat_source") != "external_heat") or c.measure_keys():
         entities.append(HcBoilerProblem(c))
     # 0.46.0: a room with two or more presence sources / window contacts gets its group
     groups = [RoomBinaryGroup(c, s, k) for s, k in groups_of(c, ("presence", "window"))]

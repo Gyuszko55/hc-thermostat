@@ -34,7 +34,9 @@ from .core import measures as ms
 from .core import energy_rating as er_
 from .core import states as st_
 from .core.plausibility import Plausibility
-from .core.matrix import ROOM_SOURCES, default_curve, floor_system, source_defaults
+from .core.defaults import ROOM_SOURCES  # 0.105.0 (M3): defaults out of the matrix
+from .core.drives import AC, drive  # 0.104.0 (M2b): what the control can do
+from .core.settings_schema import build_config  # 0.105.0 (M3)
 from .core.target_source import ModeWatch, TargetFollower
 from .core.adapters import adapter_for
 from .core.model import Reason
@@ -126,13 +128,9 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
         data = {**entry.data, **entry.options}
         self.conf = data
         # safety defaults by heat source (electric: no blind fallback, floor limit); an explicit setting wins
-        system, source = data.get(CONF_SYSTEM), data.get(CONF_HEAT_SOURCE)
-        # a zone of a central modulating boiler asks for a flow by its own system's curve (floor: flat and low)
-        curve = ({k: v for k, v in default_curve(system or "", source or "").items() if k != "heat_pump"}
-                 if data.get(CONF_ROLE) == "zone" else {})
-        contact = bool(data.get(CONF_DEMAND)) and data.get(CONF_CONTROL, "tpi") in ("tpi", "pid", "onoff")
-        self.cfg = HcConfig.from_mapping({**source_defaults(system, source), **curve, **data,
-                                          "floor_system": floor_system(system), "demand_contact": contact})
+        # 0.105.0 (M3): one way for every body of HC (core/settings_schema.py) – the defaults by heat source and
+        # system, a zone's curve, the settings, the floor flag and the wired thermostat's contact
+        self.cfg = build_config(data)
         self.mode = data.get(CONF_MODE, MODE_SHADOW)
         self.supervisor = Supervisor(self.cfg)
         if self.mode == MODE_ACTIVE and self.cfg.load_limit_kw > 0 and self.cfg.boiler_power_kw > 0:
@@ -143,10 +141,10 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
         self._agreement: deque[bool] = deque(maxlen=_AGREEMENT_SIZE)
         self._outdoor = in_.OutdoorAverage()  # 0.78.0: the day average lives in the core
         # 0.81.2: TRV heads only switches no relay – an old one left in the options is never driven
-        self._executor = Executor(hass, self.mode, None if self.cfg.control == "trv" else data.get(CONF_ACTUATOR),
+        self._executor = Executor(hass, self.mode, None if not drive(self.cfg.control).switches else data.get(CONF_ACTUATOR),
                                   data.get(CONF_EXTERNAL),
                                   data.get(CONF_FLOW), data.get(CONF_HEAT_ENABLE), self.cfg.keep_alive_s,
-                                  exact_mode=self.cfg.control == "ac",
+                                  exact_mode=drive(self.cfg.control).exact_mode,
                                   cool_mode=data.get(CONF_COOL_MODE), cool_flow=data.get(CONF_COOL_FLOW),
                                   discharge=data.get(CONF_DISCHARGE), fan=data.get(CONF_FAN),
                                   keep_script=data.get(CONF_KEEP_ALIVE_SCRIPT))
@@ -631,7 +629,7 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
     @property
     def _two_way(self) -> bool:
         """External control (not AC: there HC moves the setpoint all the time) with adopt_manual on."""
-        return self.managed and self.cfg.control == "external" and self.cfg.adopt_manual
+        return self.managed and drive(self.cfg.control).adopt_manual and self.cfg.adopt_manual
 
     @property
     def managed_off(self) -> bool:
@@ -719,7 +717,7 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
             return
         now = dt_util.now()
         target = None
-        if self.cfg.control == "ac":
+        if drive(self.cfg.control).finish == AC:
             # the unit's setpoint is the room target plus the correction: a change made during the pause moves the
             # room target by as much
             if self._paused_unit is not None and abs(unit - self._paused_unit) >= 0.01:
@@ -809,7 +807,7 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
 
     def _assist_target(self) -> float | None:
         """Air conditioner: the house target, while the house says this source is cheaper and its door is open."""
-        house = self.conf.get(CONF_ASSIST) if self.cfg.control == "ac" else None
+        house = self.conf.get(CONF_ASSIST) if drive(self.cfg.control).finish == AC else None
         state = self.hass.states.get(house) if house else None
         if state is None or state.state in ("off", "unavailable", "unknown"):
             return None
@@ -820,7 +818,7 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
 
     def _unit_inputs(self) -> dict:
         """Air conditioner: its own reading, step and limits."""
-        if self.cfg.control != "ac":
+        if drive(self.cfg.control).finish != AC:
             return {}
         state = self.hass.states.get(self.conf.get(CONF_EXTERNAL) or "")
         if state is None:
@@ -1312,7 +1310,7 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
             return
         if not specs:
             self.trv_info, self.room_states = {}, {}
-            self._sync_trv_heads_issue(self.cfg.control == "trv")  # 0.81.2: nothing to set at all
+            self._sync_trv_heads_issue(not drive(self.cfg.control).switches)  # 0.81.2: nothing to set at all
             return
         now = dt_util.now()
         house = decision.target
@@ -1322,7 +1320,7 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
         frost = float(getattr(self.cfg, "frost_temp", 7.0))
         # 0.81.2: with TRV heads only there is no relay to stop – the thermostat off (or summer) takes every head to
         # the frost level, an open window of the leading room its own heads (the other rooms watch their own windows)
-        trv_only = self.cfg.control == "trv"
+        trv_only = not drive(self.cfg.control).switches
         all_off = trv_only and decision.reason in (Reason.DISABLED, Reason.SEASON_OFF)
         lead_window = trv_only and decision.reason == Reason.WINDOW
         self._sync_trv_heads_issue(trv_only and not any(sp.trvs for sp in specs))
@@ -1668,9 +1666,9 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
         self.switch_log.update(
             now, bool(decision.output), indoor=decision.indoor, target=decision.target, demand=float(decision.demand),
             reason=str(getattr(decision.reason, "value", decision.reason)), limited_by=decision.limited_by,
-            cycle_s=float(self.cfg.cycle_s) if self.cfg.control in ("tpi", "pid") else None,
-            cycle_pos_s=round((now - start).total_seconds()) if start is not None and self.cfg.control in ("tpi", "pid") else None,
-            carry_s=round(float(getattr(pwm, "carry_s", 0.0)), 1) if pwm is not None and self.cfg.control in ("tpi", "pid") else None,
+            cycle_s=float(self.cfg.cycle_s) if drive(self.cfg.control).pwm_cycle else None,
+            cycle_pos_s=round((now - start).total_seconds()) if start is not None and drive(self.cfg.control).pwm_cycle else None,
+            carry_s=round(float(getattr(pwm, "carry_s", 0.0)), 1) if pwm is not None and drive(self.cfg.control).pwm_cycle else None,
             catchup=bool(det.get("catchup")), catchup_low=(det.get("catchup_mode") or {}).get("mode"))
 
     def _update_measures(self, decision: Decision, now: datetime) -> None:
@@ -1703,7 +1701,7 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
         # starts and run time: from the real heating signal
         heating = self.actual if self.actual is not None else (
             decision.output if self.mode == MODE_ACTIVE and conf.get(CONF_ACTUATOR) else None)
-        counted = heating is not None and self.cfg.control not in ("external", "ac", "trv")
+        counted = heating is not None and drive(self.cfg.control).own_demand
         if counted:
             # 0.79.5: with a relay its switching on is counted (async_track_runs); without one the heating signal's
             # starts, but not while it makes hot water
@@ -1711,7 +1709,7 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
             self.runs.update(now, bool(heating), count_starts=self._run_entity() is None
                              and not (dhw is not None and dhw.state == "on"))
             values["runs"] = self.runs.summary(now)
-        if self.cfg.control not in ("external", "ac", "trv"):
+        if drive(self.cfg.control).own_demand:
             self._log_switch(decision, now)
             values["switches_24h"] = self.switch_log.count(now)
         # COP: heat given off over the power taken

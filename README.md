@@ -72,7 +72,7 @@ The round thermostat card is a separate project: [hc-dial-card](https://github.c
 
 ### Setup wizard
 
-A sidebar panel, **HC setup** (admins only), walks through six steps: what to set up (a new instance or an
+The **Setup** tab of the **HC** panel (admins only; formerly the *HC setup* sidebar panel, `/hc-wizard` still opens it) walks through six steps: what to set up (a new instance or an
 existing one) → heat source → system and control, with the recommendation matrix and its reason → the devices
 (only the fields the chosen control needs, with first suggestions) → the settings worked out from them, each
 with its reason and editable (cycle and minimum burn from the system, the AC unit's step and limits, heat per
@@ -210,7 +210,7 @@ heat source × emitter matrix: [DECISION_CHAIN.md](DECISION_CHAIN.md) (generated
 
 ### HC info panel
 
-A sidebar panel, **HC info** (admins only, read only), shows everything one instance knows: its heating system
+The **Home** tab of the **HC** panel (admins only, read only; formerly the *HC info* sidebar panel, `/hc-info` still opens it) shows everything one instance knows: its heating system
 drawn by its type (boiler, heat pump, district heating substation, pellet, electric, storage heater, air
 conditioner; radiators, TRV heads, floor, fan coil; central boiler with its zones, buffer tank), with the data of
 each part next to it, and beside the drawing the decision, presets and targets, input and output devices with their
@@ -293,6 +293,52 @@ has a settable reserve above the need, stop only when a lower layer reaches the 
 the coil can reach). It also starts early when the tank cools steadily and at that pace the reserve would run out
 within the heat pump's lead time (60 minutes by default) – the coil's heat needs that long to reach the top. Both rules
 are shown side by side; a setting picks the one that drives (classic by default).
+
+### The HC panel (0.106.0)
+
+One sidebar entry, **HC** (administrators), with five tabs – the address keeps the tab (`/hc#rooms`, …):
+
+- **Home** – the house, its instances, the drawing and the overview (the HC info panel below);
+- **Rooms** – every room of every house: now, target, which instance heats it – live;
+- **System** – the heating as one model (below): view, edit, add;
+- **Setup** – new instances, the home plan, the buffer system (the setup wizard above);
+- **Diagnostics** – per instance: why it heats or not, every input with its age (an old reading marked), one 24-hour
+  event log with a filter (decisions, switching, warnings), the shadow service's (hcd) comparison and the go-live
+  checklist. The downloadable diagnostics carry the same summary, without names and entity ids.
+
+The older addresses `/hc-info` and `/hc-wizard` still open their pages (bookmarks, the dial card's link), off the
+sidebar.
+
+### Home plan and house drawing (0.95.0–0.102.0)
+
+*Setup* → the home's page describes the home once: every area heated, unheated or not part of it; the rooms with
+their size (width × length, or parts of a room), ceiling height and heating types (a tiled stove HC never switches is
+"uncontrolled"); doors and windows on the walls; the heat sources (radiator, stove, boiler, AC indoor / outdoor unit,
+heat pump) placed on a floor plan editor. The *Home* tab draws the house from it – a row per floor, a plan from above
+and a dollhouse with a heat map and a 24-hour replay – honest about what it does not know ("not wired", "no data").
+Your own picture of the house can carry live markers, and an AI task entity (e.g. Gemini) can draw one on a button
+press (five a day). The plan does not change how HC decides.
+
+### System: view, edit, add (0.103.0–0.110.0)
+
+The *System* tab shows each house as one model – heat sources → circuits / zones → rooms → emitters – built from the
+instances' settings and the home plan, with notes on what looks incomplete.
+
+- **Edit:** a pencil on what can change – a heat source's kind, a circuit's emitter system, who feeds a zone (central
+  boiler, tank, mixing circuits), a mixing circuit's or heat pump's tank, and on the home plan whether a room is heated
+  and its heating types. The changes gather in a list; *Preview* shows old → new per instance, what blocks the save
+  (e.g. a control that would not work with the new pair), what to look at, and the drawing after the save. *Save* runs
+  only when nothing changed since the preview and no changed instance is heating up or burning; the settings before go
+  to the settings history (*Restore an earlier setting* brings them back). An instance that is live (not in shadow
+  mode) and HC Lite are locked – switch it to shadow mode first.
+- **Add:** each house offers what its drawing misses – a boiler / heat pump / AC drawn on the plan without an
+  instance, a heated room no instance controls, a circuit without a source – and any other heat source. The setup
+  wizard opens filled from the drawing (heat source, system, name, the room's thermometer, the house); you pick the
+  output, and it starts in shadow mode. A zone of a buffer system opens the buffer system setup with the room added.
+
+The code is split into modules with fixed boundaries (heat sources, emitters, control core, display, diagnostics,
+settings, designer, inputs / outputs, safety) – see [docs/MODULES.md](docs/MODULES.md); a test fails on any new
+crossing, and a replay of recorded days proves a refactoring decides the same at every step.
 
 ## Heat sources and systems
 
@@ -818,6 +864,46 @@ buffer system, **Change the buffer system** – the buffer system path opened ag
 in: changed devices go into the tank's, the circuits' and the heat pump coordination's settings, a new room or
 circuit is created (shadow mode), a room taken out only leaves the system. Nothing is deleted; a failed save puts
 every changed instance back. A home of a boiler instance keeps **Devices and system** for it.
+
+**The home: areas, devices, rooms (0.95.0).** **Add a home** on the start page, and a tile of its own on an existing
+home's page. Three steps and a summary:
+1. **Areas.** Every Home Assistant area is listed: **heated**, **unheated** (a store room or garage: no control, but
+   drawn and counted in the floor area) or **not part** of the home. Another home's area is taken. An outdoor area
+   may be the outside thermometer's source.
+2. **Devices.** Per area the heating-related entities (room thermometer, humidity, TRV head / thermostat, switch /
+   valve, floor thermometer, radiator surface thermometer, power meter, window / door, presence) with check boxes.
+   What is left out says why: in a fridge or a freezer, a plant sensor, a TRV head's own thermometer, a pipe or boiler
+   thermometer, a calculated value, too cold for a lived-in room, or another HC instance drives it. A "room
+   thermometer" above 30 °C is suggested as a radiator surface thermometer. What is not heating by its name (a lamp,
+   a plug) is folded away.
+3. **Rooms.** Heating types (several: radiator, floor, wall, fan coil, air conditioner, electric heater, storage
+   heater, **tiled stove / fireplace – not controlled**, other), floor area and ceiling height (metric or US
+   customary, as Home Assistant is set). When HC knows the home's heat loss, each room gets its share by volume
+   (W/K, design and current demand).
+
+The description goes to the `hc_thermostat.homes` store; no instance controls differently because of it.
+
+**The house drawing from it (0.96.0).** HC info draws every room of the described home – unheated ones marked, the
+areas not part of it left out – one row per Home Assistant floor, each room as wide as its floor area says. A room
+without a number says *no reading* or *not wired*. Pipes show flowing water only when a measurement (flame signal or
+the boiler's power) confirms the heat; the command alone and shadow mode are dashed. The drawing has a full-screen
+button (a phone on its side goes full screen by itself, upright it scrolls sideways), and the details beside it can
+be closed on wide screens.
+
+**Floor plan (0.97.0).** The home setup's 4th step draws the house from rectangles in metres (drag, size, snap;
+drawn area against the one entered; a first layout from the floor areas). HC info then switches between the
+cutaway, the plan from above and a dollhouse, each room coloured by its temperature (17–25 °C), with a replay of the
+last 24 hours; the cutaway takes its room order from the plan.
+
+**The home's picture (0.98.0).** The 5th step takes any picture of the house (an AI-made dollhouse picture works
+well), tied to the plan by its four corners; markers for the ticked devices, the radiators and the stoves are
+placed on it. HC info then opens on the picture with the room temperatures, a heat map and the devices' live state.
+
+**The picture made by your AI (0.99.0).** With an AI Task that makes pictures (Google Gemini), the 5th step can ask
+for the picture itself: HC sends the dollhouse drawn from your plan (walls only) and a description of the rooms
+(kind, size, heat sources – no names, devices or readings), in one of three styles plus your own wish. The picture
+follows the drawing, so its four corners start in place. Only on a button press, at most 5 a day; a picture not
+taken is not kept.
 
 The menu by task (0.86.0), with a status line on top – what it does now and whether it may go live:
 

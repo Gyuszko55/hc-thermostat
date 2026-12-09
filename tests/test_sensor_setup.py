@@ -29,7 +29,7 @@ def test_regulator_sensors_do_not_need_the_floor_area():
     for name in ("HcBoilerHealth", "HcFlowSetpoint", "HcShadowRegulator"):
         conds = _conditions_above(name)
         assert not any("house_area_m2" in c for c in conds), (name, conds)
-        assert any("control not in" in c for c in conds), (name, conds)
+        assert any("control not in" in c or ".own_demand" in c for c in conds), (name, conds)  # 0.104.0: by the driver
 
 
 def test_energy_rating_needs_only_the_floor_area():

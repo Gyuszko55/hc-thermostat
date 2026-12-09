@@ -1,6 +1,8 @@
 """Constants of HC Thermostat (Heat Conductor Thermostat)."""
 
 DOMAIN = "hc_thermostat"
+PANEL_URL = "hc-wizard"  # the older setup page (0.108.0: here, so the settings need not import the designer)
+SYSTEM_MODEL_KEY = f"{DOMAIN}_system_model"  # 0.103.0 (M1): hass.data -> system_ha.async_model (the system model)
 PLATFORMS = ["binary_sensor", "button", "climate", "sensor", "switch"]
 CENTRAL_PLATFORMS = ["binary_sensor", "sensor"]
 CIRCUIT_PLATFORMS = ["binary_sensor", "sensor", "switch"]  # 0.56.0: the writing-paused switch

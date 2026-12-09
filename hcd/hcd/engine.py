@@ -19,7 +19,7 @@ from typing import Any
 
 from hc_core import inputs as in_
 from hc_core import states as st_
-from hc_core.matrix import floor_system, source_defaults
+from hc_core.settings_schema import build_config, follow  # 0.1.8: the integration's own settings builder
 from hc_core.model import Decision, HcConfig, Inputs, Reading
 from hc_core.plausibility import Plausibility
 from hc_core.room_model import CONF_LEADING, CONF_ROOM_LIST, general_windows, parse_rooms
@@ -33,10 +33,9 @@ UNSUPPORTED_KEYS = ("external_entity", "floor_entity", "demand_entity", "humidit
 
 
 def make_config(hc: dict[str, Any]) -> HcConfig:
-    """The instance's settings as the integration turns them into an HcConfig (coordinator.__init__)."""
-    system, source = hc.get("system"), hc.get("heat_source")
-    return HcConfig.from_mapping({**source_defaults(system, source), **hc, "floor_system": floor_system(system),
-                                  "demand_contact": False})
+    """The instance's settings as the integration turns them into an HcConfig – since 0.1.8 the very same function
+    (hc_core.settings_schema.build_config); hcd reads no wired thermostat contact."""
+    return build_config(hc, demand_contact=False)
 
 
 class Engine:
@@ -126,6 +125,26 @@ class Engine:
         except (TypeError, ValueError):
             return False
         return True
+
+    def follow_settings(self, theirs: dict[str, Any], keep=()) -> list[str]:
+        """0.1.8: take the integration's decision settings (its entry's data + options) – a target, a night window, a
+        timing changed in Home Assistant reaches hcd by itself. The supervisor is rebuilt with its state kept (as the
+        integration reloads an instance). Returns the keys that changed."""
+        if not isinstance(theirs, dict):
+            return []
+        conf, changed = follow(self.conf, theirs, keep)
+        if not changed:
+            return []
+        state = self.sup.state()
+        self.conf = conf
+        self.cfg = make_config(conf)
+        self.sup = Supervisor(self.cfg)
+        self.sup.restore(state)
+        cfg = self.cfg
+        self.plaus_indoor = Plausibility(st_.indoor_floor(cfg.plaus_indoor_min, cfg.frost_temp), cfg.plaus_indoor_max,
+                                         cfg.plaus_jump, cfg.plaus_confirm_s)
+        self.plaus_outdoor = Plausibility(cfg.plaus_outdoor_min, cfg.plaus_outdoor_max)
+        return changed
 
     def state(self) -> dict[str, Any]:
         return {"supervisor": self.sup.state(), "outdoor": self.outdoor.state(), "counted_extra": self.counted_extra,

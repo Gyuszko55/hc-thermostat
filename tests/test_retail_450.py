@@ -316,7 +316,7 @@ def _options_flow(options, data=None):
     return flow
 
 
-def test_options_start_with_a_menu_and_go_live_only_switches_the_mode(monkeypatch):
+def test_options_start_with_a_menu_and_go_live_only_switches_the_mode(monkeypatch, hc_set_up):
     rd = importlib.import_module("hc_thermostat.readiness")
 
     async def ready(*a, **k):  # 0.92.0: the checklist must run and pass (fail closed)
@@ -436,9 +436,9 @@ def test_panels_go_with_the_last_instance_and_come_back():
     try:
         hass = SimpleNamespace(data={"hc_thermostat_panels": True})
         wizard.async_remove_panels(hass)
-        assert removed == ["hc-wizard", "hc-info"] and "hc_thermostat_panels" not in hass.data
+        assert removed == ["hc", "hc-wizard", "hc-info"] and "hc_thermostat_panels" not in hass.data
         wizard.async_remove_panels(hass)  # twice: nothing more
-        assert removed == ["hc-wizard", "hc-info"]
+        assert removed == ["hc", "hc-wizard", "hc-info"]
     finally:
         frontend.async_remove_panel = orig
     init = (PKG / "__init__.py").read_text()

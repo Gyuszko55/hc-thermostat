@@ -62,6 +62,11 @@ class Config:
     # values (its learner state, from the entry's diagnostics) at start and every `learned_every_s`.
     learned_from: str | None = None
     learned_every_s: float = 900.0
+    # 0.1.8: with `learned_from` hcd also takes the integration's decision settings (targets, night window, timing …)
+    # from the same diagnostics – a change made in Home Assistant reaches hcd by itself. `settings_keep`: keys hcd
+    # keeps its own value of.
+    follow_settings: bool = True
+    settings_keep: tuple = ()
 
     def kinds(self) -> set[str]:
         return {s.kind for s in self.sources.values()}
@@ -108,6 +113,8 @@ def parse(raw: dict[str, Any], env: dict[str, str] | None = None) -> Config:
         seed_state=raw.get("seed_state") or None,
         learned_from=(str(raw["learned_from"]) if raw.get("learned_from") else None),
         learned_every_s=max(60.0, float(raw.get("learned_every_s") or 900.0)),
+        follow_settings=bool(raw.get("follow_settings", True)),
+        settings_keep=tuple(str(k) for k in (raw.get("settings_keep") or ())),
     )
     if "ha" in cfg.kinds() and not (cfg.ha_url and cfg.ha_token):
         raise ConfigError("`ha` sources need `ha.url` and a token")

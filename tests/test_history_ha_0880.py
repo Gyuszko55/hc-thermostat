@@ -69,7 +69,7 @@ def test_no_change_and_going_live_save_straight(monkeypatch):
     assert saved["items"] == []
 
 
-def test_restore_an_earlier_setting_keeps_the_mode(monkeypatch):
+def test_restore_an_earlier_setting_keeps_the_mode(monkeypatch, hc_set_up):
     old = {"at": "2026-11-27T08:00:00+00:00", "options": {"mode": "shadow", "target_comfort": 20.0, "target_eco": 17.0},
            "changed": ["target_comfort", "target_eco"]}
     flow, saved = _setup(monkeypatch, {"mode": "active", "target_comfort": 21.5, "target_eco": 18.0}, [old])
@@ -100,7 +100,7 @@ def test_the_history_label_and_translations(monkeypatch):
         assert "{mode_note}" in st["restore_confirm"]["description"]
 
 
-def test_restoring_another_control_goes_to_shadow(monkeypatch):
+def test_restoring_another_control_goes_to_shadow(monkeypatch, hc_set_up):
     """Review 0.90.1: a restore that brings back another control or output must not come back live."""
     old = {"at": "2026-11-27T08:00:00+00:00", "options": {"control": "pid", "actuator_entity": "switch.old_relay"},
            "changed": ["control"]}

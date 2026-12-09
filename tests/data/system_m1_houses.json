@@ -1,0 +1,537 @@
+{
+ "instances": [
+  {
+   "entry_id": "e1",
+   "title": "Boiler HC",
+   "role": "standalone",
+   "mode": "active",
+   "heat_source": "onoff_boiler",
+   "system": "radiator_single",
+   "control": "pid",
+   "rooms": [
+    {
+     "key": "nappali",
+     "name": "nappali",
+     "area": "nappali",
+     "heated": true,
+     "thermometers": [
+      "sensor.x1"
+     ],
+     "trvs": [],
+     "windows": []
+    },
+    {
+     "key": "konyha",
+     "name": "konyha",
+     "area": "konyha",
+     "heated": true,
+     "thermometers": [
+      "sensor.x2"
+     ],
+     "trvs": [
+      "climate.x3"
+     ],
+     "windows": []
+    },
+    {
+     "key": "terasz",
+     "name": "terasz",
+     "area": "terasz",
+     "heated": true,
+     "thermometers": [
+      "sensor.x4"
+     ],
+     "trvs": [],
+     "windows": [
+      "binary_sensor.x5"
+     ]
+    },
+    {
+     "key": "haloszoba",
+     "name": "haloszoba",
+     "area": "haloszoba",
+     "heated": false,
+     "thermometers": [
+      "sensor.x6"
+     ],
+     "trvs": [],
+     "windows": []
+    },
+    {
+     "key": "hallway",
+     "name": "hallway",
+     "area": "hallway",
+     "heated": true,
+     "thermometers": [],
+     "trvs": [],
+     "windows": []
+    },
+    {
+     "key": "bathroom",
+     "name": "bathroom",
+     "area": "bathroom",
+     "heated": true,
+     "thermometers": [
+      "sensor.x7"
+     ],
+     "trvs": [],
+     "windows": []
+    }
+   ],
+   "leading": "nappali",
+   "zone_area": "terasz",
+   "zone_entries": [],
+   "feeds_from": [],
+   "link": "auto",
+   "home_name": "Családi ház",
+   "circuit_kind": null,
+   "charger": false,
+   "wood": false
+  },
+  {
+   "entry_id": "e2",
+   "title": "Terrace AC",
+   "role": "standalone",
+   "mode": "active",
+   "heat_source": "air_conditioner",
+   "system": "room_unit",
+   "control": "ac",
+   "rooms": [
+    {
+     "key": "terasz",
+     "name": "terasz",
+     "area": "terasz",
+     "heated": true,
+     "thermometers": [
+      "sensor.x4"
+     ],
+     "trvs": [],
+     "windows": []
+    }
+   ],
+   "leading": "terasz",
+   "zone_area": null,
+   "zone_entries": [],
+   "feeds_from": [],
+   "link": "auto",
+   "home_name": "",
+   "circuit_kind": null,
+   "charger": false,
+   "wood": false
+  },
+  {
+   "entry_id": "e3",
+   "title": "PSz Hálószoba",
+   "role": "zone",
+   "mode": "shadow",
+   "heat_source": "external_heat",
+   "system": "radiator_single",
+   "control": "tpi",
+   "rooms": [
+    {
+     "key": "main",
+     "name": "main",
+     "area": null,
+     "heated": true,
+     "thermometers": [],
+     "trvs": [],
+     "windows": []
+    }
+   ],
+   "leading": "main",
+   "zone_area": null,
+   "zone_entries": [],
+   "feeds_from": [],
+   "link": "auto",
+   "home_name": "Referenciaház",
+   "circuit_kind": null,
+   "charger": false,
+   "wood": false
+  },
+  {
+   "entry_id": "e4",
+   "title": "PSz Gyerekszoba",
+   "role": "zone",
+   "mode": "shadow",
+   "heat_source": "external_heat",
+   "system": "radiator_single",
+   "control": "tpi",
+   "rooms": [
+    {
+     "key": "main",
+     "name": "main",
+     "area": null,
+     "heated": true,
+     "thermometers": [],
+     "trvs": [],
+     "windows": []
+    }
+   ],
+   "leading": "main",
+   "zone_area": null,
+   "zone_entries": [],
+   "feeds_from": [],
+   "link": "auto",
+   "home_name": "Referenciaház",
+   "circuit_kind": null,
+   "charger": false,
+   "wood": false
+  },
+  {
+   "entry_id": "e5",
+   "title": "PSz Mosókonyha",
+   "role": "zone",
+   "mode": "shadow",
+   "heat_source": "external_heat",
+   "system": "radiator_single",
+   "control": "tpi",
+   "rooms": [
+    {
+     "key": "main",
+     "name": "main",
+     "area": null,
+     "heated": true,
+     "thermometers": [],
+     "trvs": [],
+     "windows": []
+    }
+   ],
+   "leading": "main",
+   "zone_area": null,
+   "zone_entries": [],
+   "feeds_from": [],
+   "link": "auto",
+   "home_name": "Referenciaház",
+   "circuit_kind": null,
+   "charger": false,
+   "wood": false
+  },
+  {
+   "entry_id": "e6",
+   "title": "PSz Fürdő",
+   "role": "zone",
+   "mode": "shadow",
+   "heat_source": "external_heat",
+   "system": "mixed_mixing",
+   "control": "tpi",
+   "rooms": [
+    {
+     "key": "main",
+     "name": "main",
+     "area": null,
+     "heated": true,
+     "thermometers": [],
+     "trvs": [],
+     "windows": []
+    }
+   ],
+   "leading": "main",
+   "zone_area": null,
+   "zone_entries": [],
+   "feeds_from": [],
+   "link": "auto",
+   "home_name": "Referenciaház",
+   "circuit_kind": null,
+   "charger": false,
+   "wood": false
+  },
+  {
+   "entry_id": "e7",
+   "title": "PSz Nappali/Konyha",
+   "role": "zone",
+   "mode": "shadow",
+   "heat_source": "external_heat",
+   "system": "floor_single",
+   "control": "tpi",
+   "rooms": [
+    {
+     "key": "main",
+     "name": "main",
+     "area": null,
+     "heated": true,
+     "thermometers": [],
+     "trvs": [],
+     "windows": []
+    }
+   ],
+   "leading": "main",
+   "zone_area": null,
+   "zone_entries": [],
+   "feeds_from": [],
+   "link": "auto",
+   "home_name": "Referenciaház",
+   "circuit_kind": null,
+   "charger": false,
+   "wood": false
+  },
+  {
+   "entry_id": "e8",
+   "title": "PSz Puffer",
+   "role": "buffer",
+   "mode": "shadow",
+   "heat_source": null,
+   "system": null,
+   "control": null,
+   "rooms": [],
+   "leading": null,
+   "zone_area": null,
+   "zone_entries": [
+    "e3",
+    "e4",
+    "e5",
+    "e6",
+    "e7"
+   ],
+   "feeds_from": [],
+   "link": "auto",
+   "home_name": "Referenciaház",
+   "circuit_kind": null,
+   "charger": false,
+   "wood": false
+  },
+  {
+   "entry_id": "e9",
+   "title": "PSz Radiátoros kör",
+   "role": "circuit",
+   "mode": "shadow",
+   "heat_source": null,
+   "system": null,
+   "control": null,
+   "rooms": [],
+   "leading": null,
+   "zone_area": null,
+   "zone_entries": [
+    "e3",
+    "e4",
+    "e5",
+    "e6"
+   ],
+   "feeds_from": [
+    "e8"
+   ],
+   "link": "auto",
+   "home_name": "Referenciaház",
+   "circuit_kind": "radiator",
+   "charger": false,
+   "wood": false
+  },
+  {
+   "entry_id": "e10",
+   "title": "PSz Padlófűtési kör",
+   "role": "circuit",
+   "mode": "shadow",
+   "heat_source": null,
+   "system": null,
+   "control": null,
+   "rooms": [],
+   "leading": null,
+   "zone_area": null,
+   "zone_entries": [
+    "e6",
+    "e7"
+   ],
+   "feeds_from": [
+    "e8"
+   ],
+   "link": "auto",
+   "home_name": "Referenciaház",
+   "circuit_kind": "floor",
+   "charger": false,
+   "wood": false
+  },
+  {
+   "entry_id": "e11",
+   "title": "PSz Hőszivattyú koordináció",
+   "role": "hp_coord",
+   "mode": "shadow",
+   "heat_source": null,
+   "system": null,
+   "control": null,
+   "rooms": [],
+   "leading": null,
+   "zone_area": null,
+   "zone_entries": [],
+   "feeds_from": [
+    "e8"
+   ],
+   "link": "auto",
+   "home_name": "Referenciaház",
+   "circuit_kind": null,
+   "charger": false,
+   "wood": true
+  },
+  {
+   "entry_id": "e12",
+   "title": "Lite próba",
+   "role": "lite",
+   "mode": "shadow",
+   "heat_source": "onoff_boiler",
+   "system": "radiator_single",
+   "control": null,
+   "rooms": [
+    {
+     "key": "main",
+     "name": "main",
+     "area": null,
+     "heated": true,
+     "thermometers": [],
+     "trvs": [],
+     "windows": []
+    }
+   ],
+   "leading": "main",
+   "zone_area": null,
+   "zone_entries": [],
+   "feeds_from": [],
+   "link": "auto",
+   "home_name": "",
+   "circuit_kind": null,
+   "charger": false,
+   "wood": false
+  },
+  {
+   "entry_id": "e13",
+   "title": "Panellakás",
+   "role": "standalone",
+   "mode": "active",
+   "heat_source": "district_heating",
+   "system": "radiator_trv",
+   "control": "trv",
+   "rooms": [
+    {
+     "key": "panel_gyerekszoba",
+     "name": "panel_gyerekszoba",
+     "area": "panel_gyerekszoba",
+     "heated": true,
+     "thermometers": [
+      "sensor.x8"
+     ],
+     "trvs": [
+      "climate.x9"
+     ],
+     "windows": []
+    },
+    {
+     "key": "panel_halo",
+     "name": "panel_halo",
+     "area": "panel_halo",
+     "heated": true,
+     "thermometers": [
+      "sensor.x10"
+     ],
+     "trvs": [
+      "climate.x11"
+     ],
+     "windows": []
+    },
+    {
+     "key": "panel_nappali",
+     "name": "panel_nappali",
+     "area": "panel_nappali",
+     "heated": true,
+     "thermometers": [
+      "sensor.x12"
+     ],
+     "trvs": [
+      "climate.x13"
+     ],
+     "windows": [
+      "binary_sensor.x14"
+     ]
+    }
+   ],
+   "leading": "panel_nappali",
+   "zone_area": null,
+   "zone_entries": [],
+   "feeds_from": [],
+   "link": "auto",
+   "home_name": "",
+   "circuit_kind": null,
+   "charger": false,
+   "wood": false
+  }
+ ],
+ "plans": {
+  "p1": {
+   "name": "Családi ház",
+   "host": "e1",
+   "areas": {
+    "hallway": "heated",
+    "bathroom": "heated",
+    "haloszoba": "heated",
+    "kamra": "unheated",
+    "konyha": "heated",
+    "nappali": "heated",
+    "terasz": "heated",
+    "wc": "heated",
+    "courtyard": "out"
+   },
+   "rooms": {
+    "hallway": {
+     "types": [
+      "radiator"
+     ],
+     "area_m2": 2.97,
+     "height_m": 2.6
+    },
+    "bathroom": {
+     "types": [
+      "radiator"
+     ],
+     "area_m2": 4.69,
+     "height_m": 2.7
+    },
+    "haloszoba": {
+     "types": [],
+     "area_m2": 6.05,
+     "height_m": 2.36
+    },
+    "kamra": {
+     "types": [],
+     "area_m2": 4.74,
+     "height_m": 2.6
+    },
+    "konyha": {
+     "types": [
+      "radiator",
+      "uncontrolled"
+     ],
+     "area_m2": 16.15,
+     "height_m": 2.71
+    },
+    "nappali": {
+     "types": [
+      "radiator",
+      "uncontrolled"
+     ],
+     "area_m2": 19.77,
+     "height_m": 2.71
+    },
+    "terasz": {
+     "types": [
+      "radiator",
+      "air_conditioner"
+     ],
+     "area_m2": 19.73,
+     "height_m": 2.6
+    },
+    "wc": {
+     "types": [],
+     "area_m2": 0.91,
+     "height_m": 2.25
+    }
+   },
+   "markers": [
+    {
+     "id": "acout:0"
+    },
+    {
+     "id": "acin:0"
+    },
+    {
+     "id": "boiler:0"
+    }
+   ]
+  }
+ }
+}

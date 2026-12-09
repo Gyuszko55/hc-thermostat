@@ -195,3 +195,98 @@ def existing_zone_ok(hass, entry_id: str, domain: str) -> bool:
     if entry is None or entry.domain != domain:
         return False
     return {**entry.data, **entry.options}.get("role", "standalone") in ("standalone", "zone")
+
+
+# --- 0.95.0: the home plan (hc_thermostat/home/save) -------------------------------------------------------------
+_AREA_ID = re.compile(r"^[A-Za-z0-9_\-]{1,100}$")
+
+
+def check_home(plan) -> dict:
+    """The plan the home setup sends: its shape and sizes (core/home_plan.parse_plan cleans the values)."""
+    from .core import home_plan as hp
+    if not isinstance(plan, dict):
+        raise Invalid("plan")
+    out = {"name": text(plan.get("name"), "name"), "host": plan.get("host") or None}
+    if out["host"] is not None and not (isinstance(out["host"], str) and re.match(r"^[A-Za-z0-9_]{1,64}$", out["host"])):
+        raise Invalid("host")
+    areas = plan.get("areas") or {}
+    if not isinstance(areas, dict) or len(areas) > hp.MAX_AREAS:
+        raise Invalid("areas")
+    for k, v in areas.items():
+        if not _AREA_ID.match(str(k)) or v not in hp.AREA_STATES:
+            raise Invalid(f"areas.{k}")
+    out["areas"] = dict(areas)
+    od = plan.get("outdoor_area")
+    if od is not None and not (isinstance(od, str) and _AREA_ID.match(od)):
+        raise Invalid("outdoor_area")
+    out["outdoor_area"] = od
+    devices = plan.get("devices") or {}
+    if not isinstance(devices, dict) or len(devices) > hp.MAX_DEVICES:
+        raise Invalid("devices")
+    for k, v in devices.items():
+        if not ENTITY_ID.match(str(k)) or v not in hp.ROLES:
+            raise Invalid(f"devices.{k}")
+    out["devices"] = dict(devices)
+    rooms = plan.get("rooms") or {}
+    if not isinstance(rooms, dict) or len(rooms) > hp.MAX_AREAS:
+        raise Invalid("rooms")
+    clean = {}
+    for k, r in rooms.items():
+        if not _AREA_ID.match(str(k)) or not isinstance(r, dict):
+            raise Invalid(f"rooms.{k}")
+        types = r.get("types") or []
+        if not isinstance(types, list) or any(t not in hp.HEATING_TYPES for t in types):
+            raise Invalid(f"rooms.{k}.types")
+        room = {"types": list(types)}
+        for key, (lo, hi) in (("area_m2", hp.AREA_LIMITS), ("height_m", hp.HEIGHT_LIMITS)):
+            if r.get(key) not in (None, ""):
+                room[key] = number(r.get(key), lo, hi, f"rooms.{k}.{key}")
+        rects = r.get("rects")  # 0.97.0: the floor plan
+        if rects is not None:
+            if not isinstance(rects, list) or len(rects) > hp.MAX_RECTS:
+                raise Invalid(f"rooms.{k}.rects")
+            clean_r = []
+            for q in rects:
+                if not isinstance(q, list) or len(q) != 4:
+                    raise Invalid(f"rooms.{k}.rects")
+                x, y = (number(v, 0, hp.PLAN_MAX_M, f"rooms.{k}.rects") for v in q[:2])
+                w, d = (number(v, hp.RECT_MIN_M, hp.PLAN_MAX_M, f"rooms.{k}.rects") for v in q[2:])
+                clean_r.append([x, y, w, d])
+            room["rects"] = clean_r
+        clean[k] = room
+    out["rooms"] = clean
+    ops = plan.get("openings")  # 0.101.0: doors and windows (core/home_plan.parse_openings cleans the values)
+    if ops is not None:
+        if not isinstance(ops, list) or len(ops) > hp.MAX_OPENINGS:
+            raise Invalid("openings")
+        for i, o in enumerate(ops):
+            if not isinstance(o, dict) or o.get("kind") not in hp.OPENING_KINDS or o.get("ori") not in ("h", "v") \
+                    or o.get("dir") not in (1, -1) or not (isinstance(o.get("room"), str) and _AREA_ID.match(o["room"])) \
+                    or not (o.get("to") is None or (isinstance(o["to"], str) and _AREA_ID.match(o["to"]))):
+                raise Invalid(f"openings.{i}")
+            for k, lo, hi in (("x", 0, hp.PLAN_MAX_M), ("y", 0, hp.PLAN_MAX_M), ("w", *hp.OPENING_W), ("h", *hp.OPENING_H)):
+                number(o.get(k), lo, hi, f"openings.{i}.{k}")
+            if o.get("sill") is not None:
+                number(o.get("sill"), *hp.SILL_LIMITS, f"openings.{i}.sill")
+        out["openings"] = list(ops)
+    if plan.get("wall_m") not in (None, ""):  # 0.100.0: the wall between two rooms on the plan
+        out["wall_m"] = number(plan.get("wall_m"), *hp.WALL_LIMITS, "wall_m")
+    # 0.98.0: the picture (a new one comes as a data URL, at most IMAGE_MAX_B) and the markers
+    img = plan.get("image")
+    if img is not None:
+        if not isinstance(img, dict):
+            raise Invalid("image")
+        data = img.get("data")
+        if data is not None and not (isinstance(data, str) and len(data) <= IMAGE_MAX_B * 4 // 3 + 64
+                                     and re.match(r"^data:image/(webp|png|jpeg);base64,", data)):
+            raise Invalid("image.data")
+        out["image"] = dict(img)
+    marks = plan.get("markers")
+    if marks is not None:
+        if not isinstance(marks, list) or len(marks) > hp.MAX_MARKERS:
+            raise Invalid("markers")
+        out["markers"] = list(marks)
+    return out
+
+
+IMAGE_MAX_B = 3_000_000  # a picture, after the panel made it at most 2000 px wide

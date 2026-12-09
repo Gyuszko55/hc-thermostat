@@ -3,8 +3,7 @@
 // on); the backend (hc_thermostat/wizard/system) then creates every HC instance it needs, linked, in shadow mode.
 // Mounted by hc-wizard-panel.js into a div of its own shadow root (it uses the panel's styles).
 
-const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-
+const { esc } = await import(new URL(`./hc-common.js${new URL(import.meta.url).search}`, import.meta.url).href);  // 0.106.0: shared (hc-common.js)
 export const SYS_TXT = {
   hu: {
     title: "Pufferes rendszer", hint: "Puffertartály, keverőkörök, hőszivattyú a csőkígyón, fatüzelés – a rendszert egyszer kell leírni, a szükséges HC-példányokat (helyiségzónák, puffer, keverőkörök, hőszivattyú-koordináció) a HC hozza létre és köti össze. Mind árnyék módban indul: számol, nem kapcsol és nem ír.",
@@ -130,12 +129,12 @@ export class SystemSetup {
         ${(r.detached || []).length ? `<b>${esc(T.detached)}</b><ul>${li(r.detached)}</ul>` : ""}
         ${(r.kept || []).length ? `<b>${esc(T.kept)}</b><ul>${li(r.kept)}</ul>` : ""}
         ${!r.error && !any ? `<p class="hint">${esc(T.nothing)}</p>` : ""}
-        <div class="nav"><a class="btn ghost" href="/hc-info">${esc(T.openInfo)}</a><button class="btn" id="sys_home_back">${esc(T.backHome)}</button></div></div>`;
+        <div class="nav"><a class="btn ghost" href="/hc#home">${esc(T.openInfo)}</a><button class="btn" id="sys_home_back">${esc(T.backHome)}</button></div></div>`;
     }
     if (s.result) {
       const r = s.result;
       return `<div class="card"><h1>${esc(r.error ? T.failed + " " + r.error : T.done)}</h1><ul>${(r.created || []).map((c) => `<li>${esc(c.title)} <span class="muted">(${esc(T[c.role] || c.role)})</span></li>`).join("")}</ul>
-        <div class="nav"><a class="btn ghost" href="/hc-info">${esc(T.openInfo)}</a><button class="btn" id="sys_again">${esc(T.again)}</button></div></div>`;
+        <div class="nav"><a class="btn ghost" href="/hc#home">${esc(T.openInfo)}</a><button class="btn" id="sys_again">${esc(T.again)}</button></div></div>`;
     }
     let body = "";
     if (s.step === 0) {

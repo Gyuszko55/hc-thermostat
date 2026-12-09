@@ -5,7 +5,8 @@ from __future__ import annotations
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
 from homeassistant.const import PERCENTAGE, EntityCategory, UnitOfEnergy, UnitOfPower
 
-from .const import CONF_BOILER_LIMIT, CONF_OTHER_LIMIT, CONF_ROLE, CONF_ROOM_TRVS, CONF_ROOMS
+from .core.drives import drive  # 0.104.0 (M2b)
+from .const import CONF_BOILER_LIMIT, CONF_OTHER_LIMIT, CONF_ROLE, CONF_ROOM_TRVS, CONF_ROOMS, DOMAIN
 from .core.cost import ADVICE_TEXT
 from .core.messages import explain
 from .core.boiler_health import STATES as HEALTH_STATES
@@ -18,6 +19,10 @@ from .plain import SUMMARY_KEYS, _summary_attrs  # 0.84.0 / 0.87.0
 
 
 async def async_setup_entry(hass, entry, async_add_entities) -> None:
+    if not hass.data.get(f"{DOMAIN}_view_api"):  # 0.106.0 (M4a): the panel's state API, from the display itself
+        hass.data[f"{DOMAIN}_view_api"] = True
+        from .view_ha import async_setup_view
+        async_setup_view(hass)
     if entry.data.get(CONF_ROLE) == "lite":  # 0.79.2
         from .lite import async_setup_sensor
         await async_setup_sensor(hass, entry, async_add_entities)
@@ -45,15 +50,15 @@ async def async_setup_entry(hass, entry, async_add_entities) -> None:
     entities = [HcDecision(c), HcHeatNeed(c), HcHeatLoss(c), HcSourceAdvice(c)]
     if getattr(c, "ai", None) is not None and c.ai.ai_entity:
         entities.append(HcAiReport(c))  # 0.71.0
-    if c.cfg.control not in ("external", "ac", "trv"):  # 0.81.0: TRV heads only – no demand of its own
+    if drive(c.cfg.control).own_demand:  # 0.81.0: TRV heads only – no demand of its own
         entities += [HcDemandPercent(c), HcAgreement(c), HcLearned(c)]
-        if c.cfg.control in ("tpi", "pid", "onoff"):
+        if drive(c.cfg.control).relay:
             entities.append(HcTimeConstant(c))  # 0.50.0
         # these three are back under the regulator's own branch – since 0.51.2 they were (by a slip of the
         # indentation) only made when the floor area was given
         if c.conf.get("heat_source") != "external_heat":  # 0.47.0: no burner of its own to watch
             entities.append(HcBoilerHealth(c))
-        if c.cfg.control == "curve":
+        if drive(c.cfg.control).flow:
             entities.append(HcFlowSetpoint(c))
         if c.cfg.shadow_regulator:
             entities.append(HcShadowRegulator(c))

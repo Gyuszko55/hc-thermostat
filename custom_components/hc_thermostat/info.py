@@ -18,8 +18,11 @@ from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.util import dt as dt_util
 
+from .providers import ask  # 0.106.0 (M4a)
+from .core.emitter_profiles import floor_limit_from, floor_limit_of, temper_offset_of  # 0.104.0 (M2c)
+from .core.drives import drive  # 0.104.0 (M2b)
 from .const import DOMAIN, PRESETS
-from .core.matrix import timing_advice
+from .core.defaults import timing_advice  # 0.106.0: the timing rules live in the defaults
 from .core.messages import explain
 from .core import week  # 0.72.0
 from .units import finite, state_value_c
@@ -141,8 +144,8 @@ def _instance(hass, entry) -> dict:
         "switch_log": list(c.switch_log.items)[-100:] if hasattr(c, "switch_log") else [],  # 0.79.0
         "live": {"season_on": sup.season_on, "fault": sup.fault, "boost_forecast": None,
                  "floor_temper_on": sup.temper_on if c.cfg.floor_temper else None,
-                 "floor_limit": {"value": c.cfg.floor_limit, "from": c.cfg.floor_limit_from,
-                                 "temper_offset": c.cfg.temper_offset} if c.cfg.floor_system else None,
+                 "floor_limit": {"value": floor_limit_of(c.cfg), "from": floor_limit_from(c.cfg),
+                                 "temper_offset": temper_offset_of(c.cfg)} if c.cfg.floor_system else None,
                  "learned": {"afterheat": jsonable(sup.learner.afterheat(d.outdoor)) if d else None,
                              "minutes_per_degree": jsonable(sup.learner.minutes_per_degree(d.outdoor)) if d else None,
                              "tpi_coef_int": jsonable(sup.learner.tpi_coef_int), "tpi_offset": jsonable(sup.learner.tpi_offset)},
@@ -150,7 +153,7 @@ def _instance(hass, entry) -> dict:
                  "response": jsonable(sup.response.info()),
                  "timing": jsonable(timing_advice("floor_single" if c.cfg.floor_system else None, c.cfg.cycle_s,
                                                   c.cfg.valve_delay_s, c.cfg.min_on_s)
-                                    if c.cfg.control in ("tpi", "pid") else None),
+                                    if drive(c.cfg.control).pwm_cycle else None),
                  "loss_kw_per_k": jsonable(sup.heat_need.loss_kw_per_k),
                  # 0.50.0: the house model
                  "house": {"loss_w_k": jsonable(None if sup.heat_need.loss_kw_per_k is None
@@ -497,47 +500,12 @@ def _area(hass, entity_id) -> str | None:
         return None
 
 
-def house_facts(hass, entry) -> "Facts":
-    """What core/house.py needs of one instance: its rooms with their areas, the leading room's area (else the main
-    thermometer's), the zone's area, its zones (central / buffer), the home name and the house setting."""
-    from .core.house import Facts
-    conf = {**entry.data, **entry.options}
-    c = entry.runtime_data
-    rooms: list[tuple[str, str | None]] = []
-    leading_area = None
-    if hasattr(c, "room_specs"):
-        try:
-            specs, leading = c.room_specs()
-            rooms = [(s.key, s.area or (_area(hass, s.sensors[0]) if s.sensors else None)) for s in specs]
-            leading_area = next((a for k, a in rooms if k == leading), None)
-        except Exception:
-            rooms = []
-    if leading_area is None:
-        leading_area = _area(hass, conf.get("indoor_entity"))
-    zones = []
-    for z in conf.get("zone_entities") or []:
-        e = entry_of_entity(hass, z) if isinstance(z, str) else None
-        if e:
-            zones.append(e)
-    return Facts(entry_id=entry.entry_id, title=entry.title, role=conf.get("role", "standalone"),
-                 link=str(conf.get("house_link") or "auto"), home_name=str(conf.get("home_name") or ""),
-                 rooms=tuple(rooms), leading_area=leading_area,
-                 zone_area=_area(hass, conf.get("zone_temp_entity")) if conf.get("zone_temp_entity") else None,
-                 zone_entries=tuple(zones),
-                 feeds_from=tuple(t for t in (conf.get("circuit_buffer"), conf.get("hp_buffer")) if isinstance(t, str) and t))
-
-
 def house_links(hass) -> dict:
-    """entry id -> core.house.Link of every loaded instance; {} when it cannot be worked out (never raises)."""
-    from .core.house import houses
+    """entry id -> core.house.Link of every loaded instance (0.106.0: worked out by the designer, system_ha.py –
+    asked through the providers, so the display does not import it); {} while it is not offered."""
+    fn = ask(hass, "house_links")
     try:
-        facts = []
-        for e in _loaded(hass):
-            try:
-                facts.append(house_facts(hass, e))
-            except Exception:
-                continue
-        return houses(facts)
+        return fn(hass) if fn is not None else {}
     except Exception:
         return {}
 
@@ -596,6 +564,15 @@ def ws_info(hass: HomeAssistant, connection, msg) -> None:
         return
     result = _instance(hass, entry)
     result.update(_house_brief(house_links(hass), entry.entry_id))  # 0.53.0
+    if not result.get("house"):  # 0.96.0: the host draws the house – the saved home plan gives its layout
+        home = ask(hass, "home_plan")  # 0.106.0: offered by the designer (home_ha.py)
+        if home is not None and (plan := home(hass, entry.entry_id)):
+            result["home_plan"] = plan
+            readings = ask(hass, "home_readings")
+            try:  # 0.97.0: the plan's own room thermometers, read now
+                result["home_readings"] = readings(hass, plan) if readings is not None else {}
+            except Exception:
+                result["home_readings"] = {}
     if via_trv:
         result["via_trv"] = via_trv
         if (key := room_of_head(entry, via_trv)):
@@ -618,10 +595,12 @@ async def ws_ai_report_run(hass: HomeAssistant, connection, msg) -> None:
     if ai is None:
         connection.send_error(msg["id"], "not_found", "no AI analysis for this instance")
         return
-    from .ai_report import AiLimited
+    from homeassistant.exceptions import HomeAssistantError
     try:
         report = await ai.async_run(manual=True)  # 0.78.2: rate limited
-    except AiLimited as err:
+    except HomeAssistantError as err:
+        if not getattr(err, "rate_limited", False):  # 0.106.0: the refusal is marked, not imported
+            raise
         connection.send_error(msg["id"], "rate_limited", str(err))
         return
     connection.send_result(msg["id"], jsonable({**report, "configured": bool(ai.ai_entity), "running": False}))

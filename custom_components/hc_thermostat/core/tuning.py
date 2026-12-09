@@ -16,6 +16,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Mapping
 
+from .drives import drive  # 0.104.0 (M2b)
 from .matrix import default_timing, electric_floor, source_defaults
 from .model import HcConfig
 
@@ -48,7 +49,7 @@ def effective(conf: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def _pwm(conf: Mapping[str, Any]) -> bool:
-    return (conf.get("control") or "tpi") in ("tpi", "pid")
+    return drive(conf.get("control") or "tpi").pwm_cycle
 
 
 def _differs(a, b) -> bool:
@@ -69,7 +70,7 @@ def profile(conf: Mapping[str, Any], both: bool = False) -> list[Rec]:
         for k in TIMING:
             if _differs(eff.get(k), rec[k]) and (both or float(eff.get(k) or 0) < rec[k]):
                 out.append(Rec(k, eff.get(k), rec[k], "timing_" + ("longer" if float(eff.get(k) or 0) < rec[k] else "shorter")))
-    if eff.get("heat_pump") and (conf.get("control") or "tpi") in ("curve", "onoff"):
+    if eff.get("heat_pump") and drive(conf.get("control") or "tpi").long_runs:
         for k, v in HP_TIMING.items():
             if eff.get(k) is not None and float(eff[k]) < v:
                 out.append(Rec(k, eff[k], v, "hp_short"))

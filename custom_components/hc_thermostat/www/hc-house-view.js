@@ -71,9 +71,10 @@ const TXT = {
     v_heating: "nyit", v_idle: "zárva", v_off: "ki", leading: "vezető", demand: "igény", home: "otthon", away: "távol",
     vacation: "szabadság", nobody: "senki", shadow: "árnyék", fault: "HIBA", zone: "zóna", buffer: "puffer", pump: "szivattyú",
     follows: "házat követi", door: "ajtó nyitva", unit: "egység", estimated: "becsült", efloor: "Elektromos padlófűtés",
+    ds_none: "nincs adat", ds_unwired: "nincs bekötve", unheatedL: "fűtetlen", stove: "nem vezérelt",
     kinds: { gas_boiler: "Gázkazán", modulating_boiler: "Moduláló kazán", heat_pump: "Hőszivattyú", electric_boiler: "Villanykazán",
       pellet_boiler: "Pelletkazán", wood_boiler: "Fatüzelésű kazán", district_heating: "Távhő", external_heat: "Külső hőtermelő", buffer: "Puffertartály", air_conditioner: "Klíma",
-      electric_heater: "Villanyfűtő", storage_heater: "Hőtárolós kályha" },
+      electric_heater: "Villanyfűtő", storage_heater: "Hőtárolós kályha", stove: "Cserépkályha" },
   },
   en: {
     flowTargetL: "flow target", mixCap: "mixing circuits' flow targets", charge: "charge", room: "Room", flow: "flow", ret: "return", target: "target", gas: "Gas", total: "total", today: "today", now: "now",
@@ -81,9 +82,10 @@ const TXT = {
     v_heating: "open", v_idle: "closed", v_off: "off", leading: "leading", demand: "demand", home: "home", away: "away",
     vacation: "vacation", nobody: "nobody", shadow: "shadow", fault: "FAULT", zone: "zone", buffer: "buffer", pump: "pump",
     follows: "follows house", door: "door open", unit: "unit", estimated: "estimated", efloor: "Electric floor heating",
+    ds_none: "no reading", ds_unwired: "not wired", unheatedL: "unheated", stove: "not controlled",
     kinds: { gas_boiler: "Gas boiler", modulating_boiler: "Modulating boiler", heat_pump: "Heat pump", electric_boiler: "Electric boiler",
       pellet_boiler: "Pellet boiler", wood_boiler: "Wood boiler", district_heating: "District heating", external_heat: "External heat source", buffer: "Buffer tank", air_conditioner: "Air conditioner",
-      electric_heater: "Electric heater", storage_heater: "Storage heater" },
+      electric_heater: "Electric heater", storage_heater: "Storage heater", stove: "Tiled stove" },
   },
 };
 
@@ -92,7 +94,7 @@ const isHydronic = (vm) => !ROOM_UNIT_KINDS.includes(vm.source?.kind) || (vm.sou
   || vm.rooms.some((r) => ["radiator", "floor", "fan_coil"].includes(r.emitter));
 
 // ───────────── helpers ─────────────
-const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));  // 0.78.2: the apostrophe too
+const { esc } = await import(new URL(`./hc-common.js${new URL(import.meta.url).search}`, import.meta.url).href);  // 0.106.0: shared (hc-common.js)
 const isNum = (v) => typeof v === "number" && isFinite(v);
 const num = (s) => { if (isNum(s)) return s; const n = parseFloat(s); return isFinite(n) ? n : null; };
 const norm = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -246,6 +248,12 @@ export function fromInfo(info, x = {}) {
   // electric devices: relay on but almost no power drawn = own thermostat idle
   const pE0 = E1("boiler_power_entity"), pw0 = pE0 ? num(pE0.state) : null;
   if (["electric_heater", "electric_boiler", "storage_heater"].includes(kind) && pw0 != null && /^w$/i.test(pE0.unit || "W") && pw0 < 30) running = false;
+  // 0.96.0: a boiler without a flame signal but with its power measured burns only when the power says so (the relay
+  // alone is the command, not the flame)
+  const burnW = num(conf.power_burn_w), idleW = num(conf.power_idle_w);
+  const pwr = pw0 != null && /^w$/i.test(pE0?.unit || "W") ? pw0 : null;
+  const byPower = pwr != null ? pwr >= (burnW ? burnW * 0.6 : (idleW ?? 10) + 15) : null;
+  if (["gas_boiler", "modulating_boiler", "pellet_boiler"].includes(kind) && flame == null && byPower != null) running = running && byPower;
   running = !!running;
 
   // circulation: on-off boilers run the pump whenever the relay calls; modulating when CH enable + call
@@ -457,6 +465,32 @@ export function fromInfo(info, x = {}) {
 
   for (const [n, p] of Object.entries(x.roomPresence || {})) { const r = room(where(null, n), false); if (r) r.presence = p; }
 
+  // 0.96.0: the home plan (HC setup → the home: areas, devices, rooms) – every room of the home is drawn, the
+  // unheated ones too; a room only the plan knows gets the emitter its heating types name
+  const plan = info.home_plan && typeof info.home_plan === "object" && info.home_plan.areas ? info.home_plan : null;
+  const planTemp = new Set();
+  if (plan) {
+    for (const [eid, role] of Object.entries(plan.devices || {})) if (role === "temperature") planTemp.add(eid);
+    const typeEmitter = { radiator: "radiator", floor: "floor", wall: "floor", fan_coil: "fan_coil", air_conditioner: "ac", electric: "electric", storage_heater: "storage" };
+    for (const [aid, st] of Object.entries(plan.areas)) {
+      if (st !== "heated" && st !== "unheated") continue;
+      const a = areaById[aid]; if (!a) continue;
+      const r = room({ name: a.name, area: a }); if (!r) continue;
+      const pr = (plan.rooms || {})[aid] || {};
+      r.inPlan = true; r.types = Array.isArray(pr.types) ? pr.types : []; r.m2 = num(pr.area_m2);
+      // 0.97.0: the plan's own room thermometers – a room no instance reads still shows its number
+      const rd = (info.home_readings || {})[aid];
+      if (rd) { r.sensors.push(...(rd.ids || []).filter((e) => !r.sensors.includes(e))); if (r.temp == null && isNum(num(rd.temp))) r.temp = num(rd.temp); }
+      r.stove = r.types.includes("uncontrolled");
+      if (st === "unheated" && !r.leading) { r.unheated = true; r.emitter = "none"; r.target = null; r.trvs = []; r.heating = false; r._heatingSet = true; }
+      else if (!r.listed && !r.leading && !r.trvs.length && r.temp == null) {
+        const t = r.types.find((q) => typeEmitter[q]);
+        r.emitter = t ? typeEmitter[t] : "none"; r.planOnly = true;
+        if (r.emitter === "ac" || r.emitter === "electric" || r.emitter === "storage") { r.heating = false; r._heatingSet = true; }
+      }
+    }
+  }
+
   // derive per-room heating
   const flowing = pump && !ROOM_UNIT_KINDS.includes(kind);
   for (const r of rooms.values()) {
@@ -517,7 +551,14 @@ export function fromInfo(info, x = {}) {
     }
   }
 
-  const ordered = [...rooms.values()];
+  let ordered = [...rooms.values()];
+  if (plan) ordered = ordered.filter((r) => r.inPlan || r.leading || r.listed || (r.members || []).length || !r.area_id || !(r.area_id in plan.areas));
+  // 0.96.0: honest room readings – a room without a number says why (never a made-up one)
+  for (const r of ordered) {
+    if (r.thermostat || isNum(r.temp)) continue;
+    const wired = (r.sensors || []).length || [...planTemp].some((e) => x.entityAreas?.[e] === r.area_id);
+    r.dataState = wired ? "none" : "unwired";
+  }
   const aidx = (r) => { const i = areas.findIndex((a) => a.name === r.name); return i < 0 ? 999 : i; };
   // extras.order: room names / area ids in the wanted order (bottom row first, left to right after the plant room);
   // unlisted rooms follow. Otherwise: leading room first, then HA area order.
@@ -534,7 +575,41 @@ export function fromInfo(info, x = {}) {
   if (night == null) { const h = new Date(dec.now || inp.now || Date.now()).getHours(); night = h < 7 || h >= 17; }
 
   const demand = num(dec.demand) ?? (num(cl.demand) != null ? num(cl.demand) / 100 : null);
+  // 0.96.0: the house layout from the plan – one row per Home Assistant floor (the lowest first, the plant room on
+  // it), each room as wide as its floor area says (rooms without one: the median)
+  let layout = null;
+  if (plan) {
+    const fName = Object.fromEntries((x.floors || []).map((f) => [f.floor_id, f.name]));
+    const fidOf = (r) => (r.area_id ? areaById[r.area_id]?.floor_id ?? null : null);
+    const byFloor = new Map();
+    for (const r of ordered) { const k = fidOf(r); if (!byFloor.has(k)) byFloor.set(k, []); byFloor.get(k).push(r.key); }
+    const real = [...byFloor.keys()].filter((k) => k != null).sort((p, q) => (floorLevel[p] ?? 0) - (floorLevel[q] ?? 0));
+    let floors;
+    if (!real.length) floors = [{ name: "", rooms: byFloor.get(null) || [] }];
+    else {  // rooms without a floor join the lowest floor
+      floors = real.map((k) => ({ name: real.length > 1 ? fName[k] || "" : "", rooms: [...byFloor.get(k)] }));
+      floors[0].rooms.push(...(byFloor.get(null) || []));
+    }
+    // 0.97.0: with a floor plan the rooms of a floor stand left to right as drawn on it (by their leftmost edge)
+    const xOf = (key) => { const r = ordered.find((q) => q.key === key), rc = r?.area_id ? plan.rooms?.[r.area_id]?.rects : null;
+      return Array.isArray(rc) && rc.length ? Math.min(...rc.map((q) => num(q[0]) ?? 0)) : null; };
+    for (const f of floors) {
+      const pos = f.rooms.map((k, i) => ({ k, i, x: xOf(k) }));
+      if (pos.some((p) => p.x != null)) f.rooms = pos.sort((a, b) => ((a.x ?? 1e9) - (b.x ?? 1e9)) || (a.i - b.i)).map((p) => p.k);
+    }
+    const known = ordered.map((r) => r.m2).filter((v) => isNum(v) && v > 0).sort((p, q) => p - q);
+    const med = known.length ? known[Math.floor(known.length / 2)] : null;
+    if (floors.length) floors[0].rooms.unshift("@util");
+    const w = {};
+    for (const r of ordered) w[r.key] = med && isNum(r.m2) && r.m2 > 0 ? clamp(r.m2 / med, 0.55, 1.9) : 1;
+    layout = { floors: floors.map((f) => ({ name: f.name, rooms: f.rooms, w })), cell: 185 };
+  }
+  // 0.96.0: what the pipes may show – flowing water only when the heat is confirmed by a measurement (a flame
+  // signal, or the boiler's power), the command alone dashed, shadow mode never more than the command
+  const measured = flame === true ? true : byPower;
+  const pipeState = !pump ? "off" : info.mode === "shadow" ? "commanded" : measured === true ? "flow" : "commanded";
   return {
+    layout, pipeState,
     lang, // 0.64.0: the house's name may be set on any of its instances (buffer, circuit, heat pump)
     title: conf.home_name || (Array.isArray(x.members) ? x.members : []).map((mi) => mi?.conf?.home_name).find((n) => n && String(n).trim()) || info.title || conf.name || "HC", subtitle: lang === "hu" ? info.text_hu : info.text_en,
     mode: info.mode || "active", target: num(dec.target), indoor: num(dec.indoor), demand,
@@ -576,6 +651,7 @@ function mergeRoom(r, it) {
 // opts: { width (px, host width), narrow?: bool, idPrefix }
 export function renderHouse(vm, opts = {}) {
   const L = TXT[vm.lang] || TXT.hu, lang = vm.lang || "hu";
+  const LAY = vm.layout && Array.isArray(vm.layout.floors) && vm.layout.floors.length ? vm.layout : null;  // 0.96.0
   const width = opts.width || 900;
   const narrow = opts.narrow ?? width < 560;
   const P = opts.idPrefix || "hv";
@@ -609,7 +685,21 @@ export function renderHouse(vm, opts = {}) {
   const cells = rooms.map((r) => ({ room: r }));
   const util = hyd ? { util: true } : elec ? { util: true, elec: true } : null;
   let rowsBU = []; // bottom-up
-  if (rooms.some((r) => r.floor != null)) {
+  if (LAY) {  // 0.96.0: the home plan's layout – one row per floor, widths by floor area, the plant room where it was put
+    const byKey = Object.fromEntries(cells.map((c) => [c.room.key, c]));
+    const used = new Set();
+    for (const f of LAY.floors) {
+      const row = [];
+      for (const k of f.rooms) {
+        if (k === "@util") { if (util) row.push({ ...util, w: f.w?.[k] ?? 0.8 }); continue; }
+        const c = byKey[k];
+        if (c && !used.has(k)) { used.add(k); row.push({ ...c, w: f.w?.[k] ?? 1 }); }
+      }
+      if (row.length) { row.floorName = f.name; rowsBU.push(row); }
+    }
+    const rest = cells.filter((c) => !used.has(c.room.key));
+    if (rest.length) { if (rowsBU.length) rowsBU[0].push(...rest); else rowsBU.push(rest); }
+  } else if (rooms.some((r) => r.floor != null)) {
     const lv = [...new Set(rooms.map((r) => r.floor ?? 0))].sort((a, b) => a - b);
     lv.forEach((l, i) => {
       const list = cells.filter((c) => (c.room.floor ?? 0) === l);
@@ -626,11 +716,13 @@ export function renderHouse(vm, opts = {}) {
   const rows = rowsBU.slice().reverse();
   const C = Math.max(...rows.map((r) => r.length));
   // multi-storey: pad short rows with a staircase so every column keeps its width (risers stay in the walls)
-  if (rows.length > 1) for (const row of rows) while (row.length < C) row.push({ filler: true });
+  if (rows.length > 1 && !LAY) for (const row of rows) while (row.length < C) row.push({ filler: true });
 
   let R = narrow ? 176 : 222;
   if (C === 1) R = narrow ? 300 : 340;
-  const H = narrow ? 184 : 190, T = 10, EW = 14, S = 16, SF = 24, CD = 10, FD = 20, I = 12;
+  if (LAY) R = LAY.cell || 200;
+  // 0.96.0: a laid-out single storey is one long row – its rooms a little taller, so the house is not a strip
+  const H = LAY && rows.length === 1 && C > 4 ? 236 : narrow ? 184 : 190, T = 10, EW = 14, S = 16, SF = 24, CD = 10, FD = 20, I = 12;
   // which side gets the AC outdoor unit: the side nearest the (first) AC room
   let acSide = null;
   const hasAc = (r) => r && (r.emitter === "ac" || (r.extras || []).some((e) => e.emitter === "ac"));
@@ -643,7 +735,8 @@ export function renderHouse(vm, opts = {}) {
   const wideM = narrow ? 92 : 108;
   const OL = hpSide === "L" || acSide === "L" ? wideM : hasGas ? 40 : apt ? 44 : 22;
   const OR = acSide === "R" || hpSide === "R" ? wideM : 22;
-  const innerW = C * R + (C - 1) * T;
+  const sumW = (r) => r.reduce((a, c) => a + (c.w || 1), 0);
+  const innerW = LAY ? Math.max(...rows.map((r) => sumW(r) * R + (r.length - 1) * T)) : C * R + (C - 1) * T;
   const X0 = OL, X1 = X0 + EW + innerW + EW, houseW = X1 - X0;
   const RH = clamp(houseW * 0.2, 96, 128);
   const W = X1 + OR;
@@ -690,8 +783,10 @@ export function renderHouse(vm, opts = {}) {
   // per-row cell geometry
   const geo = [];
   rows.forEach((row, i) => {
-    const k = row.length, cw = (innerW - (k - 1) * T) / k;
-    row.forEach((cell, j) => geo.push({ cell, row: i, col: j, x0: X0 + EW + j * (cw + T), w: cw, y0: rowY(i), h: H }));
+    const k = row.length, free = innerW - (k - 1) * T, sw = LAY ? sumW(row) : k;
+    let xx = X0 + EW;
+    row.forEach((cell, j) => { const cw = free * (LAY ? cell.w || 1 : 1) / sw; geo.push({ cell, row: i, col: j, x0: xx, w: cw, y0: rowY(i), h: H }); xx += cw + T; });
+    if (row.floorName) over.push(`<text transform="translate(${X0 + 9},${rowY(i) + H / 2}) rotate(-90)" class="flname" text-anchor="middle">${esc(row.floorName)}</text>`);
   });
   const ug = geo.find((g) => g.cell.util);
   const slabY = (i) => rowY(i) + H; // top of the slab under row i
@@ -826,7 +921,9 @@ export function renderHouse(vm, opts = {}) {
   function pipe(d, kind, anim) {
     pipesBase.push(`<path d="${d}" class="pp pp-${kind}"/>`);
     pipesBase.push(`<path d="${d}" class="ph"/>`);
-    if (anim) pipesAnim.push(`<path d="${d}" class="fl fl-${kind} a-fl"/>`);
+    // 0.96.0: commanded but not confirmed by a measurement (or shadow mode): dashed, no flowing water
+    if (anim && vm.pipeState === "commanded") pipesAnim.push(`<path d="${d}" class="cmd"/>`);
+    else if (anim && vm.pipeState !== "off") pipesAnim.push(`<path d="${d}" class="fl fl-${kind} a-fl"/>`);
   }
 
   // ---- outdoor units (heat pump / AC) ----
@@ -1177,7 +1274,9 @@ export function renderHouse(vm, opts = {}) {
 
   function drawRoom(g) {
     const r = g.cell.room;
-    const b = roomBox(g, `room k-${r.kind}${r.heating ? " warm" : ""}${r.zone ? " zone" : ""}`);
+    // 0.96.0: water heat only glows when a measurement confirms it; commanded (or shadow mode) stays cool
+    const warmOk = !(hyd && vm.pipeState === "commanded" && ["radiator", "floor", "fan_coil"].includes(r.emitter));
+    const b = roomBox(g, `room k-${r.kind}${r.heating && warmOk ? " warm" : ""}${r.zone ? " zone" : ""}`);
     const parts = [], labels = [];
     const usable = b.w - 2 * I;
     const em = r.emitter || "none";
@@ -1192,7 +1291,7 @@ export function renderHouse(vm, opts = {}) {
       let x = right - rw;
       heads.slice().reverse().forEach((t, idx) => {
         const ry = b.yB - 7 - rh;
-        const hot = r.heating && (!t || t.state === "heating" || t.state === "unknown");
+        const hot = warmOk && r.heating && (!t || t.state === "heating" || t.state === "unknown");
         if (hot) parts.push(`<ellipse cx="${x + rw / 2}" cy="${ry + rh / 2}" rx="${rw * 0.9}" ry="${rh}" fill="url(#${P}glow)" class="a-pulse"/>`);
         if (em === "fan_coil") {
           parts.push(`<rect x="${x}" y="${ry}" width="${rw}" height="${rh}" rx="4" fill="url(#${P}${hot ? "radh" : "radc"})" class="rad"/><circle cx="${x + rw / 2}" cy="${ry + rh / 2}" r="10" class="fan"/><g transform="translate(${x + rw / 2},${ry + rh / 2})"><g class="${hot ? "a-spin" : ""}"><path d="M0,0 L-2,-8 L2,-8Z M0,0 L8,-2 L8,2Z M0,0 L2,8 L-2,8Z M0,0 L-8,2 L-8,-2Z" class="rotor"/></g></g>`);
@@ -1234,8 +1333,8 @@ export function renderHouse(vm, opts = {}) {
       const cols = ["#e53935", "#ec407a", "#ab47bc", "#7e57c2", "#5c6bc0", "#1e88e5", "#1e88e5", "#1e88e5"];
       segs.forEach(([p, q], i) => parts.push(`<path d="M${p[0].toFixed(1)},${p[1].toFixed(1)} L${q[0].toFixed(1)},${q[1].toFixed(1)}" class="ufh" stroke="${cols[Math.min(i, cols.length - 1)]}"/>`));
       const dAll = `M${start[0].toFixed(1)},${start[1].toFixed(1)} ` + segs.map(([, q]) => `L${q[0].toFixed(1)},${q[1].toFixed(1)}`).join(" ");
-      if (r.heating && flowing) parts.push(`<path d="${dAll}" class="fl fl-u a-fl"/>`);
-      if (r.heating) parts.push(`<path d="M${b.x0 + I},${b.yB} H${b.x1 - I} L${b.x1},${b.y1} H${b.x0} Z" class="ufhglow a-pulse"/>`);
+      if (r.heating && flowing) parts.push(warmOk ? `<path d="${dAll}" class="fl fl-u a-fl"/>` : `<path d="${dAll}" class="cmd"/>`);
+      if (r.heating && warmOk) parts.push(`<path d="M${b.x0 + I},${b.yB} H${b.x1 - I} L${b.x1},${b.y1} H${b.x0} Z" class="ufhglow a-pulse"/>`);
       g.branch.push({ fx: start[0], rx: P2(u1 + 0.02, 1)[0], fpath: `M${start[0]},${yFl(rowI)} V${b.y1}`, rpath: `M${P2(u1 + 0.02, 1)[0]},${b.y1} V${yRt(rowI)}` });
       slotL = b.x1 - I; // free
     } else if (em === "efloor") {
@@ -1340,9 +1439,15 @@ export function renderHouse(vm, opts = {}) {
     {
       let ww = narrow ? 38 : 44; const wh = 46;
       if (em === "ac" && g.ac) { const gap = g.ac.x - (b.x0 + I + 8 + (narrow ? 58 : 56)); if (gap < ww + 8) ww = Math.max(18, gap - 8); }
-      const wx = em === "radiator" || em === "fan_coil" || em === "electric" || em === "storage" ? Math.min(b.x1 - I - 8 - ww, (slotL + right) / 2 - ww / 2 + 4) : em === "ac" && g.ac ? ((b.x0 + I + 8 + (narrow ? 58 : 56)) + g.ac.x) / 2 - ww / 2 : b.x0 + b.w * 0.6 - ww / 2;
+      let wx = em === "radiator" || em === "fan_coil" || em === "electric" || em === "storage" ? Math.min(b.x1 - I - 8 - ww, (slotL + right) / 2 - ww / 2 + 4) : em === "ac" && g.ac ? ((b.x0 + I + 8 + (narrow ? 58 : 56)) + g.ac.x) / 2 - ww / 2 : b.x0 + b.w * 0.6 - ww / 2;
       const wy = b.y0 + CD + 22 + (acTop ? 8 : 0);
       const open = r.window === true;
+      // 0.96.0: a narrow room (a WC, a store room): the window never covers the thermostat – moved right, or left out
+      const thR = b.x0 + I + 8 + 66 + 6;
+      if (wx < thR) wx = thR;
+      const fits = wx + ww <= b.x1 - I - 2;
+      if (!fits && open) labels.push(pill(b.x0 + b.w / 2, wy + wh + 13, L.open, { cls: "pwarn", anchor: "middle", size: 10 }));
+      if (fits) {
       parts.push(`<rect x="${wx - 3}" y="${wy - 3}" width="${ww + 6}" height="${wh + 6}" rx="2" class="wframe ${open ? "open" : ""}"/><rect x="${wx}" y="${wy}" width="${ww}" height="${wh}" fill="url(#${P}gl)"/>`);
       if (night) parts.push(`<circle cx="${wx + ww * 0.7}" cy="${wy + 10}" r="1" fill="#fff"/>`);
       if (open) {
@@ -1353,6 +1458,7 @@ export function renderHouse(vm, opts = {}) {
         parts.push(`<line x1="${wx + ww / 2}" y1="${wy}" x2="${wx + ww / 2}" y2="${wy + wh}" class="mull"/><line x1="${wx}" y1="${wy + wh * 0.45}" x2="${wx + ww}" y2="${wy + wh * 0.45}" class="mull"/>`);
       }
       if (slotL === right || em === "floor" || em === "efloor" || em === "none" || em === "ac") slotL = Math.min(slotL, wx - 10);
+      }
     }
 
     // ---- furniture ----
@@ -1377,6 +1483,13 @@ export function renderHouse(vm, opts = {}) {
     // ---- wall thermostat (left) ----
     const th = r.thermostat || (isNum(r.temp) ? { temp: r.temp, target: r.target } : null);
     const tx = b.x0 + I + 8, ty = b.y0 + CD + 30;
+    if (!th && r.dataState) {  // 0.96.0: no reading / no thermometer – said so, never a made-up number
+      const ds = r.dataState === "unwired" ? ["–", L.ds_unwired] : ["?", L.ds_none];
+      const tW = 66, tH = 34;
+      parts.push(`<rect x="${tx}" y="${ty}" width="${tW}" height="${tH}" rx="6" class="tstat ds-${r.dataState}"/>`);
+      parts.push(`<text x="${tx + tW / 2}" y="${ty + 16}" class="tsv dsv" text-anchor="middle">${esc(ds[0])}</text><text x="${tx + tW / 2}" y="${ty + 28}" class="dst" text-anchor="middle">${esc(ds[1])}</text>`);
+    }
+    if (r.unheated || r.stove) labels.push(pill(b.x0 + I + 4, b.y0 + CD + 28 + (th || r.dataState ? 40 : 0), r.stove ? `${L.kinds.stove || "🔥"} · ${L.stove}` : L.unheatedL, { cls: "pp0", size: 10 }));
     if (th) {
       const tW = narrow ? 58 : 56, tH = narrow ? 40 : 34;
       const cold = isNum(th.target) && isNum(th.temp) && th.temp < th.target - 0.3;
@@ -1520,6 +1633,7 @@ const CSS = `
   --pf:#ff8a80; --pr:#82b1ff; --tsb:#e3e6e8; --tsE:#7d858c; --moonbite:#1b2a48;
 }
 .wrap { position:relative; width:100%; }
+:host([scroll]) { overflow-x:auto; -webkit-overflow-scrolling:touch; } :host([scroll]) .wrap { max-width:none; }
 svg.hv { display:block; width:100%; height:auto; border-radius:14px; overflow:hidden; user-select:none; }
 svg.night { --sk1:#08112a; --sk2:#22325a; --gl1:#0f1d3d; --gl2:#2a3f6e; }
 :host([dark]) svg.night { --sk1:#070d20; --sk2:#1a2747; }
@@ -1587,7 +1701,7 @@ svg.night { --sk1:#08112a; --sk2:#22325a; --gl1:#0f1d3d; --gl2:#2a3f6e; }
 .wframe { fill:var(--wframe); stroke:rgba(0,0,0,.12); } .wframe.open { stroke:#e53935; stroke-width:1.5; }
 .mull { stroke:var(--wframe); stroke-width:2; } .sash { fill: color-mix(in srgb, var(--gl1) 60%, #fff); stroke:var(--wframe); stroke-width:2; opacity:.9; }
 .cold { fill:none; stroke:#4fc3f7; stroke-width:1.8; stroke-linecap:round; opacity:0; }
-.tstat { fill:var(--tsb); stroke:var(--tsE); } .tstat.lead { stroke:var(--hv-acc); stroke-width:1.6; }
+.tstat { fill:var(--tsb); stroke:var(--tsE); } .ds-none,.ds-unwired { fill:none; stroke:#9aa4b2; stroke-dasharray:4 3; } .dsv { fill:#9aa4b2 !important; } .dst { font-size:8px; fill:#9aa4b2; font-weight:600; } :host([dark]) .flname { stroke:#2b2420; fill:#cbd3dd; } .cmd { fill:none; stroke:#37474f; stroke-width:1.8; stroke-dasharray:9 6; opacity:.75; } :host([dark]) .cmd { stroke:#ffffff; opacity:.7; } .flname { paint-order:stroke; stroke:var(--tsb); stroke-width:3px; font-size:9px; letter-spacing:.12em; fill:#55606b; font-weight:700; text-transform:uppercase; } .tstat.lead { stroke:var(--hv-acc); stroke-width:1.6; }
 .tscr { fill:var(--lcd); } .tsv { fill:#e8f6ff; font-size:12.5px; font-weight:700; } .tsv.tcold { fill:#81d4fa; } .tsv.thot { fill:#ffcc80; }
 .tst { fill:#9fb3bf; font-size:9.5px; font-weight:600; } .tst.heat { fill:#ffab76; }
 svg.narrow .tsv { font-size:15px; } svg.narrow .tst { font-size:11.5px; } svg.narrow .ttl { font-size:17px; } svg.narrow .sub { font-size:13.5px; }
@@ -1655,7 +1769,7 @@ svg.narrow .tsv { font-size:15px; } svg.narrow .tst { font-size:11.5px; } svg.na
 // ───────────── custom element ─────────────
 const _Base = typeof HTMLElement !== "undefined" ? HTMLElement : class {};
 class HcHouseView extends _Base {
-  static get observedAttributes() { return ["dark", "lang"]; }
+  static get observedAttributes() { return ["dark", "lang", "scroll"]; }
   constructor() {
     super();
     this.attachShadow({ mode: "open" });
@@ -1723,15 +1837,23 @@ class HcHouseView extends _Base {
         if (w2 > 0 && !this._w) { this._w = w2; this._render(); }
       });
     }
-    const w = measured || 900;
+    let w = measured || 900;
+    // 0.96.0: [scroll] (a phone held upright): a laid-out house is drawn at its own width and scrolls sideways, so
+    // its labels stay readable instead of shrinking to the screen
+    let natural = 0;
+    if (this.hasAttribute("scroll") && this._vm.layout) {
+      try { natural = Math.round(renderHouse(this._vm, { width: 900, narrow: false, idPrefix: "hv" }).width * 0.82); } catch (e) { natural = 0; }
+      if (natural > w * 1.05) w = natural; else natural = 0;
+    }
     const narrow = w < 560, Cmax = clamp(Math.floor(w / 185), 2, 5);
-    const bucket = `${narrow}|${Cmax}`;
+    const bucket = `${narrow}|${Cmax}|${natural}`;
     const sig = JSON.stringify(this._vm) + bucket;
     if (sig === this._sig && this._wrap.firstElementChild) return;
     let svg;
     try { ({ svg } = renderHouse(this._vm, { width: w, narrow, idPrefix: "hv" })); }
     catch (e) { console.warn("HC house view: render", e); this._sig = null; return; }  // the next data retries
     this._sig = sig;
+    this._wrap.style.width = natural ? `${natural}px` : "";
     this._wrap.innerHTML = svg;
     // keep the flow animation phase continuous across re-renders
     const el = this._wrap.firstElementChild;

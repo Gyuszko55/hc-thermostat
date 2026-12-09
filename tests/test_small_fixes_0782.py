@@ -83,9 +83,12 @@ def test_escape_covers_the_apostrophe():
     node = shutil.which("node")
     if node is None:
         pytest.skip("node is not installed")
-    for f in ("hc-overview.js", "hc-house-view.js", "hc-info-panel.js"):
-        line = next(l for l in (BASE / "www" / f).read_text().splitlines() if l.startswith("const esc ="))
+    for f in ("hc-common.js",):  # 0.106.0: one escape for every page (hc-common.js)
+        line = next(l for l in (BASE / "www" / f).read_text().splitlines() if l.startswith("export const esc ="))
+        line = line.replace("export const esc", "const esc")
         line = line.split("  //")[0]  # without a trailing comment
         out = subprocess.run([node, "-e", line.replace("const esc", "var esc") + ";console.log(esc(\"a'b\"))"],
                              capture_output=True, text=True, timeout=30).stdout.strip()
         assert out == "a&#39;b", f
+    for f in ("hc-overview.js", "hc-house-view.js", "hc-info-panel.js"):
+        assert "hc-common.js" in (BASE / "www" / f).read_text() and "const esc =" not in (BASE / "www" / f).read_text(), f

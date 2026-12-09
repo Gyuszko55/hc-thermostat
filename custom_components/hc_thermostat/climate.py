@@ -10,6 +10,8 @@ from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
+from .core.emitter_profiles import floor_limit_of  # 0.104.0 (M2c)
+from .core.drives import drive  # 0.104.0 (M2b)
 from .plain import SUMMARY_KEYS, _summary_attrs  # 0.87.0
 from .const import CONF_ROLE, CONF_VALVE_FEEDBACK, DOMAIN, PRESETS
 from .core.room_model import ROOM_PRESETS, slugify
@@ -40,7 +42,8 @@ async def async_setup_entry(hass, entry, async_add_entities) -> None:
 
 def rooms_supported(conf: dict) -> bool:
     """Rooms with their own climate (0.43.0): a single zone (standalone) with TPI / PID, like the TRV rooms before."""
-    return conf.get(CONF_ROLE, "standalone") == "standalone" and conf.get("control", "tpi") in ("tpi", "pid", "trv")  # 0.81.0: trv
+    d = drive(conf.get("control", "tpi"))  # 0.81.0: TRV heads only too; 0.104.0: by the driver
+    return conf.get(CONF_ROLE, "standalone") == "standalone" and (d.pwm_cycle or not d.switches)
 
 
 def _host_device_id(hass, entry) -> str | None:
@@ -236,7 +239,7 @@ class HcClimate(HcEntity, ClimateEntity):
         """The floor limit in effect (0.37.0); floor tempering (0.35.0): whether it heats for the floor now, the floor
         target."""
         cfg, data = self.coordinator.cfg, self.coordinator.data
-        out = {"floor_limit": cfg.floor_limit} if cfg.floor_system and cfg.floor_limit > 0 else {}  # 0.37.0: in effect
+        out = {"floor_limit": floor_limit_of(cfg)} if cfg.floor_system and floor_limit_of(cfg) > 0 else {}  # 0.37.0: in effect
         if cfg.floor_temper:
             out.update(floor_tempering=data.reason == Reason.FLOOR_TEMPER,
                        floor_target=(data.details or {}).get("floor_target"))
@@ -278,7 +281,7 @@ def heat_type(conf: dict) -> str:
         return "electric"
     if system.startswith("floor"):
         return "floor"
-    if source == "district_heating" or conf.get("control") == "trv":  # 0.81.1: no boiler of its own
+    if source == "district_heating" or not drive(conf.get("control")).switches:  # 0.81.1: no boiler of its own
         return "radiator"
     return "gas_boiler"
 
