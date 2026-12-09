@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.110.1 – 2026-12-09
+
+**Fixes from an external review of v0.110.0.**
+
+- **System tab: an instance with two or more rooms could not be edited** – the preview failed (`TypeError`): every
+  setting was compared, and the rooms, a list of dicts, were sorted. Now only the settings the edits set are compared,
+  and only a list of names is order-free.
+- **The setup wizard's heat source, system and control could be undone silently.** Home Assistant reads the options
+  over the data; a value in the options (a System tab edit, or the options menu's control change – that one since
+  0.91) won over what the wizard wrote into the data later. The wizard now removes those three from the options when
+  it sets them.
+- **A mixing circuit's or heat pump's tank of another house** is refused (as a zone's feeder already was).
+- **The info list** showed the heat source and system of the data only; it reads the options too.
+- **No half-saved edit:** every home plan is checked before the first write; the instances are saved, then the plans.
+- README: the dial card's paragraph no longer points to a `frontend/` folder the public repository does not have.
+
 ## 0.110.0 – 2026-12-09 (M6c of the module work)
 
 **A new instance from the drawing.**

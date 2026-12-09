@@ -619,6 +619,10 @@ async def ws_apply(hass: HomeAssistant, connection, msg) -> None:
             return
         data = {**entry.data, CONF_HEAT_SOURCE: source, CONF_SYSTEM: system, CONF_CONTROL: control}
         options = {**entry.options, **ents, **sets}
+        # 0.110.1 (external review): the options win over the data when the settings are read, so an older value there
+        # (the options menu's control change, a System tab edit) would silently undo what the wizard sets now
+        for key in (CONF_HEAT_SOURCE, CONF_SYSTEM, CONF_CONTROL):
+            options.pop(key, None)
         if trv is not None:
             options.update(trv)
             options.pop("trv_calibration", None)

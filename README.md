@@ -513,9 +513,8 @@ and Bedroom (through the boiler) – two new thermostats, `climate.kitchen_hc` a
 
 HC info lists the rooms under their host; a room's thermostat (or a head) opens the host with a room section (temperature,
 target and why, presence, heads, calibration, advice). The round [HC Dial Card](https://github.com/Gyuszko55/hc-dial-card)
-is a separate HACS frontend repository: its released 1.14.0 opens HC info with the "i" button; the room features
-(a room's thermostat opening HC info with its room, the radiator icon of a TRV room, a read-only room without a TRV)
-come with its next release. A newer copy of the card is kept in this repository's `frontend/` folder for testing.
+is a separate HACS frontend repository: its "i" button opens HC info – a room's thermostat with its room; a TRV room
+gets a radiator icon, a room without a TRV is read only.
 
 ### Presence per room
 

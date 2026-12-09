@@ -527,7 +527,8 @@ def ws_info_list(hass: HomeAssistant, connection, msg) -> None:
     links = house_links(hass)  # 0.53.0: which instances the panel shows as one house
     connection.send_result(msg["id"], [
         {"entry_id": e.entry_id, "title": e.title, "role": e.data.get("role", "standalone"),
-         "heat_source": e.data.get("heat_source"), "system": e.data.get("system"),
+         "heat_source": {**e.data, **e.options}.get("heat_source"),  # 0.110.1: a System tab edit is in the options
+         "system": {**e.data, **e.options}.get("system"),
          "control": {**e.data, **e.options}.get("control"), "mode": {**e.data, **e.options}.get("mode"),
          "trvs": _trvs(hass, e), "rooms": _rooms_brief(hass, e), **_house_brief(links, e.entry_id)}
         for e in _loaded(hass)])

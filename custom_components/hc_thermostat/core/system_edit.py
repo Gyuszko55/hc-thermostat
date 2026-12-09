@@ -88,8 +88,13 @@ def _msg(code: str, **kw) -> dict:
 
 
 def _same(a, b) -> bool:
+    """Equal settings; a list of names in any order is the same list (0.110.1: a list of anything else – the rooms
+    are dicts – is compared as it is, never sorted)."""
     if isinstance(a, (list, tuple)) or isinstance(b, (list, tuple)):
-        return sorted(a or []) == sorted(b or [])
+        a, b = list(a or []), list(b or [])
+        if all(isinstance(x, str) for x in a + b):
+            return sorted(a) == sorted(b)
+        return a == b
     return a == b
 
 
@@ -107,7 +112,7 @@ def plan_edits(model: SystemModel, confs: dict[str, dict], zone_entity: dict[str
     house_of = {i.entry_id: h.id for h in model.houses for i in h.instances}
     titles = titles or {i.entry_id: i.title for h in model.houses for i in h.instances}
     who = lambda e: titles.get(e) or e  # noqa: E731
-    touched: set[str] = set()
+    touched: dict[str, set[str]] = {}  # entry id -> the settings an edit set (0.110.1: only these are compared)
 
     def editable(eid: str) -> bool:
         if eid not in work:
@@ -123,7 +128,7 @@ def plan_edits(model: SystemModel, confs: dict[str, dict], zone_entity: dict[str
         return True
 
     def put(eid: str, key: str, value) -> None:
-        touched.add(eid)
+        touched.setdefault(eid, set()).add(key)
         work[eid][key] = value
 
     for ed in edits or []:
@@ -232,6 +237,9 @@ def plan_edits(model: SystemModel, confs: dict[str, dict], zone_entity: dict[str
             if value not in work or work[value].get("role") != "buffer":
                 res.blocks.append(_msg("value", who=who(eid), value=str(value)))
                 continue
+            if house_of.get(value) is not None and house_of.get(value) != house_of.get(eid):
+                res.blocks.append(_msg("other_house", who=who(value)))  # 0.110.1: a tank of another house
+                continue
             if value != work[eid].get(key):
                 put(eid, key, value)
         else:  # the home plan
@@ -270,7 +278,7 @@ def plan_edits(model: SystemModel, confs: dict[str, dict], zone_entity: dict[str
             new_plans[pid] = plan
 
     for eid in sorted(touched):
-        diff = {k: v for k, v in work[eid].items() if not _same(confs[eid].get(k), v)}
+        diff = {k: work[eid][k] for k in sorted(touched[eid]) if not _same(confs[eid].get(k), work[eid][k])}
         if diff:
             res.settings[eid] = diff
             res.before[eid] = {k: confs[eid].get(k) for k in diff}

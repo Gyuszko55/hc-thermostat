@@ -59,15 +59,23 @@ async def async_homes(hass) -> dict:
         return {}
 
 
-async def async_set_plan(hass, plan_id: str, plan: dict) -> None:
-    """0.109.0 (M6b): save an edited plan (the System tab's heated / heating types) – checked as the setup saves it."""
-    store, homes = await _plans(hass)
+async def async_check_plan(hass, plan_id: str, plan: dict) -> dict:
+    """0.110.1: an edited plan checked as the setup saves it (KeyError: no such home, ValueError: its problems) –
+    the System tab checks every plan before it writes anything."""
+    _, homes = await _plans(hass)
     if plan_id not in homes:
         raise KeyError(plan_id)
     new = hp.parse_plan(plan)
     bad = hp.problems(new)
     if bad:
         raise ValueError(",".join(bad))
+    return new
+
+
+async def async_set_plan(hass, plan_id: str, plan: dict) -> None:
+    """0.109.0 (M6b): save an edited plan (the System tab's heated / heating types) – checked as the setup saves it."""
+    new = await async_check_plan(hass, plan_id, plan)
+    store, homes = await _plans(hass)
     homes[plan_id] = new
     await store.async_save({"homes": homes})
 

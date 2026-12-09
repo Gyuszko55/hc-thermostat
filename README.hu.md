@@ -567,9 +567,8 @@ hőmérő → Nappali (vezető), Konyha (szelepfejes, kalibrált) és Hálószob
 
 A HC info a helyiségeket a gazda példány alatt sorolja; a helyiség termosztátja (vagy egy feje) a gazdát nyitja meg helyiség-résszel
 (hőmérséklet, cél és indoka, jelenlét, fejek, kalibrálás, tanács). A kerek [HC Dial Card](https://github.com/Gyuszko55/hc-dial-card)
-külön HACS frontend-tároló: a kiadott 1.14.0 „i” gombja megnyitja a HC infót; a helyiségekhez kötődő funkciók (a helyiség termosztátjának
-„i” gombja a helyiséget mutatja, a szelepfejes helyiség radiátor ikont kap, a szelepfej nélküli helyiség csak olvasható) a
-következő kiadásával jönnek. A kártya újabb, tesztelésre szánt példánya e tároló `frontend/` mappájában van.
+külön HACS frontend-tároló: az „i” gombja megnyitja a HC infót – a helyiség termosztátjáé a helyiséget; a szelepfejes
+helyiség radiátor ikont kap, a szelepfej nélküli helyiség csak olvasható.
 
 ### Jelenlét helyiségenként
 

@@ -283,7 +283,7 @@ async def ws_system_preview(hass: HomeAssistant, connection, msg) -> None:
 @websocket_api.async_response
 async def ws_system_apply(hass: HomeAssistant, connection, msg) -> None:
     from . import history as hist  # the designer builds on the settings (modules.toml)
-    from .home_ha import async_set_plan
+    from .home_ha import async_check_plan, async_set_plan
     out, res, confs = await async_preview(hass, msg["edits"])
     if not res.ok:
         connection.send_error(msg["id"], "blocked", "; ".join(b["text_en"] for b in res.blocks))
@@ -295,12 +295,15 @@ async def ws_system_apply(hass: HomeAssistant, connection, msg) -> None:
     if busy:
         connection.send_error(msg["id"], "busy", ", ".join(busy))
         return
-    for pid, plan in res.plans.items():
+    for pid, plan in res.plans.items():  # 0.110.1: every check before the first write – no half-saved edit
         try:
-            await async_set_plan(hass, pid, plan)
+            await async_check_plan(hass, pid, plan)
         except (KeyError, ValueError) as err:
             connection.send_error(msg["id"], "invalid_plan", str(err))
             return
+    if any(hass.config_entries.async_get_entry(e) is None for e in res.settings):
+        connection.send_error(msg["id"], "changed", "an instance was removed since the preview – look at it again")
+        return
     saved = []
     for eid, diff in res.settings.items():
         entry = hass.config_entries.async_get_entry(eid)
@@ -309,6 +312,8 @@ async def ws_system_apply(hass: HomeAssistant, connection, msg) -> None:
         await hist.async_push(hass, eid, dict(entry.options), sorted(diff))
         hass.config_entries.async_update_entry(entry, options={**entry.options, **diff})  # the listener reloads it
         saved.append(eid)
+    for pid, plan in res.plans.items():
+        await async_set_plan(hass, pid, plan)
     _LOGGER.info("HC system edit saved: %s instance(s), %s plan(s)", len(saved), len(res.plans))
     connection.send_result(msg["id"], {"saved": saved, "plans": list(res.plans)})
 

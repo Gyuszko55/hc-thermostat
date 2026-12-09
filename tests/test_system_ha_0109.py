@@ -25,7 +25,7 @@ def _raw(f):
     return f
 
 
-def _hass(monkeypatch, decisions=None):
+def _hass(monkeypatch, decisions=None, plan_check=None):
     ins, confs, zone_entity, entry_of, model = fx._setup()
     entries = {e: SimpleNamespace(entry_id=e, title=e, data={}, options=dict(c),
                                   runtime_data=SimpleNamespace(data=(decisions or {}).get(e)))
@@ -45,6 +45,12 @@ def _hass(monkeypatch, decisions=None):
     monkeypatch.setattr(sh, "_entry_of_entity", lambda hass, e: entry_of.get(e))
     monkeypatch.setattr(hist, "async_push", push)
     monkeypatch.setattr(home, "async_set_plan", set_plan)
+
+    async def check_plan(hass, pid, plan):  # 0.110.1: every plan is checked before the first write
+        if (plan_check or {}).get(pid):
+            raise ValueError(plan_check[pid])
+        return plan
+    monkeypatch.setattr(home, "async_check_plan", check_plan)
     hass = SimpleNamespace(config_entries=SimpleNamespace(
         async_get_entry=entries.get,
         async_update_entry=lambda entry, options: updated.__setitem__(entry.entry_id, options)))
