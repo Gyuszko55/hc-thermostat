@@ -13,8 +13,8 @@ PLAUSIBLE = (10.0, 32.0)  # a living room is in this range; fridges, freezers an
 SKIP_WORDS = ("hűtő", "huto", "fagyaszt", "radiátor", "radiator", "fridge", "freezer", "kazán", "boiler",
               "medence", "pool", "talaj", "soil", "akkumul", "battery", "processz", "cpu")
 BATHROOM_WORDS = ("fürdő", "furdo", "bath")
-RADIATOR_WORDS = ("radiátor", "radiator", "fűtőtest", "futotest", "heizkörper")  # 0.48.0: a radiator's surface
-# 0.44.2: outdoor places are no rooms (their thermometers came in as rooms: Udvar, Kert)
+RADIATOR_WORDS = ("radiátor", "radiator", "fűtőtest", "futotest", "heizkörper")  # a radiator's surface
+# outdoor places are no rooms (their thermometers came in as rooms: Udvar, Kert)
 OUTDOOR_WORDS = ("udvar", "kert", "kültér", "kulter", "kinti", "külső", "kulso", "outdoor", "outside", "garden",
                  "yard", "courtyard", "exterior")
 
@@ -24,7 +24,7 @@ def _words(*texts) -> str:
 
 
 def is_outdoor_area(hass, area_id: str | None) -> bool:
-    """0.44.2: an area that is outside (by its id or name)."""
+    """an area that is outside (by its id or name)."""
     return bool(area_id) and any(w in _words(area_id, area_name(hass, area_id)) for w in OUTDOOR_WORDS)
 
 
@@ -36,7 +36,7 @@ def _hc_entries(hass) -> list:
 
 
 def hc_outdoor_sensors(hass) -> set[str]:
-    """0.44.2: the outdoor thermometers of every HC instance – never a room's thermometer."""
+    """the outdoor thermometers of every HC instance – never a room's thermometer."""
     out = set()
     for entry in _hc_entries(hass):
         e = {**entry.data, **entry.options}.get(CONF_OUTDOOR)
@@ -46,7 +46,7 @@ def hc_outdoor_sensors(hass) -> set[str]:
 
 
 def heads_of_other_instances(hass, entry_id: str | None = None) -> dict[str, str]:
-    """0.44.2: TRV head -> the title of the HC instance that already drives it (other than `entry_id`). Two
+    """TRV head -> the title of the HC instance that already drives it (other than `entry_id`). Two
     instances writing the same head fight each other."""
     out: dict[str, str] = {}
     for entry in _hc_entries(hass):
@@ -63,7 +63,7 @@ def heads_of_other_instances(hass, entry_id: str | None = None) -> dict[str, str
 
 
 def climates_of_other_instances(hass, entry_id: str | None = None) -> dict[str, str]:
-    """0.45.0: every climate another HC instance writes to – its TRV heads and its managed thermostat / AC unit –
+    """every climate another HC instance writes to – its TRV heads and its managed thermostat / AC unit –
     -> that instance's title."""
     out = dict(heads_of_other_instances(hass, entry_id))
     for entry in _hc_entries(hass):
@@ -77,7 +77,7 @@ def climates_of_other_instances(hass, entry_id: str | None = None) -> dict[str, 
 
 
 def hc_climates(hass) -> list[str]:
-    """0.45.0: the climate entities HC itself made (an HC thermostat is never a device HC drives)."""
+    """the climate entities HC itself made (an HC thermostat is never a device HC drives)."""
     try:
         reg = er.async_get(hass)
     except Exception:
@@ -86,12 +86,12 @@ def hc_climates(hass) -> list[str]:
 
 
 def excluded_climates(hass, entry_id: str | None = None) -> list[str]:
-    """0.45.0: what a thermostat / AC unit / TRV head picker must not offer to an instance."""
+    """what a thermostat / AC unit / TRV head picker must not offer to an instance."""
     return sorted(set(hc_climates(hass)) | set(climates_of_other_instances(hass, entry_id)))
 
 
 def looks_like_head(hass, entity_id: str) -> bool:
-    """0.44.2: a climate that is a radiator valve head (TRV) – by its id / name / device, or a valve entity on its
+    """a climate that is a radiator valve head (TRV) – by its id / name / device, or a valve entity on its
     device – and not a whole thermostat (e.g. another integration's climate)."""
     ent_reg = er.async_get(hass)
     st = hass.states.get(entity_id)
@@ -121,7 +121,7 @@ def area_id_of(hass, entity_id: str) -> str | None:
 
 
 def humidity_of(hass, thermometers) -> list[str]:
-    """0.50.0: the humidity sensors on the same devices as these thermometers (a TH sensor reports both)."""
+    """the humidity sensors on the same devices as these thermometers (a TH sensor reports both)."""
     out: list[str] = []
     try:
         ent_reg = er.async_get(hass)
@@ -148,7 +148,7 @@ def _humidity_of_entry(entry) -> set[str]:
 
 
 def humidity_owner(hass, entry_id: str, sensors) -> str | None:
-    """0.50.0: the title of an earlier HC instance that has these humidity sensors too – it shows the room's mould
+    """the title of an earlier HC instance that has these humidity sensors too – it shows the room's mould
     risk, this one does not (one room, one sensor)."""
     wanted = set(sensors or [])
     for entry in _hc_entries(hass):
@@ -160,7 +160,7 @@ def humidity_owner(hass, entry_id: str, sensors) -> str | None:
 
 
 def auto_humidity(hass, conf: dict, entry_id: str | None = None) -> dict | None:
-    """0.50.0: once per instance, every room without a humidity sensor gets the ones on its thermometers' devices
+    """once per instance, every room without a humidity sensor gets the ones on its thermometers' devices
     (the leading room's: the house thermometer's too). Returns the options to add, or None when nothing was found.
     The rooms are written as the rooms form writes them (`rooms_options`); an instance without rooms gets the house
     thermometer's humidity sensor as `humidity_entity` (if it has none)."""
@@ -203,7 +203,7 @@ def group_by_room(hass, entity_ids: list[str]) -> dict[str, list[str]]:
 
 
 def room_value(values: list[float]) -> float | None:
-    """A room's thermometer group: the mean of the available ones (0.43.0; before: the median). 0.92.0 (audit
+    """A room's thermometer group: the mean of the available ones (before: the median). 0.92.0 (audit
     HC-051): with three or more, one far from the others (over 3 °C from their median) is left out of the mean."""
     if len(values) >= 3:
         mid = statistics.median(values)
@@ -219,7 +219,7 @@ def suggest_room_sensors(hass, conf: dict) -> list[str]:
     says they measure something else, and readings no living room has.
     """
     skip_ids = {conf.get(k) for k in (CONF_INDOOR, CONF_OUTDOOR, CONF_REFERENCE, CONF_ZONE_TEMP)} - {None}
-    outdoor = hc_outdoor_sensors(hass)  # 0.44.2: no other instance's outdoor thermometer either, nor its area
+    outdoor = hc_outdoor_sensors(hass)  # no other instance's outdoor thermometer either, nor its area
     skip_areas = {area_id_of(hass, e) for e in skip_ids | outdoor} - {None}
     skip_ids |= outdoor
     out = []
@@ -232,7 +232,7 @@ def suggest_room_sensors(hass, conf: dict) -> list[str]:
         name = f"{state.entity_id} {state.attributes.get('friendly_name', '')} {area_name(hass, area) or ''}".lower()
         if any(w in name for w in SKIP_WORDS + BATHROOM_WORDS + OUTDOOR_WORDS):
             continue
-        value = state_value_c(state)  # 0.45.0: °F thermometers too
+        value = state_value_c(state)  # °F thermometers too
         if value is None:
             continue
         if PLAUSIBLE[0] <= value <= PLAUSIBLE[1]:
@@ -240,7 +240,7 @@ def suggest_room_sensors(hass, conf: dict) -> list[str]:
     return sorted(out)
 
 
-# --- 0.42.0: the thermometer of a TRV head -------------------------------------------------------------------------
+# --- the thermometer of a TRV head -------------------------------------------------------------------------
 def _is_temperature(state) -> bool:
     a = state.attributes
     return a.get("device_class") == "temperature" or a.get("unit_of_measurement") in ("°C", "°F")
@@ -294,7 +294,7 @@ def current_trv_sensors(hass, conf: dict) -> dict[str, str]:
     return {h: rooms[room][0] for room, hs in trvs.items() for h in hs if rooms.get(room)}
 
 
-# --- 0.43.0: rooms ------------------------------------------------------------------------------------------------
+# --- rooms ------------------------------------------------------------------------------------------------
 def room_key_of(hass, name: str, entity_ids: list[str]) -> tuple[str, str | None]:
     """A room's key (its area id, else its name as a slug) and its area id."""
     from .core.room_model import slugify
@@ -317,7 +317,7 @@ def room_specs_for(hass, conf: dict, sensor_groups: dict | None = None, trv_grou
         specs = parse_rooms(raw)
         leading = conf.get(CONF_LEADING)
         leading = leading if any(s.key == leading for s in specs) else None
-        if leading is not None:  # 0.53.0: the leading room drives the source – it is always heated
+        if leading is not None:  # the leading room drives the source – it is always heated
             from dataclasses import replace
             specs = [replace(s, heated=True) if s.key == leading and not s.heated else s for s in specs]
         return specs, leading
@@ -339,7 +339,7 @@ WINDOW_CLASSES = ("window", "door", "opening", "garage_door")
 
 
 def areas_of_other_instances(hass, entry_id: str | None = None) -> dict[str, str]:
-    """0.46.0: area -> the title of the other HC instance that has a room there."""
+    """area -> the title of the other HC instance that has a room there."""
     from .core.room_model import CONF_ROOM_LIST
     out: dict[str, str] = {}
     for entry in _hc_entries(hass):
@@ -381,7 +381,7 @@ def rooms_candidates(hass) -> dict:
                 "unit": a.get("unit_of_measurement"), "area": area, "area_name": areas.get(area)}
         if dom == "sensor" and _is_temperature(st):
             name = f"{st.entity_id} {item['name']}".lower()
-            if any(w in name for w in RADIATOR_WORDS):  # 0.48.0: a radiator thermometer – not the room's
+            if any(w in name for w in RADIATOR_WORDS):  # a radiator thermometer – not the room's
                 if area in by_area:
                     by_area[area]["radiators"].append(item)
                 continue
@@ -394,10 +394,10 @@ def rooms_candidates(hass) -> dict:
             climates.append(item)
             if area in by_area:
                 by_area[area]["trvs"].append(item)
-        elif dom == "sensor" and a.get("device_class") == "humidity":  # 0.48.0: dew point, mould risk
+        elif dom == "sensor" and a.get("device_class") == "humidity":  # dew point, mould risk
             if area in by_area:
                 by_area[area]["humidity"].append(item)
-        elif dom == "binary_sensor" and a.get("device_class") in WINDOW_CLASSES:  # 0.46.0: the room's contacts
+        elif dom == "binary_sensor" and a.get("device_class") in WINDOW_CLASSES:  # the room's contacts
             if area in by_area:
                 by_area[area]["windows"].append(item)
         elif dom in ("binary_sensor", "input_boolean") and (a.get("device_class") in PRESENCE_CLASSES or dom == "input_boolean"):
@@ -417,8 +417,8 @@ def rooms_candidates(hass) -> dict:
     for v in by_area.values():
         for k in ("trvs", "presence", "windows", "radiators", "humidity"):
             v[k].sort(key=key)
-    # 0.44.2: outdoor areas, real heads and heads another HC instance already drives
-    taken = climates_of_other_instances(hass)  # 0.45.0: their managed thermostats too
+    # outdoor areas, real heads and heads another HC instance already drives
+    taken = climates_of_other_instances(hass)  # their managed thermostats too
     outdoor = hc_outdoor_sensors(hass)
     for k, v in by_area.items():
         v["outdoor"] = is_outdoor_area(hass, k) or any(x["id"] in outdoor for x in v["sensors"])
@@ -435,7 +435,7 @@ def rooms_candidates(hass) -> dict:
             "climates": sorted(climates, key=key)}
 
 
-# --- 0.49.0: first suggestions of the step-by-step setup -----------------------------------------------------------
+# --- first suggestions of the step-by-step setup -----------------------------------------------------------
 LIVING_WORDS = ("nappali", "living")
 
 

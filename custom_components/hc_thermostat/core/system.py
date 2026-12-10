@@ -1,4 +1,4 @@
-"""0.103.0 (M1) – the system model: what one house's heating is made of, in one shape for every module.
+"""M1: the system model: what one house's heating is made of, in one shape for every module.
 
     heat sources ──▶ circuits / zones ──▶ rooms ──▶ heat emitters
 

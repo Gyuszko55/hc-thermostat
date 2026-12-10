@@ -42,8 +42,8 @@ class Reason(StrEnum):
     FLOOR_TEMPER = "floor_temper"
     THERMOSTAT_CALL = "thermostat_call"
     THERMOSTAT_IDLE = "thermostat_idle"
-    MANAGED_OFF = "managed_off"  # 0.42.0: the managed thermostat was switched off by hand; HC leaves it off
-    SAFETY_STOP = "safety_stop"  # 0.77.0: a life-safety input (smoke, fire, gas, CO, water) – everything off, latched
+    MANAGED_OFF = "managed_off"  # the managed thermostat was switched off by hand; HC leaves it off
+    SAFETY_STOP = "safety_stop"  # a life-safety input (smoke, fire, gas, CO, water) – everything off, latched
 
 
 @dataclass(frozen=True)
@@ -67,7 +67,7 @@ class Inputs:
     window_open: bool = False
     enabled: bool = True
     uptime_s: float = 1e9
-    indoor_confirmed: bool = True  # 0.77.3: False while the room reading may still be the one restored at start
+    indoor_confirmed: bool = True  # False while the room reading may still be the one restored at start
     actual_heating: bool | None = None
     heat_energy_kwh: float | None = None  # cumulative heat delivered by every source
     other_heat_kw: float = 0.0  # current heat from sources other than this boiler
@@ -85,11 +85,11 @@ class Inputs:
     return_temp: Reading = Reading()  # district heating: return water temperature
     power_available: bool | None = None  # controlled power (off-peak circuit) on; None: no signal configured  # room relative humidity in % (floor cooling: dew point)
     hp_mode: str | None = None  # heat pump busy with something else: "defrost" | "dhw" (hot water); None: heating
-    call: bool | None = None  # wired wall thermostat (0.38.0): its contact asks for heat; None: unknown / unavailable
-    managed_off: bool = False  # 0.42.0: external control – someone (not HC) switched the managed thermostat off
-    # 0.74.0: (kind, demanded flow target or None) of every mixing circuit that lists this room; () = not known
+    call: bool | None = None  # wired wall thermostat: its contact asks for heat; None: unknown / unavailable
+    managed_off: bool = False  # external control – someone (not HC) switched the managed thermostat off
+    # (kind, demanded flow target or None) of every mixing circuit that lists this room; () = not known
     circuits: tuple = ()
-    # 0.77.0: the life-safety latch holds (above every other reason) and what tripped it
+    # the life-safety latch holds (above every other reason) and what tripped it
     safety_stop: bool = False
     safety: tuple = ()
 
@@ -99,7 +99,7 @@ class HcConfig:
     """Every limit and default of one installation; values are user editable."""
 
     control: str = "tpi"  # tpi | pid | external | curve (heating curve, EXPERIMENTAL) | onoff (long runs, heat pump) | storage
-    # 0.42.0, external control: a target or on/off set on the managed thermostat by someone else is adopted
+    # external control: a target or on/off set on the managed thermostat by someone else is adopted
     adopt_manual: bool = True
     target_home: float = 21.0
     target_night: float = 19.0
@@ -124,9 +124,9 @@ class HcConfig:
     hours_vacation: float = 72.0
     night_start: str = "22:00"
     night_end: str = "06:00"
-    night_start_weekend: str = ""  # 0.67.0: the nights ending on Saturday / Sunday morning ("" = as on weekdays)
+    night_start_weekend: str = ""  # the nights ending on Saturday / Sunday morning ("" = as on weekdays)
     night_end_weekend: str = ""
-    # 0.72.0: the weekly program (core/week.py, stored form); set, it takes the place of the night window above
+    # the weekly program (core/week.py, stored form); set, it takes the place of the night window above
     week_program: Any = None
     frost_temp: float = 7.0
     frost_hysteresis: float = 0.5
@@ -137,7 +137,7 @@ class HcConfig:
     target_cool: float = 26.0  # air conditioner: cooling target in summer (season off)
     ac_ki_per_hour: float = 0.5  # air conditioner: slow setpoint correction, °C per °C error per hour
     ac_min_change_s: float = 600.0  # air conditioner: at most one setpoint change per this many seconds
-    # 0.70.1: helping the house (assist_climate) only after the door has been open this long (a quick walk through
+    # helping the house (assist_climate) only after the door has been open this long (a quick walk through
     # must not raise the unit), and the unit's setpoint at most this high meanwhile (it heats the room it stands in)
     assist_delay_s: float = 600.0
     assist_max_setpoint: float = 22.0
@@ -145,46 +145,46 @@ class HcConfig:
     pid_kp: float = 0.4
     pid_ki: float = 0.00005
     pid_kd: float = 0.0
-    # 0.44.3: coasting after a burn – no new start while the room still rises towards a near target (the
+    # coasting after a burn – no new start while the room still rises towards a near target (the
     # radiators give off the last burn's heat), and no integral growth meanwhile. 0 = off.
-    # 0.47.0: off by default (0) – measured on one house only; turn it on in the options (2700 s was the 0.44.3 value)
+    # off by default (0) – measured on one house only; turn it on in the options (2700 s was the 0.44.3 value)
     coast_window_s: float = 0.0  # this long after a burn ended
     coast_band: float = 0.2  # the room at most this far under the target
     coast_rise: float = 0.1  # and it rose at least this much ...
     coast_lookback_s: float = 900.0  # ... over this long
     coast_max_demand: float = 0.3  # and the regulator asks only a little (a large demand is a real need)
-    # 0.48.3: no new start this long before a scheduled lowering of the target (night start, a preset or manual
+    # no new start this long before a scheduled lowering of the target (night start, a preset or manual
     # target running out) while the room is already at or above the coming target – that burn's heat would arrive
     # after the change (11-12: a burn at 21:59 for a 22:00 night of 21 °C, the room went 22.4 -> 22.6). 0 = off.
     pre_change_s: float = 1800.0
-    # 0.50.0: with the time constant known the hold looks ahead: up to pre_change_max_s before the change, while the
+    # with the time constant known the hold looks ahead: up to pre_change_max_s before the change, while the
     # room, left alone, stays at or above the coming target and at most pre_change_sag under the current one
     pre_change_max_s: float = 7200.0
     pre_change_sag: float = 0.5
-    # 0.50.0 house model (core/heat_need.py, core/thermal.py): values given by hand (0 = learned only); the learned
+    # house model (core/heat_need.py, core/thermal.py): values given by hand (0 = learned only); the learned
     # ones are blended in as days / quiet stretches pile up
     house_loss_w_k: float = 0.0  # loss factor H, W/K
     house_gains_kw: float = 0.0  # free heat G (people, appliances, sun), kW
     house_tau_h: float = 0.0  # time constant τ, hours
     tau_min_quiet_h: float = 3.0  # a stretch without a burn this long teaches τ
     tau_settle_min: float = 60.0  # ... counted from this long after the last burn
-    # 0.50.0 optimal start: the home target starts this much before the night ends that the room reaches it in time
+    # optimal start: the home target starts this much before the night ends that the room reaches it in time
     optimal_start: bool = False
     optimal_start_max_min: float = 120.0
     optimal_start_lag_min: float = 20.0  # the radiators' delay on top of the burn minutes
-    # 0.79.0: the optimal start begins within this many minutes and the room is only a little under its target (at most
+    # the optimal start begins within this many minutes and the room is only a little under its target (at most
     # preheat_hold_gap): no short regulating run before it – it would make two starts minutes apart (0 = off)
     preheat_hold_min: float = 20.0
     preheat_hold_gap: float = 0.3
-    # 0.50.0 mould risk at the coldest surface: its temperature factor (EN ISO 13788: 0.7 an old wall's corner,
+    # mould risk at the coldest surface: its temperature factor (EN ISO 13788: 0.7 an old wall's corner,
     # 0.75–0.8 an insulated one)
     mould_frsi: float = 0.7
-    # 0.51.0 energy rating estimate (core/energy_rating.py, 9/2023 ÉKM scale): 0 m² = off
+    # energy rating estimate (core/energy_rating.py, 9/2023 ÉKM scale): 0 m² = off
     house_area_m2: float = 0.0
     dhw_kwh_year: float = 0.0  # hot water, final energy per year (e.g. gas m³ × 9.61)
     aux_kwh_year: float = 0.0  # auxiliary electricity per year (pumps, controls)
     primary_factor: float = 0.0  # 0 = by the heat source (gas 1.1, electricity 2.3, district heat 1.38, biomass 0.6)
-    pid_d_filter_s: float = 300.0  # 0.40.0: low-pass time constant of the derivative (stepwise sensors); 0 = off
+    pid_d_filter_s: float = 300.0  # low-pass time constant of the derivative (stepwise sensors); 0 = off
     pid_ke: float = 0.01
     pid_ki_per_hour: float | None = None  # when set, wins over pid_ki (demand per °C per hour; easier to read)
     # Heating curve (control "curve", EXPERIMENTAL – core/curve.py)
@@ -207,23 +207,23 @@ class HcConfig:
     cycle_s: float = 900.0
     min_on_s: float = 300.0
     min_off_s: float = 300.0
-    # 0.47.0: useful heat delay – a slow thermoelectric valve (~5 min to open) and a pump started late by its own control
+    # useful heat delay – a slow thermoelectric valve (~5 min to open) and a pump started late by its own control
     # (e.g. 5 min after the demand): the first valve_delay_s of every run give no heat. The run is lengthened by it,
     # min_on_s counts the useful part, and a demand too small for a useful run is carried into the next cycles until
     # it is worth a run (instead of being dropped every cycle). 0 = off (as before).
     valve_delay_s: float = 0.0
-    # 0.44.2 mid-cycle start (a demand that grows past the minimum run mid-cycle starts a cycle at once instead of
-    # waiting for the next one); 0.47.0: off by default – measured on one house only, turned on in the options
+    # mid-cycle start (a demand that grows past the minimum run mid-cycle starts a cycle at once instead of
+    # waiting for the next one); off by default – measured on one house only, turned on in the options
     pwm_midcycle_start: bool = False
-    # 0.48.1 small demands carried on without a valve delay (with one they always are); off by default – it raised
+    # small demands carried on without a valve delay (with one they always are); off by default – it raised
     # the overshoot after a boost in the simulation (the after-heat learning)
     pwm_carry: bool = False
-    # 0.69.0 fast catch-up (a tester's buffer house, radiators with 5-min valves): a room this far below its target
+    # fast catch-up (a tester's buffer house, radiators with 5-min valves): a room this far below its target
     # for catchup_after_s gets the whole cycle (no PWM pause) until it is within catchup_release; 0 = off
     catchup_gap: float = 0.5
     catchup_after_s: float = 1800.0
     catchup_release: float = 0.2
-    # 0.74.0 low-temperature catch-up (the same tester's next 24 h: radiator rooms at 22.7–22.9 °C for 23.2 on a circuit
+    # low-temperature catch-up (the same tester's next 24 h: radiator rooms at 22.7–22.9 °C for 23.2 on a circuit
     # asking ~32 °C – a shortfall under the 0.5 °C threshold, so the TPI kept pausing every hour). Opt-in: when every
     # mixing circuit that lists this room has asked (its demanded, not the tank-capped target) for a flow below
     # catchup_low_limit for catchup_low_confirm_s, these take the place of catchup_gap / _after_s / _release. A floor
@@ -236,7 +236,7 @@ class HcConfig:
     catchup_low_floor_after_s: float = 7200.0
     catchup_low_release: float = 0.1
     catchup_low_floor_release: float = 0.2
-    # 0.76.0 local guard (a Shelly Gen3 / Gen4 script next to the relay): with a guard URL HC sends the relay command as a
+    # local guard (a Shelly Gen3 / Gen4 script next to the relay): with a guard URL HC sends the relay command as a
     # lease every guard_every_s (valid guard_ttl_s); without it the guard regulates on its own with these values
     guard_every_s: float = 60.0
     guard_ttl_s: float = 300.0
@@ -250,45 +250,45 @@ class HcConfig:
     # Safety
     sensor_max_age_s: float = 7200.0
     sensor_lost_demand: float = 0.35  # an electric heater gets 0 (matrix.source_defaults): no heat on a lost sensor
-    # 0.40.0: with a learned heat loss and the source power known, the blind demand is the house's heat need now
+    # with a learned heat loss and the source power known, the blind demand is the house's heat need now
     # (loss × (target − outdoor) − other sources) / boiler_power_kw instead of the fixed sensor_lost_demand
     sensor_lost_model: bool = True
-    # 0.41.0: a room reading unchanged for this many hours while the source ran frozen_burn_min minutes is frozen
+    # a room reading unchanged for this many hours while the source ran frozen_burn_min minutes is frozen
     frozen_after_h: float = 3.0  # 0 = off
     frozen_burn_min: float = 45.0
-    # 0.52.1: a reading within this many degrees of the target is not judged (0 = every reading is). On a floor slab
+    # a reading within this many degrees of the target is not judged (0 = every reading is). On a floor slab
     # a regulated room shows one value of a 0.1 °C thermometer for many hours while the source runs – that is the
     # regulation working, not a frozen sensor (the floors' default: 1.0, core/matrix.source_defaults)
     frozen_band: float = 0.0
     # Floor temperature limit (floor heating): above floor_max no heat, whatever the regulator says; back below
     # floor_max - floor_hysteresis. floor_required: no fresh floor reading = no heat (electric floor heating).
     floor_max: float = 0.0  # 0 = by the covering and the probe position (core/floor.py; electric 27 °C, else none)
-    floor_covering: str = ""  # "" (not given) | tiles | laminate | wood | vinyl | carpet (0.37.0)
-    floor_probe: str = "surface"  # surface (under the covering) | screed (between the pipes) | above_pipe (0.37.0)
+    floor_covering: str = ""  # "" (not given) | tiles | laminate | wood | vinyl | carpet
+    floor_probe: str = "surface"  # surface (under the covering) | screed (between the pipes) | above_pipe
     floor_hysteresis: float = 1.0
     floor_required: bool = False
     floor_max_age_s: float = 7200.0  # relay off: a still floor sensor may report rarely
     floor_max_age_on_s: float = 1800.0  # while heating the floor changes and reports
     overshoot_stop: float = 0.3
-    # Floor tempering (0.35.0, core/floor.py): keep the floor slab warm even when the room is warm enough (comfort);
+    # Floor tempering (core/floor.py): keep the floor slab warm even when the room is warm enough (comfort);
     # floor heating with a floor sensor and a relay control (TPI, PID, on/off) only. Off by default.
     floor_temper: bool = False
     floor_temper_offset: float = 0.0  # °C above the room target; 0 = by the floor covering (tiles 2, others 3, none 2)
     floor_temper_night: float = 0.0  # absolute floor target at night / in the sleep preset; 0 = the day rule
     floor_temper_hysteresis: float = 0.3  # back on this far below the floor target
-    floor_temper_room_margin: float = 0.5  # no tempering once the room is at target + this (0.39.2: 1.0 → 0.5, less swing)
-    # Lost room thermometer (0.36.0): hold the floor at the tempering target by the floor sensor instead of the blind
+    floor_temper_room_margin: float = 0.5  # no tempering once the room is at target + this (1.0 → 0.5, less swing)
+    # Lost room thermometer: hold the floor at the tempering target by the floor sensor instead of the blind
     # demand (or, electric, of no heat). Floor heating with a floor sensor and a relay control only.
     floor_fallback: bool = True
     floor_system: bool = False  # floor heating (water or electric): set from the system, not an option
-    demand_contact: bool = False  # a wired wall thermostat gives the demand (0.38.0): set from demand_entity, not an option
+    demand_contact: bool = False  # a wired wall thermostat gives the demand: set from demand_entity, not an option
     # Restart behaviour
     restart_grace_s: float = 120.0
     restart_margin: float = 1.0
-    # 0.77.3: after a restart, wait this long at most for a thermometer to report again (its first value may be
+    # after a restart, wait this long at most for a thermometer to report again (its first value may be
     # the one restored from before the restart, already old)
     restart_sensor_wait_s: float = 900.0
-    # 0.78.1: reports in the first minutes after the start do not confirm a reading (restore, a bridge's re-send)
+    # reports in the first minutes after the start do not confirm a reading (restore, a bridge's re-send)
     restart_settle_s: float = 180.0
     restart_burn_window_s: float = 900.0
     # Season (daily average outdoor temperature, with hysteresis)
@@ -324,7 +324,7 @@ class HcConfig:
     boost_quiet_rise_minutes: float = 10.0  # ...or while it rose within this many minutes
     boost_quiet_max_minutes: float = 60.0
     boost_quiet_drop: float = 0.2  # a fall this big below the peak ends the quiet time
-    # 0.44.4: a boost survives a restart (resumed if saved this recently), and a new boost counts the burns of the
+    # a boost survives a restart (resumed if saved this recently), and a new boost counts the burns of the
     # last `boost_prior_window_s` (weighted by age) whose after-heat is still on its way
     boost_resume_max_s: float = 1800.0
     boost_prior_window_s: float = 2700.0
@@ -339,11 +339,11 @@ class HcConfig:
     health_no_ignition_min: float = 5.0
     health_flame_lost_min: float = 15.0
     health_max_starts_per_hour: int = 8  # regulating hours count for the TPI only this long after a target change
-    # 0.23.0: burning with the relay off (stuck relay, hand switch); a combi boiler also burns for hot water, so
+    # burning with the relay off (stuck relay, hand switch); a combi boiler also burns for hot water, so
     # only this many minutes of it in an hour count – an electric heater draws nothing with its relay off
     health_uncommanded_min: float = 45.0
     health_uncommanded_electric_min: float = 5.0
-    # 0.111.0: circulation from the flow and return pipe temperatures (core/circulation.py) – warnings only
+    # circulation from the flow and return pipe temperatures (core/circulation.py) – warnings only
     circ_rise_after_min: float = 5.0
     circ_rise_min_k: float = 4.0  # the flow rises at least this much in the first minutes of a burn (seen: 11–15)
     circ_poor_after_min: float = 15.0
@@ -354,17 +354,17 @@ class HcConfig:
     circ_confirm_burns: int = 2  # heating burns in a row (one hot-water burn of a combi boiler is no fault)
     circ_no_data_min: float = 30.0
     circ_dhw_margin_k: float = 0.5  # the return this much above the flow: a hot-water burn, not judged
-    # 0.112.0: the room reading against witness thermometers (core/sensor_drift.py) – warnings only
+    # the room reading against witness thermometers (core/sensor_drift.py) – warnings only
     drift_limit_k: float = 1.0
     drift_after_min: float = 120.0
     drift_learn_h: float = 24.0  # each witness's offset: the mean of its first hours
     drift_tau_h: float = 168.0  # then followed this slowly
     drift_learn_band_k: float = 0.5  # only by samples this close to it (a jump is not learned away)
     drift_min_witnesses: int = 2  # this many agreeing witnesses say the reading is the wrong one
-    # 0.23.0: overheating – this far above the target, still rising, and heating this many of the last 30 minutes
+    # overheating – this far above the target, still rising, and heating this many of the last 30 minutes
     health_overheat_margin: float = 2.0
     health_overheat_min: float = 20.0
-    # 0.23.0: believable readings (core/plausibility.py) and when a sensor problem is reported
+    # believable readings (core/plausibility.py) and when a sensor problem is reported
     plaus_indoor_min: float = 3.0
     plaus_indoor_max: float = 35.0
     plaus_outdoor_min: float = -45.0
@@ -380,33 +380,33 @@ class HcConfig:
     exercise_idle_days: float = 7.0
     # Heat need: replaces the outdoor coefficient once the loss is learned (0 = not used)
     boiler_power_kw: float = 0.0
-    # Electric zones sharing a power budget (0.28.0, core/load.py): 0 = no limit; the own power is boiler_power_kw
+    # Electric zones sharing a power budget (core/load.py): 0 = no limit; the own power is boiler_power_kw
     load_limit_kw: float = 0.0
-    # Floor cooling with dew point protection (0.29.0, core/cooling.py): heat pump on a floor, curve or on/off
+    # Floor cooling with dew point protection (core/cooling.py): heat pump on a floor, curve or on/off
     floor_cooling: bool = False
     dew_margin: float = 2.0  # the flow and the floor stay this far above the dew point
     cool_flow: float = 18.0  # curve: cooling flow setpoint (raised to dew point + margin)
     cool_flow_max: float = 22.0  # curve: a safe flow above this would hardly cool – stop instead
     floor_min_cool: float = 19.0  # floor sensor: no colder floor than this (comfort)
     humidity_max_age_s: float = 3600.0
-    # TRV rooms (0.30.0, core/trv.py): calibration of the heads by the room thermometers (offsets: trv_offsets)
+    # TRV rooms (core/trv.py): calibration of the heads by the room thermometers (offsets: trv_offsets)
     trv_calibration: bool = False
-    # Storage heater on controlled power (0.31.0, core/storage.py)
+    # Storage heater on controlled power (core/storage.py)
     storage_window_start: str = "22:00"
     storage_window_end: str = "06:00"
     storage_charge_h: float = 7.0  # a full charge takes this long
     storage_bias: float = 0.0  # added to the charge fraction (−0.5…+0.5): the user's correction
     storage_discharge_hyst: float = 0.3
-    # Fan coil (0.32.0, core/fancoil.py): set by the system "fan_coil"
+    # Fan coil (core/fancoil.py): set by the system "fan_coil"
     fan_coil: bool = False
     fan_min_pct: float = 30.0
     fan_overrun_s: float = 120.0
     fan_min_coil: float = 30.0  # °C – with a coil sensor: no fan below this (no cold draught)
-    # District heating return limit (0.32.0): 0 = off; the valve closes while the return is this warm
+    # District heating return limit: 0 = off; the valve closes while the return is this warm
     return_max: float = 0.0
     return_hysteresis: float = 3.0  # many humidity sensors report only on a change
 
-    # 0.104.0 (M2c): the floor limit in effect and the tempering offset are worked out by the heat emitter module
+    # M2c: the floor limit in effect and the tempering offset are worked out by the heat emitter module
     # (core/emitter_profiles.py floor_limit_of / floor_limit_from / temper_offset_of), no longer properties here.
 
     @classmethod

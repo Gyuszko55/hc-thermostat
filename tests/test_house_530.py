@@ -1,7 +1,6 @@
 """0.53.0: one house, several heat sources (which instances the HC info panel draws as one house), and the rooms of the
 house a heat source does not heat (measured only)."""
 
-import asyncio
 import importlib
 import json
 import sys

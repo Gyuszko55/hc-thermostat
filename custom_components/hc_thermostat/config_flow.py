@@ -18,37 +18,37 @@ from homeassistant.helpers.selector import (
     TextSelectorType, TimeSelector,
 )
 
-from .core.drives import ONOFF, drive  # 0.105.0 (M3): the setup asks the heat source driver
+from .core.drives import ONOFF, drive  # M3: the setup asks the heat source driver
 from .validate import cross_errors, taken_central_outputs
 from .const import (
     CONF_INDOOR_CHECK,
     CONF_ACTUATOR, CONF_KEEP_ALIVE_SCRIPT, CONF_GUARD_URL, CONF_GUARD_TOKEN, CONF_GUARD_PASSWORD, CONF_GUARD_PUSH, CONF_SAFETY, CONF_BOILER_LIMIT, CONF_BOILER_PRICE, CONF_BOILER_PRICE_MANUAL, CONF_COP_HIGH, CONF_COP_LOW,
     CONF_OTHER_LIMIT, CONF_OTHER_PRICE, CONF_OTHER_PRICE_MANUAL, CONF_CONFIRM, CONF_CONTROL, CONF_ENERGY_FACTOR, CONF_EXTERNAL, CONF_EXTRA_FACTOR, CONF_EXTRA_HEAT, CONF_HEAT_ENERGY, CONF_HEAT_SOURCE, CONF_INDOOR, CONF_MODE,
     CONF_OUTDOOR, CONF_PRESENCE, CONF_RATING_OUTDOOR, CONF_REFERENCE, CONF_SYSTEM, CONF_WINDOWS, CONF_FLAME, CONF_WINDOW_DROP, CONF_BOILER_POWER, CONF_FLOW, CONF_HEAT_ENABLE, CONF_ZONE_DIFF, CONF_ZONE_DOORS, CONF_ZONE_TEMP, CONF_ROLE, ROLES, CONF_ZONES, CONF_BOILER, CONF_PUMP, CONF_VALVE_FEEDBACK, CONF_HUMIDITY, CONF_COOL_MODE, CONF_COOL_FLOW, CONF_POWER_AVAILABLE, CONF_DISCHARGE, CONF_FAN, CONF_COIL, CONF_RETURN, CONF_BUFFER_TOP, CONF_BUFFER_BOTTOM, CONF_BUFFER_UPPER, CONF_BUFFER_LOWER, CONF_BUFFER_CHARGE, CONF_CIRCUIT_BUFFER, CONF_HP_BUFFER, CONF_HP_RUNNING, CONF_WOOD, CONF_WOOD_TEMP, CONF_CIRCUIT_OUTPUT, CONF_HP_SWITCH, CONF_HP_TARGET_OUT, CONF_HP_DEMAND_OUT, CONF_HP_SUMMER_OUT, CONF_HP_EXERCISE_OUT, CONF_HP_TARGET_ROUND, CONF_HP_WATER_TEMP, CONF_HM_OUT, CONF_HM_IN, CONF_HM_FLOW, CONF_HP_POWER, CONF_HP_ENERGY, CONF_HM_COMPRESSOR, CONF_WRITE_KEEPALIVE, CONF_WRITE_CONFIRM, CONF_WRITE_RESTORE, CONF_WRITE_RESTORE_TRIES, WRITE_CONFIRM_DEFAULT, CONF_TRIAL_HOURS, DOMAIN, EXPIRY, MODE_ACTIVE, MODE_SHADOW, PRESETS, TIMED_PRESETS,
-    CONF_ROOMS, CONF_ROOM_TOL, CONF_ROOM_TRVS, CONF_ROOM_TRV_DEMAND, CONF_TRV_OFFSETS, CONF_TRV_SENSORS, TRV_HEAD, CONF_ASSIST, CONF_FLOOR, CONF_TARGET_SOURCE,
+    CONF_ROOM_TOL, CONF_ASSIST, CONF_FLOOR, CONF_TARGET_SOURCE,
     CONF_HP_DEFROST, CONF_HP_DHW, CONF_DEMAND, CONF_DHW_PUMP, CONF_DHW_TEMP, CONF_DHW_HEATER, CONF_CIRCUIT_PUMP, CONF_CIRCUIT_FLOW, CONF_HOME_NAME, CONF_HOUSE_LINK, CONF_HEAT_FUEL, CONF_HEAT_EFFICIENCY,
     CONF_PRESENCE_HOME, CONF_PRESENCE_VACATION, CONF_HP_BUSY, CONF_GAS_VALUE,
 )
 from .core.matrix import (
-    fit_cycle, min_cycle_s,
-    ELECTRIC_SOURCES, SOURCES, SYSTEMS, Status, cell, controls, curve_supported, default_curve, default_timing, electric_floor,
-    own_control_supported, source_defaults,
+    min_cycle_s,
+    ELECTRIC_SOURCES, SOURCES, SYSTEMS, Status, cell, controls, default_curve, default_timing, electric_floor,
+    source_defaults,
 )
 from .core.floor import COVERINGS, PROBES, covering_of
 from .core.model import HcConfig
 from .core.boiler_health import power_levels_known
 from .core.buffer import BufferConfig
 from .core.wood import WoodConfig
-from .core.output_guard import ROUND_MODES  # 0.64.0
-from .core.hp_coord import CHARGE_MODES, STOP_LAYERS  # 0.65.0
-from .core.circuit import DEFAULTS as CIRCUIT_DEFAULTS, KINDS as CIRCUIT_KINDS, CircuitConfig, MixingCircuit
+from .core.output_guard import ROUND_MODES
+from .core.hp_coord import CHARGE_MODES, STOP_LAYERS
+from .core.circuit import KINDS as CIRCUIT_KINDS, CircuitConfig, MixingCircuit
 from .core.hp_coord import HpConfig
-from .core.heat_meter import HeatMeterConfig  # 0.75.0
+from .core.heat_meter import HeatMeterConfig
 from .core.room_model import OWN, rooms_options
-from .core import settings_diff as sd  # 0.88.0
-from .core import tuning as tn  # 0.89.0
-from . import history as hist  # 0.88.0
-from . import providers as pv  # 0.108.0 (M6a): what the entry point offers
+from .core import settings_diff as sd
+from .core import tuning as tn
+from . import history as hist
+from . import providers as pv  # M6a: what the entry point offers
 from . import room_form as rf
 from .core import measures as ms
 from .core import fuel as fl
@@ -60,7 +60,7 @@ from .rooms_ha import (
 
 _LOGGER = logging.getLogger(__name__)
 
-# 0.46.0: what the rooms menu item saves – the settings path keeps these as they are
+# what the rooms menu item saves – the settings path keeps these as they are
 ROOM_OPTION_KEYS = ("rooms", "leading_room", "room_sensors", "room_trvs", "trv_sensors", "trv_offsets",
                     "room_trv_demand", CONF_INDOOR, CONF_HOME_NAME, CONF_ROOM_TOL)
 
@@ -82,7 +82,7 @@ _ENTITY_FILTERS: dict[str, list] = {
     CONF_BUFFER_CHARGE: [("sensor", None), ("input_number", None)],
     CONF_OUTDOOR: [_T, ("weather", None)],
     CONF_HUMIDITY: [("sensor", ["humidity"])],
-    # 0.48.0: measurements
+    # measurements
     "flow_temp_entity": [_T], "flue_temp_entity": [_T], "core_temp_entity": [_T],
     "heat_output_entity": [("sensor", ["energy"])],
     CONF_BOILER_POWER: [("sensor", ["power"])],
@@ -94,7 +94,7 @@ _ENTITY_FILTERS: dict[str, list] = {
     CONF_PRESENCE: [("person", None), ("binary_sensor", ["presence", "occupancy"]), ("sensor", None), ("input_select", None)],
     CONF_DEMAND: [("binary_sensor", None), ("input_boolean", None), ("switch", None)],
 }
-_RELAY = ("tpi", "pid", "onoff")  # controls that switch a relay themselves (0.105.0: drive(control).relay asks the driver)
+_RELAY = ("tpi", "pid", "onoff")  # controls that switch a relay themselves (drive(control).relay asks the driver)
 def _no_comment_end(text: str) -> str:
     """A placeholder that may sit inside an HTML comment of a translation must not end it."""
     return str(text).replace("-->", "->")
@@ -114,7 +114,7 @@ def _ent(key: str, *domains: str, multiple: bool = False) -> EntitySelector:
 
 
 def _rooms_ok(conf: dict, control: str | None) -> bool:
-    """Rooms (0.43.0; TRV rooms before): a single zone with TPI / PID, or TRV heads only (0.81.0)."""
+    """Rooms (TRV rooms before): a single zone with TPI / PID, or TRV heads only."""
     return conf.get(CONF_ROLE, "standalone") == "standalone" and (drive(control).pwm_cycle or not drive(control).switches)
 
 
@@ -139,13 +139,13 @@ def _exercise_fields(cfg: HcConfig) -> dict:
 
 
 def _buffer_fields(current: dict) -> dict:
-    """Buffer tank (0.33.0): its thermometers, the heat source relay, the zones that draw from it, the limits."""
+    """Buffer tank: its thermometers, the heat source relay, the zones that draw from it, the limits."""
     zones = EntitySelector(EntitySelectorConfig(domain="climate", integration=DOMAIN, multiple=True))
     cfg = BufferConfig(**{k: v for k, v in current.items() if k in BufferConfig.__dataclass_fields__})
     return {
         vol.Required(CONF_BUFFER_TOP, default=current.get(CONF_BUFFER_TOP)) if current.get(CONF_BUFFER_TOP) else vol.Required(CONF_BUFFER_TOP): _ent(CONF_BUFFER_TOP, "sensor"),
         vol.Optional(CONF_BUFFER_BOTTOM, description={"suggested_value": current.get(CONF_BUFFER_BOTTOM)}): _ent(CONF_BUFFER_BOTTOM, "sensor"),
-        # 0.59.0: optional – without it the tank is only watched (its heat source has its own control, or a heat pump
+        # optional – without it the tank is only watched (its heat source has its own control, or a heat pump
         # coordination drives it)
         vol.Optional(CONF_BOILER, description={"suggested_value": current.get(CONF_BOILER)}): _entity("switch", "input_boolean"),
         vol.Optional(CONF_ZONES, description={"suggested_value": current.get(CONF_ZONES)}): zones,
@@ -155,7 +155,7 @@ def _buffer_fields(current: dict) -> dict:
         vol.Required("buffer_min_off_s", default=cfg.buffer_min_off_s): _number(0, 7200, 60, "s"),
         vol.Required("buffer_max_charge_s", default=cfg.buffer_max_charge_s): _number(0, 86400, 600, "s"),
         vol.Required("buffer_frost", default=cfg.buffer_frost): _number(3, 15, 1, "°C"),
-        # 0.54.0: the stratified tank (information only)
+        # the stratified tank (information only)
         vol.Optional(CONF_BUFFER_UPPER, description={"suggested_value": current.get(CONF_BUFFER_UPPER)}): _ent(CONF_BUFFER_UPPER, "sensor"),
         vol.Optional(CONF_BUFFER_LOWER, description={"suggested_value": current.get(CONF_BUFFER_LOWER)}): _ent(CONF_BUFFER_LOWER, "sensor"),
         vol.Required("buffer_volume_l", default=current.get("buffer_volume_l", 0)): _number(0, 20000, 10, "l"),
@@ -163,7 +163,7 @@ def _buffer_fields(current: dict) -> dict:
         **{vol.Required(f"buffer_share_{n}", default=current.get(f"buffer_share_{n}", 0)): _number(0, 100, 1, "%")
            for n in ("top", "upper", "lower", "bottom")},
         vol.Optional(CONF_BUFFER_CHARGE, description={"suggested_value": current.get(CONF_BUFFER_CHARGE)}): _ent(CONF_BUFFER_CHARGE, "sensor", "input_number"),
-        # 0.63.0: the hot water tank charged from this tank (only drawn, nothing is switched)
+        # the hot water tank charged from this tank (only drawn, nothing is switched)
         vol.Optional(CONF_DHW_PUMP, description={"suggested_value": current.get(CONF_DHW_PUMP)}): _entity("binary_sensor", "switch", "input_boolean", "sensor"),
         vol.Optional(CONF_DHW_TEMP, description={"suggested_value": current.get(CONF_DHW_TEMP)}): _entity("sensor"),
         vol.Optional(CONF_DHW_HEATER, description={"suggested_value": current.get(CONF_DHW_HEATER)}): _entity("binary_sensor", "switch", "input_boolean", "sensor"),
@@ -178,7 +178,7 @@ def _buffers(hass) -> list:
 
 
 def _circuit_fields(hass, current: dict) -> dict:
-    """Mixing circuit (0.54.0), first page: its type, zones, outdoor thermometer and the tank it draws from."""
+    """Mixing circuit, first page: its type, zones, outdoor thermometer and the tank it draws from."""
     zones = EntitySelector(EntitySelectorConfig(domain="climate", integration=DOMAIN, multiple=True))
     buffers = [{"value": "none", "label": "–"}] + [{"value": e.entry_id, "label": e.title} for e in _buffers(hass)]
     linked = current.get(CONF_CIRCUIT_BUFFER)
@@ -188,7 +188,7 @@ def _circuit_fields(hass, current: dict) -> dict:
         vol.Required(CONF_OUTDOOR, default=current.get(CONF_OUTDOOR)) if current.get(CONF_OUTDOOR) else vol.Required(CONF_OUTDOOR): _ent(CONF_OUTDOOR, "sensor", "weather"),
         vol.Required(CONF_CIRCUIT_BUFFER, default=linked if any(b["value"] == linked for b in buffers) else "none"): SelectSelector(
             SelectSelectorConfig(options=buffers, mode=SelectSelectorMode.DROPDOWN)),
-        # 0.63.0: what the PLC reports (only shown): the pump runs, the measured flow temperature
+        # what the PLC reports (only shown): the pump runs, the measured flow temperature
         vol.Optional(CONF_CIRCUIT_PUMP, description={"suggested_value": current.get(CONF_CIRCUIT_PUMP)}): _entity("binary_sensor", "switch", "input_boolean", "sensor"),
         vol.Optional(CONF_CIRCUIT_FLOW, description={"suggested_value": current.get(CONF_CIRCUIT_FLOW)}): _entity("sensor"),
         **_outputs("circuit", current),
@@ -199,13 +199,13 @@ WRITE_MODES = ["shadow", "trial", "active"]
 
 
 def _outputs(role: str, current: dict) -> dict:
-    """0.56.0: where a circuit / heat pump coordination writes (optional; nothing is written in shadow mode)."""
+    """where a circuit / heat pump coordination writes (optional; nothing is written in shadow mode)."""
     sug = lambda k: {"suggested_value": current.get(k)}  # noqa: E731
     if role == "circuit":
         return {vol.Optional(CONF_CIRCUIT_OUTPUT, description=sug(CONF_CIRCUIT_OUTPUT)): _entity("number", "input_number", "climate")}
     return {
         vol.Optional(CONF_HP_TARGET_OUT, description=sug(CONF_HP_TARGET_OUT)): _entity("number", "input_number", "climate"),
-        # 0.64.0: how the written flow target is rounded (HC keeps its decimals inside)
+        # how the written flow target is rounded (HC keeps its decimals inside)
         vol.Required(CONF_HP_TARGET_ROUND, default=current.get(CONF_HP_TARGET_ROUND) or "device"): _select(list(ROUND_MODES), "hp_target_round"),
         vol.Optional(CONF_HP_SWITCH, description=sug(CONF_HP_SWITCH)): _entity("switch", "input_boolean", "climate"),
         vol.Optional(CONF_HP_DEMAND_OUT, description=sug(CONF_HP_DEMAND_OUT)): _entity("switch", "input_boolean"),
@@ -215,7 +215,7 @@ def _outputs(role: str, current: dict) -> dict:
 
 
 def _write_fields(role: str, current: dict) -> dict:
-    """0.56.0: the writing mode (shadow / supervised trial / active) with its confirmation, the outputs, keep-alive."""
+    """the writing mode (shadow / supervised trial / active) with its confirmation, the outputs, keep-alive."""
     mode = current.get(CONF_MODE, MODE_SHADOW)
     return {
         vol.Required(CONF_MODE, default=mode if mode in WRITE_MODES else MODE_SHADOW): _select(WRITE_MODES, "write_mode"),
@@ -224,7 +224,7 @@ def _write_fields(role: str, current: dict) -> dict:
         **_outputs(role, current),
         vol.Required(CONF_WRITE_KEEPALIVE, default=current.get(CONF_WRITE_KEEPALIVE, 0)): _number(0, 3600, 60, "s"),
         vol.Required(CONF_WRITE_CONFIRM, default=current.get(CONF_WRITE_CONFIRM, WRITE_CONFIRM_DEFAULT)): _number(0, 600, 5, "s"),
-        # 0.73.0: supervised restore of a lasting conflict – heat pump coordination (off by default)
+        # supervised restore of a lasting conflict – heat pump coordination (off by default)
         **({vol.Required(CONF_WRITE_RESTORE, default=current.get(CONF_WRITE_RESTORE, 0)): _number(0, 240, 1, "min"),
             vol.Required(CONF_WRITE_RESTORE_TRIES, default=current.get(CONF_WRITE_RESTORE_TRIES, 3)): _number(1, 10, 1)}
            if role == "hp_coord" else {}),
@@ -244,7 +244,7 @@ def _write_errors(role: str, user_input: dict) -> dict:
 
 
 def _readiness(hass):
-    """0.108.0 (M6a): the go-live checklist with Home Assistant's facts, offered by the entry point (the settings do
+    """M6a: the go-live checklist with Home Assistant's facts, offered by the entry point (the settings do
     not import the diagnostics). Not offered: it raises, and every caller fails closed as on a failed checklist."""
     async def missing(*_a, **_k):
         raise RuntimeError("the go-live checklist is not set up")
@@ -252,14 +252,14 @@ def _readiness(hass):
 
 
 async def _not_ready(hass, entry, current: dict, user_input: dict | None) -> dict:
-    """0.83.0: going live from shadow mode (or into a supervised trial) while the go-live checklist has a blocker
+    """going live from shadow mode (or into a supervised trial) while the go-live checklist has a blocker
     is refused; the HC info panel's "Ready to go live?" block lists them. Going back to shadow is never stopped."""
     new = (user_input or {}).get(CONF_MODE, MODE_SHADOW)
     if new == MODE_SHADOW or current.get(CONF_MODE, MODE_SHADOW) != MODE_SHADOW:
         return {}
     try:
         ready = await _readiness(hass)(hass, entry, conf={k: v for k, v in (user_input or {}).items() if k != CONF_CONFIRM})
-    except Exception:  # 0.92.0 (audit HC-034): a checklist that cannot run cannot say it is safe – going live waits
+    except Exception:  # audit HC-034: a checklist that cannot run cannot say it is safe – going live waits
         _LOGGER.exception("The go-live checklist failed")
         return {"base": "readiness_failed"}
     return {} if ready.get("ready") is True else {"base": "not_ready"}
@@ -277,7 +277,7 @@ def _with_trial(user_input: dict, current: dict) -> dict:
 
 
 def _circuit_settings(current: dict, kind: str) -> dict:
-    """Mixing circuit (0.54.0), second page: the curve, the limits, the hold of the given-out target. A changed type
+    """Mixing circuit, second page: the curve, the limits, the hold of the given-out target. A changed type
     starts from that type's defaults."""
     base = CircuitConfig.from_conf({"circuit_kind": kind} if current.get("circuit_kind") != kind else current)
     v = lambda k: getattr(base, k)  # noqa: E731
@@ -290,25 +290,25 @@ def _circuit_settings(current: dict, kind: str) -> dict:
         vol.Required("circuit_kp", default=v("circuit_kp")): _number(0, 10, 0.5),
         vol.Required("circuit_dt", default=v("circuit_dt")): _number(2, 25, 1, "°C"),
         vol.Required("circuit_margin", default=v("circuit_margin")): _number(0, 10, 0.5, "°C"),
-        vol.Required("circuit_tank_cap", default=bool(v("circuit_tank_cap"))): BooleanSelector(),  # 0.64.0
+        vol.Required("circuit_tank_cap", default=bool(v("circuit_tank_cap"))): BooleanSelector(),
         vol.Required("circuit_hold_s", default=v("circuit_hold_s")): _number(0, 7200, 60, "s"),
-        # 0.69.0: the flow follows the rooms' lasting shortfall
+        # the flow follows the rooms' lasting shortfall
         vol.Required("circuit_room_trim", default=bool(v("circuit_room_trim"))): BooleanSelector(),
         vol.Required("circuit_trim_step", default=v("circuit_trim_step")): _number(0.1, 3, 0.1, "°C"),
         vol.Required("circuit_trim_s", default=v("circuit_trim_s")): _number(900, 14400, 300, "s"),
         vol.Required("circuit_trim_max", default=v("circuit_trim_max")): _number(0, 15, 0.5, "°C"),
-        # 0.70.0: watching demand → pump → flow (watching only)
+        # watching demand → pump → flow (watching only)
         vol.Required("circuit_watch", default=bool(v("circuit_watch"))): BooleanSelector(),
         vol.Required("circuit_watch_pump_s", default=v("circuit_watch_pump_s")): _number(60, 3600, 60, "s"),
         vol.Required("circuit_watch_flow_s", default=v("circuit_watch_flow_s")): _number(300, 7200, 60, "s"),
         vol.Required("circuit_watch_flow_c", default=v("circuit_watch_flow_c")): _number(0.3, 5, 0.1, "°C"),
-        vol.Required("circuit_idle_keep", default=bool(v("circuit_idle_keep"))): BooleanSelector(),  # 0.62.0
+        vol.Required("circuit_idle_keep", default=bool(v("circuit_idle_keep"))): BooleanSelector(),
         vol.Required("circuit_deadband", default=v("circuit_deadband")): _number(0.5, 5, 0.5, "°C"),
         vol.Required("circuit_confirm_s", default=v("circuit_confirm_s")): _number(0, 3600, 60, "s"),
         vol.Required("circuit_min_interval_s", default=v("circuit_min_interval_s")): _number(0, 7200, 60, "s"),
         vol.Required("circuit_max_rise", default=v("circuit_max_rise")): _number(0, 20, 0.5, "°C"),
         vol.Required("circuit_urgent", default=v("circuit_urgent")): _number(0, 20, 0.5, "°C"),
-        # 0.60.0: ticked, the form comes back with the curve of the values entered – nothing is saved
+        # ticked, the form comes back with the curve of the values entered – nothing is saved
         vol.Optional("circuit_preview", default=False): BooleanSelector(),
     }
 
@@ -317,7 +317,7 @@ PREVIEW_OUTDOOR = (-15, -10, -5, 0, 5, 10, 15)
 
 
 def curve_preview(hass, conf: dict, kind: str) -> str:
-    """0.60.0: the mixing circuit's curve as a small table (Markdown) for the settings form: the flow target at some
+    """the mixing circuit's curve as a small table (Markdown) for the settings form: the flow target at some
     outdoor temperatures and now, at the room target and with 1 °C room deficit, within the limits."""
     base = CircuitConfig.from_conf({**conf, "circuit_kind": kind})
     circuit = MixingCircuit(base)
@@ -346,7 +346,7 @@ def curve_preview(hass, conf: dict, kind: str) -> str:
     return "\n".join((head, sep, r0, r1))
 
 
-# --- 0.79.2: HC Lite (a Shelly script heats; HA manages it) ------------------------------------------------------------
+# --- HC Lite (a Shelly script heats; HA manages it) ------------------------------------------------------------
 def _lite_conn_fields(current: dict) -> dict:
     pw = lambda k: (vol.Optional(k, description={"suggested_value": current.get(k)}),  # noqa: E731
                     TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD)))
@@ -360,7 +360,7 @@ def _lite_conn_fields(current: dict) -> dict:
 
 
 async def _lite_check(hass, user_input: dict, found: dict | None = None) -> dict:
-    """The device answers, and takes the token (a write without changes). 0.82.2: `found` gets its settings (cfg)."""
+    """The device answers, and takes the token (a write without changes). `found` gets its settings (cfg)."""
     from .lite import LiteClient, LiteError
     url = str(user_input.get("lite_url") or "").strip()
     if not url.startswith(("http://", "https://")) or not url.rstrip("/").endswith("/lite"):
@@ -390,7 +390,7 @@ def _lite_settings_fields(current: dict) -> dict:
     t = lambda k: (vol.Required(f"lite_{k}", default=getattr(s, k) + ":00"), TimeSelector())  # noqa: E731
     txt = lambda k, v: (vol.Optional(f"lite_{k}", default=", ".join(map(str, v))), TextSelector())  # noqa: E731
     return dict([
-        (vol.Required("lite_src", default=s.src), _select(SOURCES, "lite_src")),  # 0.80.0
+        (vol.Required("lite_src", default=s.src), _select(SOURCES, "lite_src")),
         n("sp_day", 5, 30, 0.5, "°C"), n("sp_night", 5, 30, 0.5, "°C"), n("sp_away", 5, 30, 0.5, "°C"),
         n("frost", 3, 12, 0.5, "°C"),
         t("day"), t("night"), t("day_we"), t("night_we"),
@@ -402,11 +402,11 @@ def _lite_settings_fields(current: dict) -> dict:
         n("don", 60, 7200, 60, "s"), n("doff", 60, 14400, 60, "s"),
         (vol.Required("lite_sensor", default=s.sensor), _select(SENSORS, "lite_sensor")),
         n("sensor_id", 0, 299, 1), n("sensor_max_age", 300, 7200, 60, "s"),
-        # 0.80.0: cooling (a heat pump), the dew point, the buffer probes
+        # cooling (a heat pump), the dew point, the buffer probes
         n("sc_day", 16, 30, 0.5, "°C"), n("sc_night", 16, 30, 0.5, "°C"), n("sc_away", 16, 30, 0.5, "°C"),
         n("hum_id", -1, 299, 1), n("dew_id", -1, 199, 1), n("dew_margin", 0.5, 5, 0.5, "°C"),
         txt("buf", s.buf), txt("bufn", s.bufn),
-        # 0.82.0: presets – comfort, a BLU button on the relay; Home Assistant's presence, calendar and windows
+        # presets – comfort, a BLU button on the relay; Home Assistant's presence, calendar and windows
         n("cf_delta", 0.5, 3, 0.5, "°C"), n("cf_time", 1800, 21600, 1800, "s"), n("btn", -1, 299, 1),
         (vol.Optional("lite_presence", description={"suggested_value": current.get("lite_presence")}),
          _entity("person", "group", "binary_sensor", "sensor", "input_select", "input_boolean", "device_tracker", "zone")),
@@ -418,7 +418,7 @@ def _lite_settings_fields(current: dict) -> dict:
 
 
 def _hpc_fields(hass, current: dict) -> dict:
-    """Heat pump coordination (0.55.0), first page: the tank it charges, the outdoor thermometer, optional signals."""
+    """Heat pump coordination, first page: the tank it charges, the outdoor thermometer, optional signals."""
     buffers = [{"value": e.entry_id, "label": e.title} for e in _buffers(hass)]
     linked = current.get(CONF_HP_BUFFER)
     default = linked if any(b["value"] == linked for b in buffers) else (buffers[0]["value"] if buffers else vol.UNDEFINED)
@@ -427,18 +427,18 @@ def _hpc_fields(hass, current: dict) -> dict:
         vol.Required(CONF_OUTDOOR, default=current.get(CONF_OUTDOOR)) if current.get(CONF_OUTDOOR) else vol.Required(CONF_OUTDOOR): _ent(CONF_OUTDOOR, "sensor", "weather"),
         vol.Optional(CONF_HP_RUNNING, description={"suggested_value": current.get(CONF_HP_RUNNING)}): _entity("binary_sensor", "switch", "input_boolean", "climate", "sensor"),
         vol.Optional(CONF_WOOD, description={"suggested_value": current.get(CONF_WOOD)}): _entity("binary_sensor", "switch", "input_boolean", "sensor"),
-        # 0.61.0: without a direct signal, wood is told from the wood boiler's thermometer (two thresholds)
+        # without a direct signal, wood is told from the wood boiler's thermometer (two thresholds)
         vol.Optional(CONF_WOOD_TEMP, description={"suggested_value": current.get(CONF_WOOD_TEMP)}): _ent(CONF_WOOD_TEMP, "sensor"),
-        # 0.64.0: the heat pump's own water thermometer – only for the target chart
+        # the heat pump's own water thermometer – only for the target chart
         vol.Optional(CONF_HP_WATER_TEMP, description={"suggested_value": current.get(CONF_HP_WATER_TEMP)}): _ent(CONF_HP_WATER_TEMP, "sensor"),
-        # 0.77.0: life-safety inputs – while the stop holds: no ON, no heat demand, the lowest target
+        # life-safety inputs – while the stop holds: no ON, no heat demand, the lowest target
         vol.Optional(CONF_SAFETY, description={"suggested_value": current.get(CONF_SAFETY)}): _entity("binary_sensor", multiple=True),
         **_outputs("hp_coord", current),
     }
 
 
 def _hpc_settings(current: dict) -> dict:
-    """Heat pump coordination (0.55.0), second page: limits, reserve, offset, the charge rules, standby and the long
+    """Heat pump coordination, second page: limits, reserve, offset, the charge rules, standby and the long
     no-demand stop, the cold-weather ON, wood, and the hold of the given-out target."""
     cfg = HpConfig.from_conf(current)
     n = lambda k, lo, hi, st, u="": (vol.Required(k, default=getattr(cfg, k)), _number(lo, hi, st, u))  # noqa: E731
@@ -448,7 +448,7 @@ def _hpc_settings(current: dict) -> dict:
     return dict([
         n("hp_flow_min", 15, 50, 1, "°C"), n("hp_flow_max", 25, 70, 1, "°C"), n("hp_reserve", 0, 15, 0.5, "°C"),
         n("hp_offset", -8, 8, 0.5, "°C"), n("hp_hyst", 0.5, 10, 0.5, "°C"),
-        # 0.65.0: demand-based charging – which rule drives, and its start / stop points
+        # demand-based charging – which rule drives, and its start / stop points
         (vol.Required("hp_charge_mode", default=cfg.hp_charge_mode if cfg.hp_charge_mode in CHARGE_MODES else "classic"),
          _select(list(CHARGE_MODES), "hp_charge_mode")),
         n("hp_start_margin", 0, 15, 0.5, "°C"), n("hp_start_kwh", 0, 100, 0.5, "kWh"),
@@ -474,13 +474,13 @@ GUARD_NO_SENSOR = ("off", "duty")
 
 
 def _guard_fields(cfg, current: dict) -> dict:
-    """0.76.0: the local guard – its address, an optional token and push URL, and the values it regulates by when
+    """the local guard – its address, an optional token and push URL, and the values it regulates by when
     HC's lease runs out (sent with every lease, kept on the device)."""
     text = lambda k, kind=TextSelectorType.TEXT: (  # noqa: E731
         vol.Optional(k, description={"suggested_value": current.get(k)}), TextSelector(TextSelectorConfig(type=kind)))
     return dict([
         text(CONF_GUARD_URL, TextSelectorType.URL), text(CONF_GUARD_TOKEN, TextSelectorType.PASSWORD),
-        text(CONF_GUARD_PASSWORD, TextSelectorType.PASSWORD),  # 0.78.2
+        text(CONF_GUARD_PASSWORD, TextSelectorType.PASSWORD),
         text(CONF_GUARD_PUSH, TextSelectorType.URL),
         (vol.Required("guard_sp", default=cfg.guard_sp), _number(5, 30, 0.5, "°C")),
         (vol.Required("guard_hyst", default=cfg.guard_hyst), _number(0.2, 3, 0.1, "°C")),
@@ -499,7 +499,7 @@ def _guard_errors(user_input: dict) -> dict:
     if url and not url.startswith(("http://", "https://")):
         return {CONF_GUARD_URL: "guard_url"}
     if url and not str(user_input.get(CONF_GUARD_TOKEN) or "").strip():
-        return {CONF_GUARD_TOKEN: "guard_token_required"}  # 0.78.2 (security review H3): the guard takes none without
+        return {CONF_GUARD_TOKEN: "guard_token_required"}  # security review H3: the guard takes none without
     if url and float(user_input.get("guard_ttl_s", 300)) < 2 * float(user_input.get("guard_every_s", 60)):
         return {"guard_ttl_s": "guard_ttl"}
     return {}
@@ -510,7 +510,7 @@ HM_SCOPES = ("unit", "compressor")
 
 
 def _hm_fields(current: dict) -> list:
-    """0.75.0: the water-side heat meter (flow, return, water flow – all three, or it is off) and the COP's power."""
+    """the water-side heat meter (flow, return, water flow – all three, or it is off) and the COP's power."""
     hm = HeatMeterConfig.from_conf(current)
     n = lambda k, lo, hi, st, u="": (vol.Required(k, default=getattr(hm, k)), _number(lo, hi, st, u))  # noqa: E731
     ent = lambda k: (vol.Optional(k, description={"suggested_value": current.get(k)}),  # noqa: E731
@@ -533,18 +533,18 @@ def _hpc_errors(user_input: dict) -> dict:
         errors["wood_off_below"] = "wood_order"
     if user_input["hp_charge_off"] and user_input["hp_charge_on"] and user_input["hp_charge_off"] <= user_input["hp_charge_on"]:
         errors["hp_charge_off"] = "charge_order"
-    # 0.75.0: the heat meter needs all three readings (or none)
+    # the heat meter needs all three readings (or none)
     given = [bool(user_input.get(k)) for k in (CONF_HM_OUT, CONF_HM_IN, CONF_HM_FLOW)]
     if any(given) and not all(given):
         errors[CONF_HM_FLOW] = "heat_meter_three"
     if user_input.get(CONF_HM_OUT) and user_input.get(CONF_HM_OUT) == user_input.get(CONF_HM_IN):
         errors[CONF_HM_IN] = "heat_meter_same"
-    errors.update({k: v for k, v in cross_errors(user_input).items() if k == "hm_cop_min_s"})  # 0.92.1 (HC-163)
+    errors.update({k: v for k, v in cross_errors(user_input).items() if k == "hm_cop_min_s"})  # HC-163
     return errors
 
 
 WEEKEND_KEYS = ("night_start_weekend", "night_end_weekend")
-# 0.67.0: shown only in the user's Advanced mode (profile → Advanced mode); everyday use needs the others
+# shown only in the user's Advanced mode (profile → Advanced mode); everyday use needs the others
 ADVANCED_SECTIONS = ("regulation", "energy", "adjoining", "house", "measures")
 _ROOMS_NOTE = {"hu": "\n\nA benti hőmérő a helyiségeknél van (a vezető helyiség hőmérői): a **Helyiségek** menüpontban állítható.",
                "en": "\n\nThe indoor thermometer comes from the rooms (the leading room's thermometers): set it under **Rooms**."}
@@ -560,18 +560,18 @@ def _lang_of(flow) -> str:
 
 
 def _advanced(flow) -> bool:
-    """0.67.0: the user's Advanced mode; a flow started without a user (an API call, a test) shows everything."""
+    """the user's Advanced mode; a flow started without a user (an API call, a test) shows everything."""
     ctx = getattr(flow, "context", None) or {}
     return bool(ctx.get("show_advanced_options", True)) if isinstance(ctx, dict) else True
 
 
 def _weekend_errors(user_input: dict) -> dict:
-    """0.67.0: the weekend night needs both its start and its end (or neither)."""
+    """the weekend night needs both its start and its end (or neither)."""
     given = [bool(user_input.get(k)) for k in WEEKEND_KEYS]
     return {"night_end_weekend": "weekend_both"} if any(given) and not all(given) else {}
 
 
-# 0.65.2: the heat pump coordination's rules page in fold-out sections – the charging rule and the flow limits on top,
+# the heat pump coordination's rules page in fold-out sections – the charging rule and the flow limits on top,
 # the classic and the demand-based charging apart, then running, season, cold weather, wood and the target's hold
 HPC_SECTIONS = {
     "charge_demand": ("hp_start_margin", "hp_start_kwh", "hp_lead_min", "hp_stop_layer", "hp_stop_margin", "hp_coil_dt"),
@@ -582,7 +582,6 @@ HPC_SECTIONS = {
     "cold": ("hp_cold_on", "hp_cold_on_below", "hp_cold_release_above", "hp_cold_release_s"),
     "wood": ("hp_wood_rise", "hp_wood_first", "wood_on_above", "wood_off_below", "wood_confirm_s"),
     "hold": ("hp_charge_jump", "hp_deadband", "hp_confirm_s", "hp_min_interval_s", "hp_max_rise", "hp_urgent"),
-    # 0.75.0
     "heat_meter": ("hp_flow_out_temp_entity", "hp_flow_in_temp_entity", "hp_water_flow_entity", "hp_power_entity", "hp_energy_entity", "hm_compressor_entity", "hm_heat_min_power_w",
                    "hm_power_scope", "hm_factor", "hm_resolution", "hm_min_flow", "hm_max_age_s", "hm_max_gap_s",
                    "hm_cop_window_s", "hm_cop_min_s", "hm_cop_max"),
@@ -621,13 +620,13 @@ def _central_fields(current: dict) -> dict:
         vol.Optional(CONF_PUMP, description={"suggested_value": current.get(CONF_PUMP)}): _entity("switch", "input_boolean"),
         vol.Required("central_pump_overrun_s", default=current.get("central_pump_overrun_s", 180)): _number(0, 1800, 30, "s"),
         vol.Required("central_pump_bypass", default=current.get("central_pump_bypass", False)): BooleanSelector(),
-        # weekly pump exercise (0.39.0): with a pump entity only
+        # weekly pump exercise: with a pump entity only
         vol.Required("central_pump_exercise_s", default=current.get("central_pump_exercise_s", 60)): _number(0, 600, 10, "s"),
         vol.Required("central_pump_exercise_weekday", default=str(current.get("central_pump_exercise_weekday", 0))): SelectSelector(
             SelectSelectorConfig(options=[str(d) for d in range(7)], translation_key="weekday", mode=SelectSelectorMode.DROPDOWN)),
         vol.Required("central_pump_exercise_time", default=current.get("central_pump_exercise_time", "10:00")): TimeSelector(),
         vol.Required("central_pump_exercise_idle_days", default=current.get("central_pump_exercise_idle_days", 7)): _number(1, 30, 1, "d"),
-        # modulating boiler (0.27.0): the highest flow request of the zones
+        # modulating boiler: the highest flow request of the zones
         vol.Optional(CONF_FLOW, description={"suggested_value": current.get(CONF_FLOW)}): _entity("number", "input_number"),
         vol.Required("central_flow_min", default=current.get("central_flow_min", 25.0)): _number(15, 60, 1, "°C"),
         vol.Required("central_flow_max", default=current.get("central_flow_max", 75.0)): _number(30, 90, 1, "°C"),
@@ -636,7 +635,7 @@ def _central_fields(current: dict) -> dict:
 
 
 def _word_values(hass, entity_ids, current: dict, keys) -> dict:
-    """0.52.0: a pick of a word source's own values (an input_select's options, an enum sensor's, its value now)
+    """a pick of a word source's own values (an input_select's options, an enum sensor's, its value now)
     for each key – shown only when one of the sources gives words; a value can also be typed in."""
     ids = [e for e in entity_ids or [] if e and str(e).split(".", 1)[0] in st_.WORD_DOMAINS]
     if not ids and not any(current.get(k) for k in keys):
@@ -688,7 +687,7 @@ def _floor_fields(system: str | None, source: str | None, control: str | None, c
         vol.Optional(CONF_FLOOR, description={"suggested_value": current.get(CONF_FLOOR)})
     return {
         floor_key: _ent(CONF_FLOOR, "sensor"),
-        # 0.37.0: 0 = by the covering and the probe position (core/floor.py); a stored value stays as it is
+        # 0 = by the covering and the probe position (core/floor.py); a stored value stays as it is
         vol.Required("floor_max", default=float(current.get("floor_max", 0.0) or 0.0)): _number(0, 40, 0.5, "°C"),
         vol.Required("floor_covering", default=covering_of(cfg.floor_covering) or "none"): _select(("none",) + COVERINGS, "floor_covering"),
         vol.Required("floor_probe", default=cfg.floor_probe if cfg.floor_probe in PROBES else "surface"): _select(PROBES, "floor_probe"),
@@ -698,7 +697,7 @@ def _floor_fields(system: str | None, source: str | None, control: str | None, c
 
 
 def _temper_fields(control: str | None, cfg: HcConfig) -> dict:
-    """Floor tempering (0.35.0) and the floor fallback of a lost room thermometer (0.36.0): relay controls only."""
+    """Floor tempering and the floor fallback of a lost room thermometer: relay controls only."""
     if not drive(control).relay:
         return {}
     return {
@@ -707,12 +706,12 @@ def _temper_fields(control: str | None, cfg: HcConfig) -> dict:
         vol.Required("floor_temper_night", default=cfg.floor_temper_night): _number(0, 30, 0.5, "°C"),
         vol.Required("floor_temper_hysteresis", default=cfg.floor_temper_hysteresis): _number(0.1, 2, 0.1, "°C"),
         vol.Required("floor_temper_room_margin", default=cfg.floor_temper_room_margin): _number(0.2, 3, 0.1, "°C"),
-        vol.Required("floor_fallback", default=cfg.floor_fallback): BooleanSelector(),  # 0.36.0
+        vol.Required("floor_fallback", default=cfg.floor_fallback): BooleanSelector(),
     }
 
 
 def _power_fields(source: str | None, current: dict, settings: bool) -> dict:
-    """Electric heat on controlled (off-peak) power, and the storage heater (0.31.0)."""
+    """Electric heat on controlled (off-peak) power, and the storage heater."""
     if source not in ELECTRIC_SOURCES:
         return {}
 
@@ -756,7 +755,7 @@ def _water_fields(system: str | None, source: str | None, current: dict, setting
             out.update({
                 vol.Required("return_max", default=cfg.return_max): _number(0, 70, 1, "°C"),
                 vol.Required("return_hysteresis", default=cfg.return_hysteresis): _number(1, 10, 0.5, "°C"),
-                # 0.58.0: how the flat is connected – only the house drawing uses it
+                # how the flat is connected – only the house drawing uses it
                 vol.Required("district_connection", default=current.get("district_connection") or "station"):
                     _select(("station", "direct"), "district_connection"),
             })
@@ -764,15 +763,15 @@ def _water_fields(system: str | None, source: str | None, current: dict, setting
 
 
 def _central_errors(hass, entry_id: str | None, values: dict) -> dict:
-    """0.92.0 (audit HC-029 / 030 / 076): the flow limits in order, enough zones, and no output of another central."""
+    """audit HC-029 / 030 / 076: the flow limits in order, enough zones, and no output of another central."""
     errors = cross_errors(values)
-    if not errors and (taken := taken_central_outputs(hass.config_entries.async_entries(DOMAIN), entry_id, values)):
+    if not errors and taken_central_outputs(hass.config_entries.async_entries(DOMAIN), entry_id, values):
         errors = {"base": "central_output_taken"}
     return errors
 
 
 def _cycle_too_short(values: dict) -> bool:
-    """0.48.1: with a valve delay, the cycle must hold the delay, the minimum run and the minimum pause."""
+    """with a valve delay, the cycle must hold the delay, the minimum run and the minimum pause."""
     try:
         delay = float(values.get("valve_delay_s") or 0.0)
         return delay > 0 and float(values.get("cycle_s", 0)) < min_cycle_s(
@@ -781,11 +780,11 @@ def _cycle_too_short(values: dict) -> bool:
         return False
 
 
-MEASURES = "measures"  # 0.48.0: the settings' fold-out section of the measurements
+MEASURES = "measures"  # the settings' fold-out section of the measurements
 
 
 def _leading_sensors(conf: dict) -> list[str]:
-    """0.112.0: the thermometers of the leading room (the reading HC regulates by, when the rooms give it)."""
+    """the thermometers of the leading room (the reading HC regulates by, when the rooms give it)."""
     rooms = conf.get("rooms") if isinstance(conf.get("rooms"), list) else []
     lead = conf.get("leading_room")  # core/room_model.CONF_LEADING
     for room in rooms:
@@ -796,7 +795,7 @@ def _leading_sensors(conf: dict) -> list[str]:
 
 def _measure_section(system: str | None, source: str | None, control: str | None, current: dict,
                      has_rooms: bool) -> dict:
-    """0.48.0: the optional measurements of this heat source in one fold-out section, with their limits.
+    """the optional measurements of this heat source in one fold-out section, with their limits.
     Fields the form shows elsewhere (district heating's return, floor cooling's humidity) stay where they are."""
     def opt(key, *domains):
         return {vol.Optional(key, description={"suggested_value": current.get(key)}): _ent(key, *domains)}
@@ -817,7 +816,7 @@ def _measure_section(system: str | None, source: str | None, control: str | None
     if "pressure_entity" in ms.fields_for(source):
         fields[vol.Required("pressure_min", default=lim.pressure_min)] = _number(0, 5, 0.1, "bar")
         fields[vol.Required("pressure_max", default=lim.pressure_max)] = _number(0.5, 10, 0.1, "bar")
-    if "fault_code_entity" in ms.fields_for(source):  # 0.48.1: the source's own "no fault" values
+    if "fault_code_entity" in ms.fields_for(source):  # the source's own "no fault" values
         fields[vol.Optional("fault_ok_values", description={"suggested_value": current.get("fault_ok_values")})] = \
             TextSelector()
     if "fuel_level_entity" in ms.fields_for(source):
@@ -832,7 +831,7 @@ def _measure_section(system: str | None, source: str | None, control: str | None
 
 
 def _cool_fields(system: str | None, source: str | None, control: str | None, current: dict) -> dict:
-    """Floor cooling with dew point protection (0.29.0): a reversible heat pump on a floor, curve or on/off."""
+    """Floor cooling with dew point protection: a reversible heat pump on a floor, curve or on/off."""
     if source != "heat_pump" or not str(system or "").startswith("floor") or not drive(control).long_runs:
         return {}
     cfg = HcConfig.from_mapping(current)
@@ -858,7 +857,7 @@ def _cool_fields(system: str | None, source: str | None, control: str | None, cu
 
 
 
-# --- 0.49.0: fold-out sections, the fuel picker, first suggestions --------------------------------------------------
+# --- fold-out sections, the fuel picker, first suggestions --------------------------------------------------
 ENTITY_MORE = "more"  # the entities step: everything beyond the few a first setup needs
 _ENTITY_TOP = (CONF_INDOOR, CONF_DEMAND, CONF_EXTERNAL, CONF_FLOW, CONF_HEAT_ENABLE, CONF_ACTUATOR, CONF_OUTDOOR,
                CONF_WINDOWS, CONF_PRESENCE)
@@ -892,10 +891,8 @@ SETTINGS_SECTIONS: dict[str, tuple[str, ...]] = {
                CONF_BOILER_PRICE, CONF_OTHER_PRICE, CONF_BOILER_PRICE_MANUAL, CONF_OTHER_PRICE_MANUAL,
                CONF_BOILER_LIMIT, CONF_OTHER_LIMIT, CONF_COP_HIGH, CONF_COP_LOW),
     "adjoining": (CONF_ZONE_TEMP, CONF_ZONE_DOORS, CONF_ZONE_DIFF, CONF_HOUSE_LINK, CONF_HOME_NAME),
-    # 0.76.0
     "guard": (CONF_GUARD_URL, CONF_GUARD_TOKEN, CONF_GUARD_PASSWORD, CONF_GUARD_PUSH, "guard_sp", "guard_hyst", "guard_no_sensor",
               "guard_duty_on_s", "guard_duty_off_s", "guard_max_on_s", "guard_every_s", "guard_ttl_s"),
-    # 0.50.0
     "house": ("house_loss_w_k", "house_gains_kw", "house_tau_h", "optimal_start", "optimal_start_max_min",
               "optimal_start_lag_min", "preheat_hold_min", "pre_change_max_s", "pre_change_sag", "mould_frsi", "house_area_m2",
               "dhw_kwh_year", "aux_kwh_year", "primary_factor", CONF_RATING_OUTDOOR),
@@ -909,7 +906,7 @@ HOUSE_WORDS = {"hu": {"auto": "Automatikus (a helyisége területe szerint)", "o
 
 
 def _house_others(flow) -> list:
-    """0.53.0: the other HC instances this one may belong to."""
+    """the other HC instances this one may belong to."""
     hass = getattr(flow, "hass", None)
     entry = getattr(flow, "config_entry", None)
     if hass is None:
@@ -974,8 +971,8 @@ def _field_error(key: str, code: str, section_of: dict[str, str]) -> dict:
 
 
 def _fuel_fields(current: dict) -> dict:
-    """0.49.0: the fuel and the efficiency work the energy factor out; the number itself is kept for "custom".
-    0.52.0: the natural gas's heating value is shown and can be changed (it was a fixed Hungarian 9.61 kWh/m³)."""
+    """the fuel and the efficiency work the energy factor out; the number itself is kept for "custom".
+    the natural gas's heating value is shown and can be changed (it was a fixed Hungarian 9.61 kWh/m³)."""
     return {
         vol.Required(CONF_HEAT_FUEL, default=fl.default_fuel(current)): _select(fl.FUELS, "heat_fuel"),
         vol.Required(CONF_HEAT_EFFICIENCY, default=float(current.get(CONF_HEAT_EFFICIENCY, fl.DEFAULT_EFFICIENCY))):
@@ -1028,7 +1025,7 @@ class HcConfigFlow(ConfigFlow, domain=DOMAIN):
                    for e in self._async_current_entries(include_ignore=False))
 
     def _free_name(self, base: str = "HC Thermostat") -> str:
-        """0.45.0: a default name no instance has yet (HC Thermostat, HC Thermostat 2, …)."""
+        """a default name no instance has yet (HC Thermostat, HC Thermostat 2, …)."""
         name, n = base, 1
         while self._name_taken(name):
             n += 1
@@ -1040,9 +1037,9 @@ class HcConfigFlow(ConfigFlow, domain=DOMAIN):
             return await self.async_step_start()
         errors = {}
         if user_input is not None and not str(user_input.get(CONF_NAME) or "").strip():
-            errors[CONF_NAME] = "name_required"  # 0.92.0 (audit HC-031): a name of spaces only would be empty
+            errors[CONF_NAME] = "name_required"  # audit HC-031: a name of spaces only would be empty
         elif user_input is not None and self._name_taken(user_input[CONF_NAME]):
-            errors[CONF_NAME] = "name_taken"  # 0.45.0: a field error; before, the flow aborted and the input was lost
+            errors[CONF_NAME] = "name_taken"  # a field error; before, the flow aborted and the input was lost
         elif user_input is not None:
             user_input = {**user_input, CONF_NAME: str(user_input[CONF_NAME]).strip()}
             self._data.update(user_input)
@@ -1054,7 +1051,7 @@ class HcConfigFlow(ConfigFlow, domain=DOMAIN):
                 return await self.async_step_circuit()
             if user_input.get(CONF_ROLE) == "hp_coord":
                 return await self.async_step_hp_coord()
-            if user_input.get(CONF_ROLE) == "lite":  # 0.79.2
+            if user_input.get(CONF_ROLE) == "lite":
                 return await self.async_step_lite()
             return await self.async_step_control()
         last = user_input or {}
@@ -1067,13 +1064,13 @@ class HcConfigFlow(ConfigFlow, domain=DOMAIN):
         return self.async_show_form(step_id="user", data_schema=schema, errors=errors)
 
     async def async_step_start(self, user_input=None):
-        """0.47.0: the wizard (recommended) or the step-by-step setup (a menu step needs its own method)."""
+        """the wizard (recommended) or the step-by-step setup (a menu step needs its own method)."""
         return self.async_show_menu(step_id="start", menu_options=["open_wizard", "manual"])
 
     async def async_step_open_wizard(self, user_input=None):
-        """0.47.0: the setup wizard from "Add integration" – its panel is served now (before, only after the first
+        """the setup wizard from "Add integration" – its panel is served now (before, only after the first
         instance), and the flow ends with a link to it."""
-        # 0.108.0 (M6a): Home Assistant sets the integration up (its entry point serves the panel and the commands),
+        # M6a: Home Assistant sets the integration up (its entry point serves the panel and the commands),
         # so the settings do not reach into the designer
         from homeassistant.setup import async_setup_component
         from .const import PANEL_URL
@@ -1089,16 +1086,16 @@ class HcConfigFlow(ConfigFlow, domain=DOMAIN):
         return await self.async_step_user()
 
     async def async_step_basics(self, user_input=None):
-        """0.47.0: the targets, the night and – for a relay – the cycle, the minimum run and pause and the useful heat
+        """the targets, the night and – for a relay – the cycle, the minimum run and pause and the useful heat
         delay, before the instance is created (they were only in the options before)."""
         data = self._data
-        ctl, source, system = data[CONF_CONTROL], data[CONF_HEAT_SOURCE], data[CONF_SYSTEM]
+        ctl, _source, system = data[CONF_CONTROL], data[CONF_HEAT_SOURCE], data[CONF_SYSTEM]
         errors = {}
         if user_input is not None:
             if _cycle_too_short(user_input):
-                errors["cycle_s"] = "cycle_too_short"  # 0.48.1: no useful heat left after the valve delay
+                errors["cycle_s"] = "cycle_too_short"  # no useful heat left after the valve delay
             elif cross_errors(user_input):
-                errors = cross_errors(user_input)  # 0.92.0 (audit HC-064)
+                errors = cross_errors(user_input)  # audit HC-064
             else:
                 return self.async_create_entry(title=data[CONF_NAME], data={**data, **user_input})
         cfg = HcConfig.from_mapping(data)
@@ -1121,7 +1118,7 @@ class HcConfigFlow(ConfigFlow, domain=DOMAIN):
 
     async def async_step_wizard(self, data):
         """An instance put together in the setup wizard (already validated there); starts in shadow mode, or live
-        when the user ticked "start live" on the wizard's summary (0.45.0)."""
+        when the user ticked "start live" on the wizard's summary."""
         self._async_abort_entries_match({CONF_NAME: data[CONF_NAME]})
         mode = MODE_ACTIVE if data.get(CONF_MODE) == MODE_ACTIVE else MODE_SHADOW
         return self.async_create_entry(title=data[CONF_NAME], data={**data, CONF_MODE: mode})
@@ -1130,7 +1127,7 @@ class HcConfigFlow(ConfigFlow, domain=DOMAIN):
         """Central boiler: the zone thermostats it gathers and the boiler relay it switches."""
         errors = {}
         if user_input is not None:
-            errors = _central_errors(self.hass, None, user_input)  # 0.92.0
+            errors = _central_errors(self.hass, None, user_input)
             if not errors:
                 data = {**self._data, **user_input, CONF_MODE: MODE_SHADOW}  # Going live is a separate step.
                 return self.async_create_entry(title=self._data[CONF_NAME], data=data)
@@ -1144,13 +1141,13 @@ class HcConfigFlow(ConfigFlow, domain=DOMAIN):
             if user_input["buffer_off"] <= user_input["buffer_on"]:
                 errors["buffer_off"] = "buffer_order"
             elif float(user_input.get("buffer_base_temp", 25.0)) >= float(user_input["buffer_off"]):
-                errors["buffer_base_temp"] = "buffer_base_order"  # 0.92.1 (audit HC-166)
+                errors["buffer_base_temp"] = "buffer_base_order"  # audit HC-166
             else:
                 return self.async_create_entry(title=self._data[CONF_NAME], data={**self._data, **user_input, CONF_MODE: MODE_SHADOW})
         return self.async_show_form(step_id="buffer", data_schema=vol.Schema(_buffer_fields(user_input or {})), errors=errors)
 
     async def async_step_circuit(self, user_input=None):
-        """Mixing circuit (0.54.0, shadow only): its type, zones, outdoor thermometer and tank."""
+        """Mixing circuit (shadow only): its type, zones, outdoor thermometer and tank."""
         if user_input is not None:
             self._data.update(user_input)
             return await self.async_step_circuit_settings()
@@ -1168,12 +1165,12 @@ class HcConfigFlow(ConfigFlow, domain=DOMAIN):
                                     description_placeholders={"curve": curve_preview(self.hass, values, kind)})
 
     async def async_step_lite(self, user_input=None):
-        """0.79.2: HC Lite – the script's address (printed by upload_shelly.py --lite), its token, the device password."""
+        """HC Lite – the script's address (printed by upload_shelly.py --lite), its token, the device password."""
         found: dict = {}
         errors = await _lite_check(self.hass, user_input, found) if user_input is not None else {}
         if user_input is not None and not errors:
             self._data.update(user_input)
-            self._lite_cfg = found.get("cfg")  # 0.82.2: the form starts from what the relay already holds
+            self._lite_cfg = found.get("cfg")  # the form starts from what the relay already holds
             return await self.async_step_lite_settings()
         return self.async_show_form(step_id="lite", data_schema=vol.Schema(_lite_conn_fields(user_input or {})),
                                     errors=errors)
@@ -1182,14 +1179,14 @@ class HcConfigFlow(ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             return self.async_create_entry(title=self._data[CONF_NAME], data={**self._data, **user_input,
                                                                              CONF_MODE: MODE_SHADOW})
-        # 0.82.2: a relay set up on its own web page (maybe live, not in shadow) keeps its settings when added to HA
+        # a relay set up on its own web page (maybe live, not in shadow) keeps its settings when added to HA
         from .core.lite import options_from_device
         cfg = getattr(self, "_lite_cfg", None)
         return self.async_show_form(step_id="lite_settings",
                                     data_schema=vol.Schema(_lite_settings_fields(options_from_device(cfg) if cfg else {})))
 
     async def async_step_hp_coord(self, user_input=None):
-        """Heat pump coordination (0.55.0, shadow only): needs a buffer instance."""
+        """Heat pump coordination (shadow only): needs a buffer instance."""
         if not _buffers(self.hass):
             return self.async_abort(reason="no_buffer")
         if user_input is not None:
@@ -1198,7 +1195,7 @@ class HcConfigFlow(ConfigFlow, domain=DOMAIN):
         return self.async_show_form(step_id="hp_coord", data_schema=vol.Schema(_hpc_fields(self.hass, {})))
 
     async def async_step_hp_coord_settings(self, user_input=None):
-        user_input = _flat(user_input, HPC_SECTIONS) if user_input is not None else None  # 0.65.2: fold-out sections
+        user_input = _flat(user_input, HPC_SECTIONS) if user_input is not None else None  # fold-out sections
         errors = _hpc_section_errors(user_input) if user_input is not None else {}
         if user_input is not None and not errors:
             return self.async_create_entry(title=self._data[CONF_NAME], data={**self._data, **user_input, CONF_MODE: MODE_SHADOW})
@@ -1219,7 +1216,7 @@ class HcConfigFlow(ConfigFlow, domain=DOMAIN):
         fields: dict = {vol.Required(CONF_CONTROL, default=options[0]): _select(options, "control")}
         if risky:
             fields[vol.Required(CONF_CONFIRM, default=False)] = BooleanSelector()
-        # 0.45.0: the flow does not know the user's language – both languages go in, and each translation (hu.json,
+        # the flow does not know the user's language – both languages go in, and each translation (hu.json,
         # en.json) uses its own; "status" / "advice" stay for a translation that still names them
         language = self.hass.config.language or "en"
         status_hu, status_en = _STATUS_TEXT[matrix.status.value]
@@ -1241,15 +1238,15 @@ class HcConfigFlow(ConfigFlow, domain=DOMAIN):
         source = self._data[CONF_HEAT_SOURCE]
         errors = {}
         if user_input is not None:
-            user_input = _flat(user_input, (ENTITY_MORE,))  # 0.49.0: the fold-out part
+            user_input = _flat(user_input, (ENTITY_MORE,))  # the fold-out part
         if user_input is not None and not user_input.get(CONF_INDOOR) and not user_input.get(CONF_DEMAND):
-            errors[CONF_INDOOR] = "indoor_required"  # a room thermometer, or a wall thermostat's contact (0.38.0)
+            errors[CONF_INDOOR] = "indoor_required"  # a room thermometer, or a wall thermostat's contact
         elif user_input is not None and user_input.get(CONF_EXTERNAL) in excluded_climates(self.hass):
-            errors[CONF_EXTERNAL] = "climate_taken"  # 0.45.0: an HC thermostat or another instance's device
+            errors[CONF_EXTERNAL] = "climate_taken"  # an HC thermostat or another instance's device
         elif user_input is not None and cross_errors(user_input).get(CONF_EXTRA_HEAT):
-            errors["base"] = "extra_same_meter"  # 0.92.1 (audit HC-199)
+            errors["base"] = "extra_same_meter"  # audit HC-199
         elif user_input is not None:
-            user_input = _with_fuel(getattr(self, "hass", None), user_input, source)  # 0.49.0
+            user_input = _with_fuel(getattr(self, "hass", None), user_input, source)
             data = {
                 **self._data, **user_input, **default_timing(self._data[CONF_SYSTEM], source),
                 **(default_curve(self._data[CONF_SYSTEM], source) if curve else {}),
@@ -1258,37 +1255,37 @@ class HcConfigFlow(ConfigFlow, domain=DOMAIN):
             if data.get(CONF_ROLE) == "zone" and drive(data[CONF_CONTROL]).pwm_cycle:
                 data["valve_exercise"] = True  # summer valve exercise of the zone's own actuator
             self._data = data
-            return await self.async_step_basics()  # 0.47.0: the targets and the timing already at the first setup
-        # 0.49.0: the pickers come pre-filled where Home Assistant tells enough (never the relay or a thermostat)
+            return await self.async_step_basics()  # the targets and the timing already at the first setup
+        # the pickers come pre-filled where Home Assistant tells enough (never the relay or a thermostat)
         sug = _suggested(getattr(self, "hass", None))
         if source not in ("onoff_boiler", "modulating_boiler"):
             sug.pop(CONF_HEAT_ENERGY, None)  # a gas meter belongs to a gas boiler only
-        # a relay control may take its demand from a wired wall thermostat (0.38.0): then no room thermometer is needed
+        # a relay control may take its demand from a wired wall thermostat: then no room thermometer is needed
         fields: dict = {_key(not relay, CONF_INDOOR, sug.get(CONF_INDOOR)): _ent(CONF_INDOOR, "sensor")}
         if relay:
             fields[vol.Optional(CONF_DEMAND)] = _ent(CONF_DEMAND, "binary_sensor", "input_boolean", "switch")
         if external:
-            # 0.45.0: not an HC thermostat, nor a climate another instance drives
+            # not an HC thermostat, nor a climate another instance drives
             fields[vol.Required(CONF_EXTERNAL)] = EntitySelector(EntitySelectorConfig(
                 domain="climate", exclude_entities=excluded_climates(self.hass)))
         elif curve:
             fields[vol.Required(CONF_FLOW)] = _entity("number", "input_number")
             fields[vol.Optional(CONF_HEAT_ENABLE)] = _entity("switch", "input_boolean")
-        elif drive(self._data[CONF_CONTROL]).switches:  # 0.81.0: TRV heads only – no relay; the heads come in the rooms
+        elif drive(self._data[CONF_CONTROL]).switches:  # TRV heads only – no relay; the heads come in the rooms
             fields[vol.Required(CONF_ACTUATOR)] = _entity("switch", "input_boolean")
         fields[_key(curve, CONF_OUTDOOR, sug.get(CONF_OUTDOOR))] = _ent(CONF_OUTDOOR, "sensor", "weather")  # the curve needs it
         fields[vol.Optional(CONF_WINDOWS)] = _ent(CONF_WINDOWS, "binary_sensor", multiple=True)
         fields[_key(False, CONF_PRESENCE, sug.get(CONF_PRESENCE))] = \
             _ent(CONF_PRESENCE, "person", "sensor", "binary_sensor", "input_select", multiple=True)
-        # 0.49.0: everything below folds out ("more") – a first setup does not need it
+        # everything below folds out ("more") – a first setup does not need it
         fields[vol.Optional(CONF_REFERENCE)] = _entity("binary_sensor", "switch", "climate", "input_boolean")
         fields[_key(False, CONF_HEAT_ENERGY, sug.get(CONF_HEAT_ENERGY))] = _ent(CONF_HEAT_ENERGY, "sensor")
         fields.update(_fuel_fields({}))
         fields[vol.Optional(CONF_EXTRA_HEAT)] = _ent(CONF_EXTRA_HEAT, "sensor")
         fields[vol.Optional(CONF_EXTRA_FACTOR, default=3.0)] = _number(0.1, 10, 0.1, "×")
-        if source != "external_heat" and drive(self._data[CONF_CONTROL]).switches:  # 0.47.0: HC does not drive that heat source
+        if source != "external_heat" and drive(self._data[CONF_CONTROL]).switches:  # HC does not drive that heat source
             fields[vol.Optional("boiler_power_kw", default=0.0)] = _number(0, 100, 0.1, "kW")
-        # 0.45.0: the adjoining room (a second heat source behind a door) is rare – it is set in the options
+        # the adjoining room (a second heat source behind a door) is rare – it is set in the options
         if self._data.get(CONF_ROLE) == "zone":
             fields[vol.Optional(CONF_VALVE_FEEDBACK)] = _entity(*_FEEDBACK_DOMAINS)
         fields.update(_floor_fields(self._data[CONF_SYSTEM], source, self._data[CONF_CONTROL], {}))
@@ -1308,9 +1305,9 @@ class HcConfigFlow(ConfigFlow, domain=DOMAIN):
 
 class HcOptionsFlow(OptionsFlow):
     async def async_step_init(self, user_input=None):
-        """0.45.0: a menu first – all settings, or only going live (back to shadow) with one confirmation."""
+        """a menu first – all settings, or only going live (back to shadow) with one confirmation."""
         current = {**self.config_entry.data, **self.config_entry.options}
-        if not hasattr(self, "_labels"):  # 0.88.0: for the "what changes" page of every save
+        if not hasattr(self, "_labels"):  # for the "what changes" page of every save
             self._labels = await hist.async_labels(self.hass, _lang_of(self))
             self._history = await hist.async_load(self.hass, self.config_entry.entry_id)
         if current.get(CONF_ROLE) == "central":
@@ -1321,19 +1318,19 @@ class HcOptionsFlow(OptionsFlow):
             return await self.async_step_circuit(user_input)
         if current.get(CONF_ROLE) == "hp_coord":
             return await self.async_step_hp_coord(user_input)
-        if current.get(CONF_ROLE) == "lite":  # 0.79.2
+        if current.get(CONF_ROLE) == "lite":
             return await self.async_step_lite(user_input)
         live = current.get(CONF_MODE, MODE_SHADOW) == MODE_ACTIVE
-        self._settings = None  # 0.86.0: the presets reached from the menu save on their own
-        # 0.86.0: by task, the everyday ones first – how warm and when, the presets, why (not) heating, the
+        self._settings = None  # the presets reached from the menu save on their own
+        # by task, the everyday ones first – how warm and when, the presets, why (not) heating, the
         # thermometers and windows, the rooms; the expert settings and another control last
         menu = ["targets", "presets", "check", "sensors"]
         if _rooms_ok(current, current.get(CONF_CONTROL, "tpi")):
-            menu.append("rooms")  # 0.46.0: straight to the rooms, saved on their own
-        menu += ["goal", "profile"]  # 0.89.0 / 0.89.0: goals instead of parameters, the system's recommendation
-        menu += ["settings", "change_control"]  # 0.49.0: another control without a new instance
+            menu.append("rooms")  # straight to the rooms, saved on their own
+        menu += ["goal", "profile"]  # goals instead of parameters, the system's recommendation
+        menu += ["settings", "change_control"]  # another control without a new instance
         if self._history:
-            menu.append("restore")  # 0.88.0: back to an earlier setting
+            menu.append("restore")  # back to an earlier setting
         return self.async_show_menu(step_id="init", menu_options=[*menu, "go_shadow" if live else "go_live"],
                                     description_placeholders={"status": await self._status_line()})
 
@@ -1342,7 +1339,7 @@ class HcOptionsFlow(OptionsFlow):
         from .core.central import CentralConfig
         return sd.defaults_of(HcConfig, BufferConfig, CircuitConfig, HpConfig, WoodConfig, HeatMeterConfig, CentralConfig)
 
-    # --- 0.88.0: every save shows what it changes first; the settings before it go to the history ---------------
+    # --- every save shows what it changes first; the settings before it go to the history ---------------
     def async_create_entry(self, *, data, **kwargs):
         if getattr(self, "_committing", False):
             return super().async_create_entry(data=data, **kwargs)
@@ -1382,7 +1379,7 @@ class HcOptionsFlow(OptionsFlow):
         return f"As before {at} (changed then: {', '.join(what[:3])}{more})"
 
     async def async_step_restore(self, user_input=None):
-        """0.88.0: pick an earlier setting – each is how the settings were right before a save."""
+        """pick an earlier setting – each is how the settings were right before a save."""
         items = getattr(self, "_history", None) or await hist.async_load(self.hass, self.config_entry.entry_id)
         if not items:
             return await self.async_step_init()
@@ -1401,13 +1398,13 @@ class HcOptionsFlow(OptionsFlow):
         if CONF_MODE in self.config_entry.options:  # the mode (live / shadow) is never restored
             data[CONF_MODE] = self.config_entry.options[CONF_MODE]
         if self._restore_switches_control(data):
-            # 0.90.2 (review): another control or another output comes back as "another control" does – in shadow
+            # review: another control or another output comes back as "another control" does – in shadow
             # mode, so going live runs the checklist again
             data[CONF_MODE] = MODE_SHADOW
         return data
 
     def _restore_switches_control(self, data: dict) -> bool:
-        outputs_of = pv.ask(self.hass, "outputs_of")  # 0.108.0 (M6a): offered by the entry point
+        outputs_of = pv.ask(self.hass, "outputs_of")  # M6a: offered by the entry point
         if outputs_of is None:  # not set up: count it as changed – the instance goes back to shadow mode
             return True
         now = {**self.config_entry.data, **self.config_entry.options}
@@ -1430,7 +1427,7 @@ class HcOptionsFlow(OptionsFlow):
         return self.async_show_form(step_id="restore_confirm", data_schema=vol.Schema({}),
                                     description_placeholders={**self._changes_placeholders(before, after), "mode_note": note})
 
-    # --- 0.89.0: the system's recommendation; 0.89.0: goals instead of parameters ---------------------------------
+    # --- the system's recommendation; goals instead of parameters ---------------------------------
     def _val(self, key: str, value, lang: str) -> str:
         if isinstance(value, (int, float)) and not isinstance(value, bool) and key.endswith("_s"):
             m = float(value) / 60
@@ -1443,7 +1440,7 @@ class HcOptionsFlow(OptionsFlow):
         return f"{label}: {self._val(key, old, lang)} → {self._val(key, new, lang)}"
 
     async def async_step_profile(self, user_input=None):
-        """0.89.0: what HC recommends for this heat source and system, where the settings differ; nothing is ticked
+        """what HC recommends for this heat source and system, where the settings differ; nothing is ticked
         – what is ticked goes through the "what changes" page."""
         lang = _lang_of(self)
         current = {**self.config_entry.data, **self.config_entry.options}
@@ -1469,7 +1466,7 @@ class HcOptionsFlow(OptionsFlow):
             description_placeholders={"name": self.config_entry.title, "list": listed})
 
     async def async_step_goal(self, user_input=None):
-        """0.89.0: what the heating should aim for – a preview follows, nothing is saved here."""
+        """what the heating should aim for – a preview follows, nothing is saved here."""
         lang = _lang_of(self)
         if user_input is not None:
             self._goal = user_input["goal"]
@@ -1481,7 +1478,7 @@ class HcOptionsFlow(OptionsFlow):
             description_placeholders={"name": self.config_entry.title})
 
     async def async_step_goal_preview(self, user_input=None):
-        """0.89.0: which settings the goal changes and what to expect from the last days; Submit saves it (restorable)."""
+        """which settings the goal changes and what to expect from the last days; Submit saves it (restorable)."""
         lang = _lang_of(self)
         hu = lang == "hu"
         current = {**self.config_entry.data, **self.config_entry.options}
@@ -1527,7 +1524,7 @@ class HcOptionsFlow(OptionsFlow):
             "name": self.config_entry.title, "goal": words.get(goal, goal), "preview": body})
 
     async def _status_line(self) -> str:
-        """0.86.0: one line over the menu – what it does now and whether it may go live."""
+        """one line over the menu – what it does now and whether it may go live."""
         lang = _lang_of(self)
         hu = lang == "hu"
         parts = []
@@ -1547,7 +1544,7 @@ class HcOptionsFlow(OptionsFlow):
         return ("\n\n".join(parts) + "\n\n") if parts else ""
 
     async def async_step_check(self, user_input=None):
-        """0.86.0: why heating / why not and the go-live checklist on one read-only page; OK goes back to the menu."""
+        """why heating / why not and the go-live checklist on one read-only page; OK goes back to the menu."""
         if user_input is not None:
             return await self.async_step_init()
         from .core.readiness import as_text as checklist_text
@@ -1563,7 +1560,7 @@ class HcOptionsFlow(OptionsFlow):
         except Exception:  # a report page never fails by its own fault
             _LOGGER.exception("The check page failed")
         advice = ""
-        try:  # 0.89.0: advice from the last days' numbers
+        try:  # advice from the last days' numbers
             from .tuning_ha import async_advice
             advice = (await async_advice(self.hass, self.config_entry, lang)).get("text") or ""
         except Exception:
@@ -1573,7 +1570,7 @@ class HcOptionsFlow(OptionsFlow):
                                                               "checklist": checklist, "advice": advice})
 
     async def async_step_sensors(self, user_input=None):
-        """0.86.0: the thermometers, windows and presence only (a new thermometer, a re-paired sensor); the output
+        """the thermometers, windows and presence only (a new thermometer, a re-paired sensor); the output
         stays – changing what HC switches goes through "another control", which puts the instance in shadow mode."""
         current = {**self.config_entry.data, **self.config_entry.options}
         control = current.get(CONF_CONTROL, "tpi")
@@ -1581,11 +1578,11 @@ class HcOptionsFlow(OptionsFlow):
         rooms = bool(current.get("rooms"))  # the room setup (leading room) gives the indoor thermometer
         keys = ([] if rooms else [CONF_INDOOR]) + [CONF_OUTDOOR, CONF_WINDOWS, CONF_PRESENCE]
         if drive(control).own_demand:
-            keys.append(CONF_INDOOR_CHECK)  # 0.112.0: the witnesses of the reading HC regulates by
+            keys.append(CONF_INDOOR_CHECK)  # the witnesses of the reading HC regulates by
         errors = {}
         if user_input is not None:
             needs_indoor = not rooms and drive(control).own_demand
-            # 0.112.0: a witness is another thermometer – not the reading itself (the indoor entity, the leading room's)
+            # a witness is another thermometer – not the reading itself (the indoor entity, the leading room's)
             reference = {user_input.get(CONF_INDOOR) or current.get(CONF_INDOOR), *_leading_sensors(current)}
             if needs_indoor and not user_input.get(CONF_INDOOR) and not (relay and current.get(CONF_DEMAND)):
                 errors[CONF_INDOOR] = "indoor_required"
@@ -1594,7 +1591,7 @@ class HcOptionsFlow(OptionsFlow):
             elif drive(control).flow and not user_input.get(CONF_OUTDOOR):
                 errors[CONF_OUTDOOR] = "outdoor_required"
             elif cross_errors({**current, **user_input}).get(CONF_EXTRA_HEAT):
-                errors["base"] = "extra_same_meter"  # 0.92.1 (audit HC-199)
+                errors["base"] = "extra_same_meter"  # audit HC-199
             else:
                 data = dict(self.config_entry.options)
                 for key in keys:  # an emptied picker clears the value (None also overrides the entry's data)
@@ -1609,7 +1606,7 @@ class HcOptionsFlow(OptionsFlow):
         fields[_key(False, CONF_WINDOWS, current.get(CONF_WINDOWS))] = _ent(CONF_WINDOWS, "binary_sensor", multiple=True)
         fields[_key(False, CONF_PRESENCE, current.get(CONF_PRESENCE))] = _ent(
             CONF_PRESENCE, "person", "binary_sensor", "sensor", "input_select", multiple=True)
-        if drive(control).own_demand:  # 0.112.0: witnesses of the reading HC regulates by
+        if drive(control).own_demand:  # witnesses of the reading HC regulates by
             fields[_key(False, CONF_INDOOR_CHECK, current.get(CONF_INDOOR_CHECK))] = _ent(
                 CONF_INDOOR_CHECK, "sensor", multiple=True)
         return self.async_show_form(step_id="sensors", data_schema=vol.Schema(fields), errors=errors,
@@ -1617,14 +1614,14 @@ class HcOptionsFlow(OptionsFlow):
                                                               "rooms": _ROOMS_NOTE[_lang_of(self)] if rooms else ""})
 
     async def async_step_targets(self, user_input=None):
-        """0.66.0: only the targets and the night's times, saved at once; every other setting stays."""
+        """only the targets and the night's times, saved at once; every other setting stays."""
         current = {**self.config_entry.data, **self.config_entry.options}
         errors = {}
         if user_input is not None:
             errors = _weekend_errors(user_input)
             if not errors:
                 data = {**self.config_entry.options, **user_input}
-                for key in WEEKEND_KEYS:  # 0.67.0: an emptied weekend time is cleared, not kept from before
+                for key in WEEKEND_KEYS:  # an emptied weekend time is cleared, not kept from before
                     if not user_input.get(key):
                         data.pop(key, None)
                 return self.async_create_entry(data=data)
@@ -1638,19 +1635,19 @@ class HcOptionsFlow(OptionsFlow):
             vol.Required("frost_temp", default=cfg.frost_temp): _number(3, 12, 0.5, "°C"),
             vol.Required("night_start", default=cfg.night_start): TimeSelector(),
             vol.Required("night_end", default=cfg.night_end): TimeSelector(),
-            # 0.67.0: the nights ending on Saturday / Sunday morning (empty: as on weekdays)
+            # the nights ending on Saturday / Sunday morning (empty: as on weekdays)
             vol.Optional("night_start_weekend", description={"suggested_value": current.get("night_start_weekend") or None}): TimeSelector(),
             vol.Optional("night_end_weekend", description={"suggested_value": current.get("night_end_weekend") or None}): TimeSelector(),
         }), errors=errors, description_placeholders={"name": self.config_entry.title})
 
     async def async_step_go_live(self, user_input=None):
-        """Only the mode: shadow → active, with the usual confirmation; every other setting stays. 0.83.0: the
+        """Only the mode: shadow → active, with the usual confirmation; every other setting stays. The
         go-live checklist above the confirmation – a blocker refuses it, a warning is shown."""
         from .core.readiness import as_text
         errors = {}
         try:
             ready = await _readiness(self.hass)(self.hass, self.config_entry)
-        except Exception:  # 0.92.0 (audit HC-034): fail closed – going live waits for a checklist that runs
+        except Exception:  # audit HC-034: fail closed – going live waits for a checklist that runs
             _LOGGER.exception("The go-live checklist failed")
             ready = None
         if user_input is not None:
@@ -1674,7 +1671,7 @@ class HcOptionsFlow(OptionsFlow):
         return self.async_show_form(step_id="go_shadow", data_schema=vol.Schema({}),
                                     description_placeholders={"name": self.config_entry.title})
 
-    # --- 0.49.0: another control (e.g. an external thermostat) without a new instance ------------------------------
+    # --- another control (e.g. an external thermostat) without a new instance ------------------------------
     async def async_step_change_control(self, user_input=None):
         """Step 1: the control, from the same list as at the first setup (the matrix of the heat source)."""
         current = {**self.config_entry.data, **self.config_entry.options}
@@ -1722,7 +1719,7 @@ class HcOptionsFlow(OptionsFlow):
                 if not relay:
                     data.pop(CONF_DEMAND, None)  # a wall thermostat's contact drives a relay only
                 if not drive(new).switches:
-                    # 0.81.2: TRV heads only drives no relay and has no burner: the old ones are cleared (set to None,
+                    # TRV heads only drives no relay and has no burner: the old ones are cleared (set to None,
                     # so they also override what the entry's data still holds)
                     for k in (CONF_ACTUATOR, CONF_FLAME, CONF_BOILER_POWER, CONF_EXTERNAL, CONF_FLOW, CONF_HEAT_ENABLE):
                         data[k] = None
@@ -1743,7 +1740,7 @@ class HcOptionsFlow(OptionsFlow):
         elif curve:
             pick(True, CONF_FLOW, _entity("number", "input_number"))
             pick(False, CONF_HEAT_ENABLE, _entity("switch", "input_boolean"))
-        elif drive(new).switches:  # TPI, PID, on-off and the storage heater switch a relay (0.81.0: trv – the heads only)
+        elif drive(new).switches:  # TPI, PID, on-off and the storage heater switch a relay (trv – the heads only)
             pick(True, CONF_ACTUATOR, _entity("switch", "input_boolean"))
         pick(curve, CONF_OUTDOOR, _ent(CONF_OUTDOOR, "sensor", "weather"))
         return self.async_show_form(step_id="change_entities", data_schema=vol.Schema(fields), errors=errors,
@@ -1753,26 +1750,26 @@ class HcOptionsFlow(OptionsFlow):
         current = {**self.config_entry.data, **self.config_entry.options}
         errors = {}
         if user_input is not None:
-            # 0.48.0 / 0.49.0: the fold-out sections' fields are settings like the others
+            # the fold-out sections' fields are settings like the others
             user_input = _flat(user_input, (*SETTINGS_SECTIONS, MEASURES))
-            user_input[CONF_MODE] = current.get(CONF_MODE, MODE_SHADOW)  # 0.66.0: kept as it is (menu only)
-            user_input = {**getattr(self, "_hidden", {}), **user_input}  # 0.67.0: the sections not shown stay
-            if current.get(CONF_ROLE) == "zone":  # 0.65.1: an emptied house name is cleared, not kept from before
+            user_input[CONF_MODE] = current.get(CONF_MODE, MODE_SHADOW)  # kept as it is (menu only)
+            user_input = {**getattr(self, "_hidden", {}), **user_input}  # the sections not shown stay
+            if current.get(CONF_ROLE) == "zone":  # an emptied house name is cleared, not kept from before
                 user_input[CONF_HOME_NAME] = str(user_input.get(CONF_HOME_NAME) or "").strip()
             if _weekend_errors(user_input):
-                errors = _weekend_errors(user_input)  # 0.67.0
+                errors = _weekend_errors(user_input)
             elif float(user_input.get("season_on_below", 13.0)) >= float(user_input.get("season_off_above", 15.0)):
-                errors = _field_error("season_on_below", "season_order", _SETTINGS_SECTION_OF)  # 0.52.0
+                errors = _field_error("season_on_below", "season_order", _SETTINGS_SECTION_OF)
             elif float(user_input.get("plaus_indoor_min", 3.0)) > float(user_input.get("frost_temp", 7.0)) - 2.0:
-                errors = _field_error("plaus_indoor_min", "plaus_frost", _SETTINGS_SECTION_OF)  # 0.52.0
+                errors = _field_error("plaus_indoor_min", "plaus_frost", _SETTINGS_SECTION_OF)
             elif _guard_errors(user_input):
                 key, code = next(iter(_guard_errors(user_input).items()))
-                errors = _field_error(key, code, _SETTINGS_SECTION_OF)  # 0.76.0
+                errors = _field_error(key, code, _SETTINGS_SECTION_OF)
             elif _cycle_too_short(user_input):
-                errors = _field_error("cycle_s", "cycle_too_short", _SETTINGS_SECTION_OF)  # 0.48.1
+                errors = _field_error("cycle_s", "cycle_too_short", _SETTINGS_SECTION_OF)
             elif cross_errors(user_input):
                 key, code = next(iter(cross_errors(user_input).items()))
-                errors = _field_error(key, code, _SETTINGS_SECTION_OF)  # 0.92.0 (audit HC-064)
+                errors = _field_error(key, code, _SETTINGS_SECTION_OF)  # audit HC-064
             elif user_input.get("floor_cooling") and not user_input.get(CONF_HUMIDITY):
                 errors = _field_error(CONF_HUMIDITY, "humidity_required", _SETTINGS_SECTION_OF)  # no dew point, no cooling
             elif (drive(current.get(CONF_CONTROL)).relay and not current.get(CONF_INDOOR)
@@ -1780,9 +1777,9 @@ class HcOptionsFlow(OptionsFlow):
                 # no room thermometer: the wall thermostat gives the demand
                 errors = _field_error(CONF_DEMAND, "demand_required", _SETTINGS_SECTION_OF)
             else:
-                user_input = _with_fuel(getattr(self, "hass", None), user_input, current.get(CONF_HEAT_SOURCE))  # 0.49.0
+                user_input = _with_fuel(getattr(self, "hass", None), user_input, current.get(CONF_HEAT_SOURCE))
                 self._settings = {k: v for k, v in user_input.items() if k != CONF_CONFIRM}
-                # 0.45.0: the boiler's power levels count as given only when someone set them – the untouched
+                # the boiler's power levels count as given only when someone set them – the untouched
                 # defaults (one boiler's values) are not saved, so the health check keeps learning
                 base = HcConfig()
                 if not power_levels_known(current) and user_input.get("power_idle_w") == base.power_idle_w \
@@ -1790,11 +1787,11 @@ class HcOptionsFlow(OptionsFlow):
                     self._settings.pop("power_idle_w", None)
                     self._settings.pop("power_burn_w", None)
                 return await self.async_step_presets()
-        # 0.52.1: the heat source's defaults (a floor's longer hold before a lowering) shown as they act
+        # the heat source's defaults (a floor's longer hold before a lowering) shown as they act
         cfg = HcConfig.from_mapping({**source_defaults(current.get(CONF_SYSTEM), current.get(CONF_HEAT_SOURCE)), **current})
         temp = _number(5, 30, 0.5, "°C")
         fields = {
-            # 0.66.0: the mode is changed only in the menu (going live / back to shadow), not here
+            # the mode is changed only in the menu (going live / back to shadow), not here
             vol.Required("target_home", default=cfg.target_home): temp,
             vol.Required("target_night", default=cfg.target_night): temp,
             vol.Required("target_away", default=cfg.target_away): temp,
@@ -1802,7 +1799,7 @@ class HcOptionsFlow(OptionsFlow):
             vol.Required("frost_temp", default=cfg.frost_temp): _number(3, 12, 0.5, "°C"),
             vol.Required("night_start", default=cfg.night_start): TimeSelector(),
             vol.Required("night_end", default=cfg.night_end): TimeSelector(),
-            # 0.67.0: the nights ending on Saturday / Sunday morning (empty: as on weekdays)
+            # the nights ending on Saturday / Sunday morning (empty: as on weekdays)
             vol.Optional("night_start_weekend", description={"suggested_value": current.get("night_start_weekend") or None}): TimeSelector(),
             vol.Optional("night_end_weekend", description={"suggested_value": current.get("night_end_weekend") or None}): TimeSelector(),
             vol.Required("cycle_s", default=cfg.cycle_s): _number(300, 7200, 60, "s"),
@@ -1810,15 +1807,15 @@ class HcOptionsFlow(OptionsFlow):
             vol.Required("min_off_s", default=cfg.min_off_s): _number(0, 3600, 30, "s"),
             **({vol.Required("valve_delay_s", default=cfg.valve_delay_s): _number(0, 1800, 30, "s")}
                if drive(cfg.control).pwm_cycle and current.get(CONF_SYSTEM) != "room_unit" else {}),
-            # 0.47.0: the coasting after a burn (0.44.3) and the mid-cycle start (0.44.2) – off unless turned on here
+            # the coasting after a burn and the mid-cycle start – off unless turned on here
             **({vol.Required("coast_window_s", default=cfg.coast_window_s): _number(0, 7200, 300, "s"),
                 vol.Required("pwm_midcycle_start", default=cfg.pwm_midcycle_start): BooleanSelector(),
                 vol.Required("pwm_carry", default=cfg.pwm_carry): BooleanSelector(),
-                # 0.69.0: the fast catch-up of a room long behind, and the TPI's own coefficients
+                # the fast catch-up of a room long behind, and the TPI's own coefficients
                 vol.Required("catchup_gap", default=cfg.catchup_gap): _number(0, 3, 0.1, "°C"),
                 vol.Required("catchup_after_s", default=cfg.catchup_after_s): _number(0, 14400, 300, "s"),
                 vol.Required("catchup_release", default=cfg.catchup_release): _number(0, 1, 0.05, "°C"),
-                # 0.74.0: the low-temperature catch-up (off by default: the instances keep regulating as before)
+                # the low-temperature catch-up (off by default: the instances keep regulating as before)
                 vol.Required("catchup_low", default=cfg.catchup_low): BooleanSelector(),
                 vol.Required("catchup_low_limit", default=cfg.catchup_low_limit): _number(25, 70, 0.5, "°C"),
                 vol.Required("catchup_low_gap", default=cfg.catchup_low_gap): _number(0.1, 3, 0.1, "°C"),
@@ -1830,54 +1827,54 @@ class HcOptionsFlow(OptionsFlow):
                 vol.Required("tpi_coef_int", default=cfg.tpi_coef_int): _number(0.1, 3, 0.05),
                 vol.Required("tpi_coef_ext", default=cfg.tpi_coef_ext): _number(0, 0.1, 0.005)}
                if drive(cfg.control).pwm_cycle else {}),
-            # 0.48.3: no new start just before a scheduled lowering of the target
+            # no new start just before a scheduled lowering of the target
             **({vol.Required("pre_change_s", default=cfg.pre_change_s): _number(0, 7200, 300, "s")}
                if drive(cfg.control).relay else {}),
-            # 0.50.0: the house model (loss factor, free heat, time constant) and what uses it
+            # the house model (loss factor, free heat, time constant) and what uses it
             **({vol.Required("house_loss_w_k", default=cfg.house_loss_w_k): _number(0, 2000, 1, "W/K"),
                 vol.Required("house_gains_kw", default=cfg.house_gains_kw): _number(0, 5, 0.05, "kW"),
                 vol.Required("house_tau_h", default=cfg.house_tau_h): _number(0, 500, 1, "h")}
                if not drive(cfg.control).managed else {}),
             vol.Required("mould_frsi", default=cfg.mould_frsi): _number(0.4, 0.95, 0.05),
-            # 0.51.0: the energy rating estimate
+            # the energy rating estimate
             **({vol.Required("house_area_m2", default=cfg.house_area_m2): _number(0, 2000, 1, "m²"),
                 vol.Required("dhw_kwh_year", default=cfg.dhw_kwh_year): _number(0, 20000, 10, "kWh"),
                 vol.Required("aux_kwh_year", default=cfg.aux_kwh_year): _number(0, 5000, 10, "kWh"),
                 vol.Required("primary_factor", default=cfg.primary_factor): _number(0, 5, 0.01),
-                # 0.51.2: the outdoor sensor whose year the rating uses (empty: the outdoor sensor above)
+                # the outdoor sensor whose year the rating uses (empty: the outdoor sensor above)
                 vol.Optional(CONF_RATING_OUTDOOR, description={"suggested_value": current.get(CONF_RATING_OUTDOOR)}):
                     _entity("sensor")}
                if not drive(cfg.control).managed else {}),
             **({vol.Required("optimal_start", default=cfg.optimal_start): BooleanSelector(),
                 vol.Required("optimal_start_max_min", default=cfg.optimal_start_max_min): _number(15, 360, 15, "min"),
                 vol.Required("optimal_start_lag_min", default=cfg.optimal_start_lag_min): _number(0, 120, 5, "min"),
-                vol.Required("preheat_hold_min", default=cfg.preheat_hold_min): _number(0, 60, 5, "min"),  # 0.79.0
+                vol.Required("preheat_hold_min", default=cfg.preheat_hold_min): _number(0, 60, 5, "min"),
                 vol.Required("pre_change_max_s", default=cfg.pre_change_max_s): _number(0, 14400, 300, "s"),
                 vol.Required("pre_change_sag", default=cfg.pre_change_sag): _number(0, 2, 0.1, "°C")}
                if drive(cfg.control).relay else {}),
             vol.Required("keep_alive_s", default=cfg.keep_alive_s): _number(0, 600, 10, "s"),
             vol.Optional(CONF_KEEP_ALIVE_SCRIPT, description={"suggested_value": current.get(CONF_KEEP_ALIVE_SCRIPT)}): _entity("script"),
-            # 0.76.0: the local guard next to the relay (only for a relay this instance switches)
+            # the local guard next to the relay (only for a relay this instance switches)
             **(_guard_fields(cfg, current) if current.get(CONF_ACTUATOR) and drive(cfg.control).relay else {}),
             **({vol.Required("frozen_after_h", default=cfg.frozen_after_h): _number(0, 24, 0.5, "h"),
                 vol.Required("frozen_burn_min", default=cfg.frozen_burn_min): _number(0, 240, 5, "min")}
                if drive(cfg.control).relay else {}),
             vol.Required("season_enabled", default=cfg.season_enabled): BooleanSelector(),
-            # 0.52.0: the season's limits by the daily outdoor mean, and the lowest believable room temperature
+            # the season's limits by the daily outdoor mean, and the lowest believable room temperature
             vol.Required("season_off_above", default=cfg.season_off_above): _number(5, 25, 0.5, "°C"),
             vol.Required("season_on_below", default=cfg.season_on_below): _number(0, 24, 0.5, "°C"),
             vol.Required("plaus_indoor_min", default=cfg.plaus_indoor_min): _number(-10, 10, 0.5, "°C"),
             vol.Required("boost_enabled", default=cfg.boost_enabled): BooleanSelector(),
             vol.Required("learning_enabled", default=cfg.learning_enabled): BooleanSelector(),
             vol.Required("shadow_regulator", default=cfg.shadow_regulator): BooleanSelector(),
-            # 0.71.0: the house's daily AI analysis (the user's own AI Task entity; only advice)
+            # the house's daily AI analysis (the user's own AI Task entity; only advice)
             vol.Optional("ai_task_entity", description={"suggested_value": current.get("ai_task_entity")}): _entity("ai_task"),
             vol.Required("ai_report_time", default=str(current.get("ai_report_time") or "06:30:00")): TimeSelector(),
             **({vol.Required("target_cool", default=cfg.target_cool): _number(18, 32, 0.5, "°C"),
                 vol.Required("ac_ki_per_hour", default=cfg.ac_ki_per_hour): _number(0, 3, 0.05),
                 vol.Required("ac_min_change_s", default=cfg.ac_min_change_s): _number(120, 3600, 60, "s"),
                 vol.Optional(CONF_ASSIST, description={"suggested_value": current.get(CONF_ASSIST)}): _entity("climate"),
-                # 0.70.1: the help waits for a lasting open door and stops at a setpoint
+                # the help waits for a lasting open door and stops at a setpoint
                 vol.Required("assist_delay_s", default=cfg.assist_delay_s): _number(0, 3600, 60, "s"),
                 vol.Required("assist_max_setpoint", default=cfg.assist_max_setpoint): _number(0, 30, 0.5, "°C")}
                if drive(cfg.control).exact_mode else {}),
@@ -1889,25 +1886,25 @@ class HcOptionsFlow(OptionsFlow):
             vol.Required("pid_ki_per_hour", default=cfg.pid_ki_per_hour if cfg.pid_ki_per_hour is not None else round(cfg.pid_ki * 3600, 3)): _number(0, 5, 0.01),
             vol.Required("pid_kd", default=cfg.pid_kd): _number(0, 100000, 1),
             vol.Required("pid_d_filter_s", default=cfg.pid_d_filter_s): _number(0, 3600, 30, "s"),
-            # 0.47.0: a heat source with its own control has no burner, power draw or output HC could use
+            # a heat source with its own control has no burner, power draw or output HC could use
             **({vol.Optional(CONF_FLAME, description={"suggested_value": current.get(CONF_FLAME)}): _ent(CONF_FLAME, "binary_sensor"),
                 vol.Optional(CONF_BOILER_POWER, description={"suggested_value": current.get(CONF_BOILER_POWER)}): _ent(CONF_BOILER_POWER, "sensor"),
                 vol.Required("power_idle_w", default=cfg.power_idle_w): _number(0, 500, 1, "W"),
                 vol.Required("power_burn_w", default=cfg.power_burn_w): _number(0, 5000, 1, "W"),
                 vol.Required("boiler_power_kw", default=cfg.boiler_power_kw): _number(0, 100, 0.1, "kW")}
                if current.get(CONF_HEAT_SOURCE) != "external_heat" else {}),
-            # electric zones sharing a power budget (0.28.0): the same limit on every zone, its own power above
+            # electric zones sharing a power budget: the same limit on every zone, its own power above
             **({vol.Required("load_limit_kw", default=cfg.load_limit_kw): _number(0, 100, 0.1, "kW")}
                if current.get(CONF_HEAT_SOURCE) in ELECTRIC_SOURCES and drive(cfg.control).pwm_cycle else {}),
             vol.Optional(CONF_HEAT_ENERGY, description={"suggested_value": current.get(CONF_HEAT_ENERGY)}): _ent(CONF_HEAT_ENERGY, "sensor"),
-            **_fuel_fields(current),  # 0.49.0: the fuel works the energy factor out
+            **_fuel_fields(current),  # the fuel works the energy factor out
             vol.Required(CONF_EXTRA_FACTOR, default=current.get(CONF_EXTRA_FACTOR, 3.0)): _number(0.1, 10, 0.1, "×"),
             vol.Optional(CONF_WINDOWS, description={"suggested_value": current.get(CONF_WINDOWS)}): _ent(CONF_WINDOWS, "binary_sensor", multiple=True),
             vol.Optional(CONF_WINDOW_DROP, description={"suggested_value": current.get(CONF_WINDOW_DROP)}): _ent(CONF_WINDOW_DROP, "sensor", multiple=True),
-            # 0.77.0: life-safety inputs – any of them on stops every instance watching them until acknowledged
+            # life-safety inputs – any of them on stops every instance watching them until acknowledged
             vol.Optional(CONF_SAFETY, description={"suggested_value": current.get(CONF_SAFETY)}): _entity("binary_sensor", multiple=True),
             vol.Required("window_drop_rate", default=cfg.window_drop_rate): _number(0.5, 10, 0.1, "°C/h"),
-            # 0.46.0: the rooms and their tolerance are in the "Rooms" menu item
+            # the rooms and their tolerance are in the "Rooms" menu item
             vol.Optional(CONF_ZONE_TEMP, description={"suggested_value": current.get(CONF_ZONE_TEMP)}): _ent(CONF_ZONE_TEMP, "sensor"),
             vol.Optional(CONF_ZONE_DOORS, description={"suggested_value": current.get(CONF_ZONE_DOORS)}): _ent(CONF_ZONE_DOORS, "binary_sensor", multiple=True),
             vol.Required(CONF_ZONE_DIFF, default=current.get(CONF_ZONE_DIFF, 2.0)): _number(0, 10, 0.5, "°C"),
@@ -1920,13 +1917,13 @@ class HcOptionsFlow(OptionsFlow):
             vol.Required(CONF_COP_HIGH, default=current.get(CONF_COP_HIGH, 4.0)): _number(1, 8, 0.1),
             vol.Required(CONF_COP_LOW, default=current.get(CONF_COP_LOW, 2.4)): _number(1, 8, 0.1),
         }
-        fields[vol.Required(CONF_HOUSE_LINK, default=_house_value(self, current))] = _house_select(self, current)  # 0.53.0
-        if current.get(CONF_ROLE) == "zone":  # 0.65.1: a zone has no rooms step – its house name is set here
+        fields[vol.Required(CONF_HOUSE_LINK, default=_house_value(self, current))] = _house_select(self, current)
+        if current.get(CONF_ROLE) == "zone":  # a zone has no rooms step – its house name is set here
             fields[vol.Optional(CONF_HOME_NAME, description={"suggested_value": current.get(CONF_HOME_NAME)})] = TextSelector()
         fields.update(_floor_fields(current.get(CONF_SYSTEM), current.get(CONF_HEAT_SOURCE), cfg.control, current))
         fields.update(_hp_fields(current.get(CONF_HEAT_SOURCE), cfg.control, current, settings=True,
                                  hass=getattr(self, "hass", None)))
-        # 0.52.0: which values of an input_select / sensor presence source mean home and vacation
+        # which values of an input_select / sensor presence source mean home and vacation
         fields.update(_word_values(getattr(self, "hass", None), current.get(CONF_PRESENCE), current,
                                    (CONF_PRESENCE_HOME, CONF_PRESENCE_VACATION)))
         fields.update(_cool_fields(current.get(CONF_SYSTEM), current.get(CONF_HEAT_SOURCE), cfg.control, current))
@@ -1936,9 +1933,9 @@ class HcOptionsFlow(OptionsFlow):
             _entity("climate", "number", "input_number")
         measures = _measure_section(current.get(CONF_SYSTEM), current.get(CONF_HEAT_SOURCE), cfg.control, current,
                                     isinstance(current.get("rooms"), list) and bool(current.get("rooms")))
-        if drive(cfg.control).adopt_manual:  # 0.42.0: take over a target / off set on the managed thermostat itself
+        if drive(cfg.control).adopt_manual:  # take over a target / off set on the managed thermostat itself
             fields[vol.Required("adopt_manual", default=cfg.adopt_manual)] = BooleanSelector()
-        if drive(cfg.control).relay:  # a wired wall thermostat's contact as the demand (0.38.0)
+        if drive(cfg.control).relay:  # a wired wall thermostat's contact as the demand
             fields[vol.Optional(CONF_DEMAND, description={"suggested_value": current.get(CONF_DEMAND)})] = \
                 _ent(CONF_DEMAND, "binary_sensor", "input_boolean", "switch")
         if current.get(CONF_ROLE) == "zone":
@@ -1954,9 +1951,9 @@ class HcOptionsFlow(OptionsFlow):
             fields[vol.Required("flow_max", default=cfg.flow_max)] = _number(25, 90, 1, "°C")
             fields[vol.Required("room_kp", default=cfg.room_kp)] = _number(0, 20, 0.5)
             fields[vol.Required("room_ki_per_hour", default=cfg.room_ki_per_hour)] = _number(0, 10, 0.1)
-        # 0.49.0: the targets on top, the rest in fold-out sections by topic, the measurements last
+        # the targets on top, the rest in fold-out sections by topic, the measurements last
         fields = {**_grouped(fields, _SETTINGS_SECTION_OF, SETTINGS_SECTIONS), **measures}
-        # 0.67.0: the fine-tuning sections only in the user's Advanced mode (profile); saving keeps their values
+        # the fine-tuning sections only in the user's Advanced mode (profile); saving keeps their values
         self._hidden = {}
         if not _advanced(self):
             for marker in [m for m in fields if str(m) in ADVANCED_SECTIONS]:
@@ -1977,8 +1974,8 @@ class HcOptionsFlow(OptionsFlow):
             elif user_input["buffer_off"] <= user_input["buffer_on"]:
                 errors["buffer_off"] = "buffer_order"
             elif float(user_input.get("buffer_base_temp", 25.0)) >= float(user_input["buffer_off"]):
-                errors["buffer_base_temp"] = "buffer_base_order"  # 0.92.1 (audit HC-166)
-            elif errors := await _not_ready(self.hass, self.config_entry, current, user_input):  # 0.83.0
+                errors["buffer_base_temp"] = "buffer_base_order"  # audit HC-166
+            elif errors := await _not_ready(self.hass, self.config_entry, current, user_input):
                 pass
             else:
                 return self.async_create_entry(data={k: v for k, v in user_input.items() if k != CONF_CONFIRM})
@@ -1987,43 +1984,43 @@ class HcOptionsFlow(OptionsFlow):
             vol.Optional(CONF_CONFIRM, default=False): BooleanSelector(),
             **_buffer_fields(current),
         }
-        fields[vol.Required(CONF_HOUSE_LINK, default=_house_value(self, current))] = _house_select(self, current)  # 0.62.0
-        # 0.64.0: the house's own name (shown over the drawings instead of the host instance's title)
+        fields[vol.Required(CONF_HOUSE_LINK, default=_house_value(self, current))] = _house_select(self, current)
+        # the house's own name (shown over the drawings instead of the host instance's title)
         fields[vol.Optional(CONF_HOME_NAME, description={"suggested_value": current.get(CONF_HOME_NAME)})] = TextSelector()
         return self.async_show_form(step_id="buffer", data_schema=vol.Schema(fields), errors=errors)
 
     async def async_step_circuit(self, user_input=None):
-        """Mixing circuit (0.54.0): shadow only – no mode to choose yet."""
+        """Mixing circuit: shadow only – no mode to choose yet."""
         current = {**self.config_entry.data, **self.config_entry.options}
         errors = _write_errors("circuit", user_input) if user_input is not None else {}
-        if user_input is not None and not errors:  # 0.83.0: the go-live checklist
+        if user_input is not None and not errors:  # the go-live checklist
             errors = await _not_ready(self.hass, self.config_entry, current, user_input)
         if user_input is not None and not errors:
             self._circuit = _with_trial(user_input, current)
             return await self.async_step_circuit_settings()
         fields = {**_write_fields("circuit", {**current, **(user_input or {})}), **_circuit_fields(self.hass, {**current, **(user_input or {})})}
-        fields[vol.Required(CONF_HOUSE_LINK, default=_house_value(self, current))] = _house_select(self, current)  # 0.62.0
-        # 0.64.0: the house's own name (shown over the drawings instead of the host instance's title)
+        fields[vol.Required(CONF_HOUSE_LINK, default=_house_value(self, current))] = _house_select(self, current)
+        # the house's own name (shown over the drawings instead of the host instance's title)
         fields[vol.Optional(CONF_HOME_NAME, description={"suggested_value": current.get(CONF_HOME_NAME)})] = TextSelector()
         return self.async_show_form(step_id="circuit", data_schema=vol.Schema(fields), errors=errors)
 
     async def async_step_hp_coord(self, user_input=None):
-        """Heat pump coordination (0.55.0): shadow only – no mode to choose yet."""
+        """Heat pump coordination: shadow only – no mode to choose yet."""
         current = {**self.config_entry.data, **self.config_entry.options}
         errors = _write_errors("hp_coord", user_input) if user_input is not None else {}
-        if user_input is not None and not errors:  # 0.83.0: the go-live checklist
+        if user_input is not None and not errors:  # the go-live checklist
             errors = await _not_ready(self.hass, self.config_entry, current, user_input)
         if user_input is not None and not errors:
             self._hp = _with_trial(user_input, current)
             return await self.async_step_hp_coord_settings()
         fields = {**_write_fields("hp_coord", {**current, **(user_input or {})}), **_hpc_fields(self.hass, {**current, **(user_input or {})})}
-        fields[vol.Required(CONF_HOUSE_LINK, default=_house_value(self, current))] = _house_select(self, current)  # 0.62.0
-        # 0.64.0: the house's own name (shown over the drawings instead of the host instance's title)
+        fields[vol.Required(CONF_HOUSE_LINK, default=_house_value(self, current))] = _house_select(self, current)
+        # the house's own name (shown over the drawings instead of the host instance's title)
         fields[vol.Optional(CONF_HOME_NAME, description={"suggested_value": current.get(CONF_HOME_NAME)})] = TextSelector()
         return self.async_show_form(step_id="hp_coord", data_schema=vol.Schema(fields), errors=errors)
 
     async def async_step_lite(self, user_input=None):
-        """0.79.2: HC Lite – the connection; then its settings (sent to the device when saved)."""
+        """HC Lite – the connection; then its settings (sent to the device when saved)."""
         current = {**self.config_entry.data, **self.config_entry.options}
         errors = await _lite_check(self.hass, user_input) if user_input is not None else {}
         if user_input is not None and not errors:
@@ -2041,11 +2038,11 @@ class HcOptionsFlow(OptionsFlow):
     async def async_step_hp_coord_settings(self, user_input=None):
         current = {**self.config_entry.data, **self.config_entry.options}
         first = getattr(self, "_hp", {})
-        user_input = _flat(user_input, HPC_SECTIONS) if user_input is not None else None  # 0.65.2: fold-out sections
+        user_input = _flat(user_input, HPC_SECTIONS) if user_input is not None else None  # fold-out sections
         errors = _hpc_section_errors(user_input) if user_input is not None else {}
         if user_input is not None and not errors:
             return self.async_create_entry(data={**first, **user_input})
-        # 0.79.1: the form opens on the correction in use (the number entity may have moved it), so saving the form
+        # the form opens on the correction in use (the number entity may have moved it), so saving the form
         # never silently brings back an older value, and what it shows is what works
         active = getattr(getattr(self.config_entry, "runtime_data", None), "offset", None)
         if user_input is None and isinstance(active, (int, float)):
@@ -2069,11 +2066,11 @@ class HcOptionsFlow(OptionsFlow):
         current = {**self.config_entry.data, **self.config_entry.options}
         errors = {}
         if user_input is not None:
-            if errors := _central_errors(self.hass, self.config_entry.entry_id, user_input):  # 0.92.0
+            if errors := _central_errors(self.hass, self.config_entry.entry_id, user_input):
                 pass
             elif user_input[CONF_MODE] == MODE_ACTIVE and not user_input.get(CONF_CONFIRM):
                 errors[CONF_CONFIRM] = "confirm_active"
-            elif errors := await _not_ready(self.hass, self.config_entry, current, user_input):  # 0.83.0
+            elif errors := await _not_ready(self.hass, self.config_entry, current, user_input):
                 pass
             else:
                 return self.async_create_entry(data={k: v for k, v in user_input.items() if k != CONF_CONFIRM})
@@ -2084,7 +2081,7 @@ class HcOptionsFlow(OptionsFlow):
         }
         return self.async_show_form(step_id="central", data_schema=vol.Schema(fields), errors=errors)
 
-    # --- rooms (0.43.0; 0.46.0: areas ticked in a list, one fold-out section per room) ---------------------------
+    # --- rooms (areas ticked in a list, one fold-out section per room) ---------------------------
     def _load_rooms(self) -> None:
         """The rooms as they work now: saved, or derived from the legacy options (unchanged until saved here)."""
         if getattr(self, "_rooms", None) is not None:
@@ -2235,13 +2232,13 @@ class HcOptionsFlow(OptionsFlow):
         return self.async_create_entry(data=data)
 
     async def async_step_presets(self, user_input=None):
-        """Which presets are offered, their targets, and when a preset chosen by hand ends. 0.86.0: reached from the
+        """Which presets are offered, their targets, and when a preset chosen by hand ends. Reached from the
         menu (not after the settings) it saves on its own, every other setting stays."""
         if user_input is not None and getattr(self, "_settings", None) is None:
             return self.async_create_entry(data={**self.config_entry.options, **user_input})
         if user_input is not None:
             self._settings = {**self._settings, **user_input}
-            # 0.46.0: the rooms have their own menu item – what they saved stays as it is
+            # the rooms have their own menu item – what they saved stays as it is
             kept = {k: v for k, v in self.config_entry.options.items() if k in ROOM_OPTION_KEYS}
             return self.async_create_entry(data={**kept, **self._settings})
         current = {**self.config_entry.data, **self.config_entry.options}

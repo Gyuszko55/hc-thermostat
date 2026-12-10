@@ -1,4 +1,4 @@
-"""0.87.0: the plain "why heating / why not" summary of a central boiler, buffer tank, mixing circuit or heat pump
+"""the plain "why heating / why not" summary of a central boiler, buffer tank, mixing circuit or heat pump
 coordination instance (core/summary_roles.py) – their coordinators' `plain_summary()` call this."""
 
 from __future__ import annotations
@@ -46,7 +46,7 @@ SUMMARY_KEYS = ("summary", "summary_state", "summary_headline", "summary_lines",
 
 
 def _summary_attrs(c) -> dict:
-    """0.84.0: the plain summary as one paragraph and its state word key (heating / idle / paused / …)."""
+    """the plain summary as one paragraph and its state word key (heating / idle / paused / …)."""
     try:
         from .core.summary import as_text
         s = c.plain_summary()
@@ -54,13 +54,13 @@ def _summary_attrs(c) -> dict:
         return {}
     if not s:
         return {}
-    # 0.87.0: also as headline + lines (the dial card shows the headline and the first line, the rest on a tap)
+    # also as headline + lines (the dial card shows the headline and the first line, the rest on a tap)
     return {"summary": as_text(s), "summary_state": s["state"], "summary_headline": s["headline"],
             "summary_lines": list(s["lines"]), "summary_note": s.get("note")}
 
 
 def starting(hass) -> bool:
-    """0.87.1: Home Assistant started less than core/summary.STARTING_S ago (the room thermometers may not have
+    """Home Assistant started less than core/summary.STARTING_S ago (the room thermometers may not have
     reported yet)."""
     try:
         from homeassistant.util import dt as dt_util

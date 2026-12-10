@@ -37,4 +37,4 @@ def test_the_script_counts_its_revision_and_hc_keeps_it():
     assert 'save("hc_lite_rev", String(REV))' in SCRIPT and "init_tok" in SCRIPT and "UI_SRC" in SCRIPT
     src = (BASE / "lite.py").read_text("utf-8")
     assert "sync_action(" in src and "async_update_entry" in src and '"lite_rev"' in src
-    assert "await central.async_load()  # 0.79.9" in (BASE / "__init__.py").read_text("utf-8")
+    assert "await central.async_load()" in (BASE / "__init__.py").read_text("utf-8")

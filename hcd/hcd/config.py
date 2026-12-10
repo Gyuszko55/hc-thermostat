@@ -54,15 +54,15 @@ class Config:
     compare: dict[str, str] = field(default_factory=dict)
     data_dir: str = "/data"
     web_port: int = 8099
-    web_host: str = "127.0.0.1"  # 0.1.3 (security review): only this machine by default – the page has no login
-    web_allow: list[str] = field(default_factory=list)  # 0.1.3: remote addresses let in (empty: everyone who reaches it)
+    web_host: str = "127.0.0.1"  # security review: only this machine by default – the page has no login
+    web_allow: list[str] = field(default_factory=list)  # remote addresses let in (empty: everyone who reaches it)
     seed_state: str | None = None  # a state file to start from when hcd has none (import_ha --state)
-    # 0.1.4: in shadow the house follows the integration's relay, not hcd's – so hcd's own lessons would come from
+    # in shadow the house follows the integration's relay, not hcd's – so hcd's own lessons would come from
     # results of decisions it never made and drift away. With an HC entry id here, hcd takes the integration's learned
     # values (its learner state, from the entry's diagnostics) at start and every `learned_every_s`.
     learned_from: str | None = None
     learned_every_s: float = 900.0
-    # 0.1.8: with `learned_from` hcd also takes the integration's decision settings (targets, night window, timing …)
+    # with `learned_from` hcd also takes the integration's decision settings (targets, night window, timing …)
     # from the same diagnostics – a change made in Home Assistant reaches hcd by itself. `settings_keep`: keys hcd
     # keeps its own value of.
     follow_settings: bool = True

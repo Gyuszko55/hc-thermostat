@@ -1,4 +1,4 @@
-"""0.79.2: HC Lite in Home Assistant – an instance that manages the Shelly script (guard/shelly/hc_lite.js).
+"""HC Lite in Home Assistant – an instance that manages the Shelly script (guard/shelly/hc_lite.js).
 
 The device heats on its own. This side reads its status every 30 s, keeps its settings in line with the instance's
 (the instance is the source of the settings; mode and a manual target may also come from the device's own page) and
@@ -30,7 +30,7 @@ _LOGGER = logging.getLogger(__name__)
 SCAN = timedelta(seconds=30)
 TIMEOUT_S = 8.0
 SHELLY_USER = "admin"
-PRESET_VACATION = "vacation"  # 0.82.0: set with the lite_vacation service (it needs a date)
+PRESET_VACATION = "vacation"  # set with the lite_vacation service (it needs a date)
 
 
 class LiteError(Exception):
@@ -93,8 +93,8 @@ class LiteCoordinator(DataUpdateCoordinator[dict]):
                                  str(self.conf.get(CONF_LITE_PASSWORD) or ""))
         self.settings = LiteSettings.from_conf(self.conf)
         self.pushed_error: str | None = None
-        self.known_rev: int | None = None  # 0.79.9: the device's settings revision at the last sync
-        self.memo: dict = {}  # 0.82.0: which presence / calendar / window episode got its command
+        self.known_rev: int | None = None  # the device's settings revision at the last sync
+        self.memo: dict = {}  # which presence / calendar / window episode got its command
         self.auto_error: str | None = None
         from homeassistant.helpers.storage import Store
         self._store = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}")
@@ -103,7 +103,7 @@ class LiteCoordinator(DataUpdateCoordinator[dict]):
         data = await self._store.async_load() or {}
         rev = data.get("lite_rev")
         self.known_rev = rev if isinstance(rev, int) else None
-        memo = data.get("memo")  # 0.82.2: a window open over a restart still gets its "closed"
+        memo = data.get("memo")  # a window open over a restart still gets its "closed"
         self.memo = dict(memo) if isinstance(memo, dict) else {}
 
     async def async_save(self) -> None:
@@ -121,7 +121,7 @@ class LiteCoordinator(DataUpdateCoordinator[dict]):
             raise UpdateFailed(str(exc)) from exc
         payload = settings_payload(self.settings)
         action = sync_action(st.get("cfg"), payload, st.get("rev"), self.known_rev)
-        if action == "adopt":  # 0.79.9: changed on the relay's web page – HC takes it over, never writes it back
+        if action == "adopt":  # changed on the relay's web page – HC takes it over, never writes it back
             await self._remember(st.get("rev"))
             entry = self.config_entry
             self.hass.config_entries.async_update_entry(entry, options={**entry.options, **options_from_device(st["cfg"])})
@@ -138,7 +138,7 @@ class LiteCoordinator(DataUpdateCoordinator[dict]):
         return await self._automate(st)
 
     def _inputs(self) -> dict:
-        """0.82.0: presence, the calendar's active event and the windows, as plain values for plan_commands."""
+        """presence, the calendar's active event and the windows, as plain values for plan_commands."""
         from homeassistant.util import dt as dt_util
         hass, out = self.hass, {}
         pid = self.conf.get(CONF_LITE_PRESENCE)
@@ -176,7 +176,7 @@ class LiteCoordinator(DataUpdateCoordinator[dict]):
                     _LOGGER.warning("%s: could not send %s: %s", self.config_entry.title, c, exc)
                 self.auto_error, failed = str(exc), True
         if failed:
-            # 0.92.0 (audit HC-098): an episode counts as handled only when its command arrived – a failed send
+            # audit HC-098: an episode counts as handled only when its command arrived – a failed send
             # leaves the memo as it was, so the next step plans and sends it again
             self.memo = before
         elif self.memo != before:
@@ -209,7 +209,7 @@ class LiteEntity(CoordinatorEntity[LiteCoordinator]):
         return view(self.coordinator.data)
 
 
-# 0.82.3: Home Assistant 2026.11 serves the climate temperatures as native_* (the old names warn, and stop in
+# Home Assistant 2026.11 serves the climate temperatures as native_* (the old names warn, and stop in
 # 2027.11); 2026.10 knows only the old names – as the room thermostats (climate.py, 0.71.4)
 NATIVE_TEMPS = hasattr(ClimateEntity, "native_current_temperature")
 
@@ -219,7 +219,7 @@ class LiteClimate(LiteEntity, ClimateEntity):
         _attr_native_temperature_unit = UnitOfTemperature.CELSIUS
     else:
         _attr_temperature_unit = UnitOfTemperature.CELSIUS
-    _attr_preset_modes = [PRESET_HOME, PRESET_COMFORT, PRESET_SLEEP, PRESET_AWAY, PRESET_VACATION]  # 0.82.0
+    _attr_preset_modes = [PRESET_HOME, PRESET_COMFORT, PRESET_SLEEP, PRESET_AWAY, PRESET_VACATION]
     _attr_min_temp = 5.0
     _attr_max_temp = 30.0
     _attr_target_temperature_step = 0.5
@@ -231,7 +231,7 @@ class LiteClimate(LiteEntity, ClimateEntity):
         self._attr_name = None  # the device's name
 
     @property
-    def hvac_modes(self):  # 0.80.0: a heat pump may also cool
+    def hvac_modes(self):  # a heat pump may also cool
         return [HVACMode.HEAT, HVACMode.COOL, HVACMode.OFF] if self.coordinator.settings.src == "hp" else [HVACMode.HEAT, HVACMode.OFF]
 
     @property
@@ -283,14 +283,14 @@ class LiteClimate(LiteEntity, ClimateEntity):
             return {}
         return {"period": v.period, "reason": v.reason, "shadow": v.shadow, "would_heat": v.heating if v.shadow else None,
                 "demand": v.demand, "integral": v.integral, "hold": v.hold, "starts_today": v.starts_today, "on_min_today": v.on_min_today,
-                # 0.79.2: the HC dial card shows "LITE·HIST" / "LITE·TPI" (0.79.4: "LITE·PID") and its shadow mark from these
+                # the HC dial card shows "LITE·HIST" / "LITE·TPI" ("LITE·PID") and its shadow mark from these
                 "control_type": "lite", "lite_ctl": ((self.coordinator.data or {}).get("cfg") or {}).get("ctl"),
                 "hc_mode": "shadow" if v.shadow else "active", "settings_error": self.coordinator.pushed_error,
-                # 0.80.0: the heat source, cooling, the dew point and the buffer probes
+                # the heat source, cooling, the dew point and the buffer probes
                 "heat_source": v.src, "lite_hvac": v.hvac, "dew_point": v.dew_point, "flow_pipe": v.pipe,
                 "dew_stop": v.dew_stop, "dew_warn": v.dew_warn,
                 "buffer": [{"name": n, "temp": t} for n, t in v.buffer] or None,
-                # 0.82.0: the preset on the relay, who asked for it, its end; the weekend program today; the button
+                # the preset on the relay, who asked for it, its end; the weekend program today; the button
                 "lite_preset": v.preset, "preset_source": v.psrc, "preset_until": _iso(v.puntil),
                 "vacation_until": _iso(v.vacation), "window_left_s": v.window_s, "weekend_program_today": v.we_today,
                 "last_button": v.btn_ev, "automation_error": self.coordinator.auto_error}
@@ -302,11 +302,11 @@ class LiteClimate(LiteEntity, ClimateEntity):
     async def async_set_hvac_mode(self, hvac_mode) -> None:
         if hvac_mode == HVACMode.OFF:
             await self.coordinator.async_command(mode="off")
-        else:  # 0.80.0: heating or cooling, and the program again
+        else:  # heating or cooling, and the program again
             await self.coordinator.async_command(mode="auto", hvac="cool" if hvac_mode == HVACMode.COOL else "heat")
 
     async def async_turn_on(self) -> None:
-        await self.coordinator.async_command(mode="auto")  # 0.80.0: heating or cooling, as it was
+        await self.coordinator.async_command(mode="auto")  # heating or cooling, as it was
 
     async def async_turn_off(self) -> None:
         await self.async_set_hvac_mode(HVACMode.OFF)
@@ -330,7 +330,7 @@ class LiteClimate(LiteEntity, ClimateEntity):
         if clear:
             await self.coordinator.async_command(vacation=0, src="ha")
             return
-        if until is None:  # 0.92.0 (audit HC-093): a missing time is an error, not a silent "clear"
+        if until is None:  # audit HC-093: a missing time is an error, not a silent "clear"
             raise ServiceValidationError("hc_thermostat.lite_vacation: give `until`, or `clear: true` to end it")
         when = until if hasattr(until, "timestamp") else dt_util.parse_datetime(str(until))
         if when is None:
@@ -384,7 +384,7 @@ class LiteNumber(LiteEntity, SensorEntity):
 
 
 class LiteBuffer(LiteEntity, SensorEntity):
-    """0.80.0: a buffer probe on the relay's add-on (shown only; it steers nothing)."""
+    """a buffer probe on the relay's add-on (shown only; it steers nothing)."""
     _attr_state_class = SensorStateClass.MEASUREMENT
     _attr_device_class = SensorDeviceClass.TEMPERATURE
     _attr_native_unit_of_measurement = UnitOfTemperature.CELSIUS
@@ -404,7 +404,7 @@ class LiteBuffer(LiteEntity, SensorEntity):
 
 
 class LiteTemp(LiteEntity, SensorEntity):
-    """0.80.0: the dew point and the flow pipe (cooling)."""
+    """the dew point and the flow pipe (cooling)."""
     _attr_state_class = SensorStateClass.MEASUREMENT
     _attr_device_class = SensorDeviceClass.TEMPERATURE
     _attr_native_unit_of_measurement = UnitOfTemperature.CELSIUS
@@ -438,7 +438,7 @@ async def async_setup_sensor(hass, entry, add) -> None:
     c = entry.runtime_data
     add([LiteReason(c), LiteNumber(c, "lite_starts_today", "starts_today", None),
          LiteNumber(c, "lite_on_today", "on_min_today", UnitOfTime.MINUTES)])
-    s = c.settings  # 0.80.0: only what this relay has
+    s = c.settings  # only what this relay has
     add([LiteBuffer(c, i, s.bufn[i] if i < len(s.bufn) else None) for i in range(len(s.buf))])
     if s.src == "hp" and (s.hum_id >= 100 or s.sensor == "push"):
         add([LiteTemp(c, "lite_dew_point", "dew_point")])
@@ -447,7 +447,7 @@ async def async_setup_sensor(hass, entry, add) -> None:
 
 
 def async_register_actions(hass) -> None:
-    """0.82.0: the presets' actions, once for the integration (async_setup); only an HC Lite thermostat answers them."""
+    """the presets' actions, once for the integration (async_setup); only an HC Lite thermostat answers them."""
     import voluptuous as vol
     from homeassistant.components.climate import DOMAIN as CLIMATE
     from homeassistant.helpers import config_validation as cv

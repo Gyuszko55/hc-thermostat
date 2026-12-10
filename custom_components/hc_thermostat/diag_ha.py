@@ -1,4 +1,4 @@
-"""0.107.0 (M5) – the diagnostics of one instance in one place, for the HC panel's Diagnostics tab:
+"""M5: the diagnostics of one instance in one place, for the HC panel's Diagnostics tab:
 
 - state:   why it heats or not (in plain words), the boiler's health, the life-safety latch;
 - inputs:  every sensor the instance reads – its value, how old it is (the device's own "last seen" where it has

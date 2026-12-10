@@ -1,4 +1,4 @@
-"""Fan coil (0.32.0): the water valve is switched by TPI / PID like any relay; the fan follows it.
+"""Fan coil: the water valve is switched by TPI / PID like any relay; the fan follows it.
 
 - while the valve is open the fan runs at `fan_min_pct` + (100 − `fan_min_pct`) × demand (rounded to 5 %);
 - after the valve closes the fan runs on for `fan_overrun_s` (the coil is still warm) at the lowest speed;
@@ -13,7 +13,7 @@ from datetime import datetime, timedelta
 
 
 def fan_level(pct: int, step: float | None) -> tuple[int, int]:
-    """0.39.3: (speed level, percentage to send) for a fan with speed steps – `percentage_step` is 33.3 for three
+    """(speed level, percentage to send) for a fan with speed steps – `percentage_step` is 33.3 for three
     speeds. A wanted 45 % is level 1 of 3; the fan reports 33 %, which must count as "already there", or the same
     command is sent again at every update. No (or a fine) step: the percentage as it is."""
     if pct <= 0:

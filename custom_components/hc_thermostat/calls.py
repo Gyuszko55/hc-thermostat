@@ -1,4 +1,4 @@
-"""0.93.1 (review): a service call with a time limit.
+"""review: a service call with a time limit.
 
 Every output write of HC waits for the device (`blocking=True`). A stuck integration could hold a whole decision step
 – and the next ones – while it never answered. Here the wait ends after CALL_TIMEOUT_S: the call counts as failed

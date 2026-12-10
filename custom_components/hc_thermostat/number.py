@@ -1,4 +1,4 @@
-"""0.55.0: the manual offset of a heat pump coordination instance (−8…+8 °C), kept over restarts."""
+"""the manual offset of a heat pump coordination instance (−8…+8 °C), kept over restarts."""
 
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ class HcHpOffset(HcEntity, RestoreNumber):
         super().__init__(coordinator, "hp_offset")
 
     async def async_added_to_hass(self) -> None:
-        """0.79.1: one correction. The restored value stays only while the settings form still holds what it held when
+        """one correction. The restored value stays only while the settings form still holds what it held when
         the value was set; a form saved with another value since then wins (and the form opens on the value in use)."""
         await super().async_added_to_hass()
         form = self.coordinator.hp.cfg.hp_offset

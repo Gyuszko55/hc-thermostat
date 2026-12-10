@@ -20,7 +20,7 @@ import pytest
 
 from core.matrix import default_timing, source_defaults
 from core.model import HcConfig, Reason
-from sim import HOUSES, Run, light_house, radiator_house, slab_house
+from sim import HOUSES, Run, slab_house
 
 SYSTEM = {"radiator": ("radiator_single", "onoff_boiler"), "slab": ("floor_single", "onoff_boiler"),
           "light": ("fan_coil", "heat_pump")}

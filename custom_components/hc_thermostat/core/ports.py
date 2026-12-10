@@ -1,4 +1,4 @@
-"""0.78.0: what a body of HC provides to the decision core.
+"""what a body of HC provides to the decision core.
 
 The Home Assistant integration and the standalone service each implement these; the core never imports either.
 Only `StateView` is used by the core itself today (see `inputs.py`); the rest describe the contract the standalone

@@ -4,14 +4,14 @@ from __future__ import annotations
 
 from homeassistant.components.binary_sensor import BinarySensorDeviceClass, BinarySensorEntity
 
-from .core.drives import drive  # 0.104.0 (M2b)
+from .core.drives import drive  # M2b
 from .const import CONF_ROLE
 from .entity import HcEntity
 from .room_groups import RoomBinaryGroup, groups_of, remove_old_groups
 
 
 async def async_setup_entry(hass, entry, async_add_entities) -> None:
-    if entry.data.get(CONF_ROLE) == "lite":  # 0.79.2
+    if entry.data.get(CONF_ROLE) == "lite":
         from .lite import async_setup_binary_sensor
         await async_setup_binary_sensor(hass, entry, async_add_entities)
         return
@@ -22,20 +22,20 @@ async def async_setup_entry(hass, entry, async_add_entities) -> None:
     if entry.data.get(CONF_ROLE) == "central":
         async_add_entities([HcCentralBoiler(c), HcCentralPump(c)])
         return
-    if entry.data.get(CONF_ROLE) == "circuit":  # 0.54.0
+    if entry.data.get(CONF_ROLE) == "circuit":
         async_add_entities([HcCircuitDemand(c)])
         return
-    if entry.data.get(CONF_ROLE) == "hp_coord":  # 0.55.0
+    if entry.data.get(CONF_ROLE) == "hp_coord":
         async_add_entities([HcHpEnable(c), HcHpHeatDemand(c), HcHpSummer(c), HcHpExercise(c), HcHpWriteProblem(c),
                             *([HcSafetyStop(c)] if getattr(c, "safety", None) is not None else [])])
         return
-    entities = [HcFault(c)] if not drive(c.cfg.control).switches else [HcDemand(c), HcFault(c)]  # 0.81.0: trv – no demand
+    entities = [HcFault(c)] if not drive(c.cfg.control).switches else [HcDemand(c), HcFault(c)]  # trv – no demand
     if getattr(c, "safety", None) is not None:
-        entities.append(HcSafetyStop(c))  # 0.77.0
-    # 0.48.0: a measurement with a limit (pressure, fuel, a fault code, a radiator…) gets the problem sensor too
+        entities.append(HcSafetyStop(c))
+    # a measurement with a limit (pressure, fuel, a fault code, a radiator…) gets the problem sensor too
     if (drive(c.cfg.control).own_demand and c.conf.get("heat_source") != "external_heat") or c.measure_keys():
         entities.append(HcBoilerProblem(c))
-    # 0.46.0: a room with two or more presence sources / window contacts gets its group
+    # a room with two or more presence sources / window contacts gets its group
     groups = [RoomBinaryGroup(c, s, k) for s, k in groups_of(c, ("presence", "window"))]
     remove_old_groups(hass, entry, "binary_sensor", {g.unique_id for g in groups})
     async_add_entities(entities + groups)
@@ -53,7 +53,7 @@ class HcDemand(HcEntity, BinarySensorEntity):
 
     @property
     def extra_state_attributes(self) -> dict:
-        """0.92.1 (audit HC-104 / 105): what this is – HC's decision, not the burner. In shadow mode it says what HC
+        """audit HC-104 / 105: what this is – HC's decision, not the burner. In shadow mode it says what HC
         would switch (nothing is written); `actual_heating` is the heat source's own feedback when there is one."""
         c = self.coordinator
         try:
@@ -72,17 +72,17 @@ class HcFault(HcEntity, BinarySensorEntity):
 
     @property
     def is_on(self) -> bool:
-        # 0.23.0: also a missing, silent or unbelievable sensor (indoor, outdoor, flame)
+        # also a missing, silent or unbelievable sensor (indoor, outdoor, flame)
         return self.coordinator.data.fault or bool(self.coordinator.sensor_problems)
 
     @property
     def extra_state_attributes(self) -> dict:
         since = getattr(self.coordinator, "degraded_since", None)
         out = {"heating_fault": self.coordinator.data.fault, "sensors": dict(self.coordinator.sensor_problems),
-               "degraded_since": since.isoformat() if since else None}  # 0.51.1
+               "degraded_since": since.isoformat() if since else None}
         drift = getattr(self.coordinator, "drift", None)
         if drift is not None and drift.state != "unwatched":
-            out["thermometer_check"] = drift.attributes()  # 0.112.1: the witness thermometers – state, offsets
+            out["thermometer_check"] = drift.attributes()  # the witness thermometers – state, offsets
         return out
 
 
@@ -135,7 +135,7 @@ class HcCentralPump(HcEntity, BinarySensorEntity):
 
 
 class HcCircuitDemand(HcEntity, BinarySensorEntity):
-    """Mixing circuit (0.54.0): a lasting demand – a zone asked for heat within the hold time (not one TPI pulse)."""
+    """Mixing circuit: a lasting demand – a zone asked for heat within the hold time (not one TPI pulse)."""
 
     _attr_device_class = BinarySensorDeviceClass.HEAT
 
@@ -154,7 +154,7 @@ class HcCircuitDemand(HcEntity, BinarySensorEntity):
 
 
 class HcHpEnable(HcEntity, BinarySensorEntity):
-    """Heat pump coordination (0.55.0, shadow): the ON/OFF HC would ask of the unit – a request, not a sign that it runs."""
+    """Heat pump coordination (shadow): the ON/OFF HC would ask of the unit – a request, not a sign that it runs."""
 
     _attr_icon = "mdi:power"
 
@@ -173,7 +173,7 @@ class HcHpEnable(HcEntity, BinarySensorEntity):
 
 
 class HcHpHeatDemand(HcEntity, BinarySensorEntity):
-    """Heat pump coordination (0.55.0): heat should be made now (for the circuits or the tank)."""
+    """Heat pump coordination: heat should be made now (for the circuits or the tank)."""
 
     _attr_device_class = BinarySensorDeviceClass.HEAT
 
@@ -191,7 +191,7 @@ class HcHpHeatDemand(HcEntity, BinarySensorEntity):
 
 
 class HcHpSummer(HcEntity, BinarySensorEntity):
-    """Heat pump coordination (0.57.0): automatic summer mode – the house has not asked for heat for a long time."""
+    """Heat pump coordination: automatic summer mode – the house has not asked for heat for a long time."""
 
     _attr_icon = "mdi:weather-sunny"
 
@@ -212,7 +212,7 @@ class HcHpSummer(HcEntity, BinarySensorEntity):
 
 
 class HcHpExercise(HcEntity, BinarySensorEntity):
-    """Heat pump coordination (0.57.0): pump / valve exercise due (summer mode, weekly) – the PLC runs it."""
+    """Heat pump coordination: pump / valve exercise due (summer mode, weekly) – the PLC runs it."""
 
     _attr_icon = "mdi:cog-refresh"
 
@@ -231,7 +231,7 @@ class HcHpExercise(HcEntity, BinarySensorEntity):
 
 
 class HcHpWriteProblem(HcEntity, BinarySensorEntity):
-    """0.73.0: the heat pump does not take what HC asks for. With the supervised restore on: every restore failed;
+    """the heat pump does not take what HC asks for. With the supervised restore on: every restore failed;
     with it off: a conflict or a value the device did not accept (HC stopped writing it)."""
 
     _attr_device_class = BinarySensorDeviceClass.PROBLEM
@@ -245,7 +245,7 @@ class HcHpWriteProblem(HcEntity, BinarySensorEntity):
 
     @staticmethod
     def _bad(o) -> bool:
-        # 0.92.1 (audit HC-154 / 155): a write that raised – a normal one ("error") or the life-safety stop's ("safety"
+        # audit HC-154 / 155: a write that raised – a normal one ("error") or the life-safety stop's ("safety"
         # with an error) – is a write problem whatever the restore setting
         if o.status == "error" or (o.status == "safety" and getattr(o, "error", None)):
             return True
@@ -263,13 +263,13 @@ class HcHpWriteProblem(HcEntity, BinarySensorEntity):
                                            "value": o.read()[0], "asked": o.guard.failed_want if o.guard.failed else o.guard.last_value}
                             for o in self._outs()},
                 "restore_min": round(self.coordinator.out_target.guard.restore_after_s / 60) or None,
-                # 0.73.0: warning – a difference, a restore under way; error – every restore failed
+                # warning – a difference, a restore under way; error – every restore failed
                 "level": "error" if self.is_on else "warning" if any(
                     o.status in ("conflict", "not_accepted", "restore") or o.guard.restore_count for o in self._outs()) else "ok"}
 
 
 class HcSafetyStop(HcEntity, BinarySensorEntity):
-    """0.77.0: the life-safety stop holds (shared by every instance that watches safety inputs)."""
+    """the life-safety stop holds (shared by every instance that watches safety inputs)."""
 
     _attr_device_class = BinarySensorDeviceClass.SAFETY
     _attr_icon = "mdi:fire-alert"

@@ -1,4 +1,4 @@
-"""0.88.0: what a save changes, in plain words – before the save, and when going back to an earlier setting.
+"""what a save changes, in plain words – before the save, and when going back to an earlier setting.
 
 `changes(before, after)` compares the effective settings (`{**data, **options}`) key by key; the operating mode
 (live / shadow) is left out on purpose: going live has its own confirmation, and restoring never makes an instance
@@ -101,7 +101,7 @@ def lines(before: Mapping[str, Any], after: Mapping[str, Any], language: str = "
         if any(word in key for word in SECRET) or fmt(a, language, names) == w["changed"] or fmt(b, language, names) == w["changed"]:
             out.append(f"{label}: {w['changed']}")
         elif key.endswith("_s") and all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in (a, b)):
-            unit = "perc" if language == "hu" else "min"  # 0.89.0: seconds read as minutes
+            unit = "perc" if language == "hu" else "min"  # seconds read as minutes
             out.append(f"{label}: {fmt(float(a) / 60, language)} → {fmt(float(b) / 60, language)} {unit}")
         else:
             out.append(f"{label}: {fmt(a, language, names)} → {fmt(b, language, names)}")

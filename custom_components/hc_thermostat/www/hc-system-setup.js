@@ -1,9 +1,9 @@
-// hc-system-setup.js — 0.61.0: the "Buffer system" path of the HC setup panel. The real system is described once
+// hc-system-setup.js — the "Buffer system" path of the HC setup panel. The real system is described once
 // (tank, heat pump on its coil, wood, the radiator / floor mixing circuits, the rooms and the circuits each room is
 // on); the backend (hc_thermostat/wizard/system) then creates every HC instance it needs, linked, in shadow mode.
 // Mounted by hc-wizard-panel.js into a div of its own shadow root (it uses the panel's styles).
 
-const { esc } = await import(new URL(`./hc-common.js${new URL(import.meta.url).search}`, import.meta.url).href);  // 0.106.0: shared (hc-common.js)
+const { esc } = await import(new URL(`./hc-common.js${new URL(import.meta.url).search}`, import.meta.url).href);  // shared (hc-common.js)
 export const SYS_TXT = {
   hu: {
     title: "Pufferes rendszer", hint: "Puffertartály, keverőkörök, hőszivattyú a csőkígyón, fatüzelés – a rendszert egyszer kell leírni, a szükséges HC-példányokat (helyiségzónák, puffer, keverőkörök, hőszivattyú-koordináció) a HC hozza létre és köti össze. Mind árnyék módban indul: számol, nem kapcsol és nem ír.",
@@ -22,7 +22,7 @@ export const SYS_TXT = {
       wood_signal: "Fatüzelés jele", wood_temp: "Fatüzelésű kazán hőmérője", wood_on_above: "Aktív, ha legalább (°C)", wood_off_below: "Inaktív, ha legfeljebb (°C)", wood_confirm_s: "Ennyi ideig tartson (s)",
       rad_output: "Radiátoros kör: a PLC célértéke (number, nem kötelező)", floor_output: "Padlófűtési kör: a PLC célértéke (number, nem kötelező)",
       name: "Név", indoor: "Hőmérő", actuator: "Zónaszelep / helyiségi relé" },
-    // 0.94.0: an existing system opened again
+    // an existing system opened again
     editTitle: "Pufferes rendszer módosítása", editHint: "A meglévő rendszer leírása, kitöltve. Amit itt átírsz, a puffer, a keverőkörök és a hőszivattyú-koordináció beállításába kerül; új helyiség vagy kör új példányként jön létre (árnyék módban). Semmi nem törlődik: a kivett helyiség csak kikerül a rendszerből, a példánya megmarad.",
     keepExisting: "meglévő – a példányt a saját lapján lehet törölni", prefixNew: "(csak az új példányok nevéhez)",
     save: "Mentés", saving: "Mentés…", saved: "Elmentve.", sumNew: "Új példány", sumUpd: "Meglévő példányok (csak az átírt beállítás kerül át)", sumOut: "Kikerül a rendszerből (a példány megmarad)",
@@ -199,7 +199,7 @@ export class SystemSetup {
     on("sys_back", "click", () => { if (s.step === 0) { this.p._sysMode = false; re(); } else { s.step -= 1; re(); } });
     on("sys_next", "click", () => { s.step += 1; re(); });
     on("sys_again", "click", () => { this.s = emptySystem(); re(); });
-    on("sys_home_back", "click", async () => {  // 0.94.0: after an edit, back to the home's page with fresh data
+    on("sys_home_back", "click", async () => {  // after an edit, back to the home's page with fresh data
       this.p._sysMode = false; this.p._sys = null;
       try { this.p._start = await hass.callWS({ type: "hc_thermostat/wizard/start" }); } catch (e) { /* the old list stays */ }
       this.p._status = {}; this.p._statusAsked = false; re();

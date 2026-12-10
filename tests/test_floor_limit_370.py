@@ -8,7 +8,7 @@ import pytest
 
 from core.floor import FLOOR_LIMITS, floor_limit, temper_offset
 from core.emitter_profiles import floor_limit_from, floor_limit_of, temper_offset_of  # 0.104.0 (M2c)
-from core.matrix import default_timing, floor_system, source_defaults
+from core.matrix import default_timing, source_defaults
 from core.model import HcConfig, Inputs, Reading, Reason
 from core.supervisor import Supervisor
 

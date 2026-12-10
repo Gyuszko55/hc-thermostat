@@ -1,4 +1,4 @@
-"""0.87.0: "Why is (isn't) it heating?" for Assist – the plain summary (core/summary.py, core/summary_roles.py) spoken.
+""""Why is (isn't) it heating?" for Assist – the plain summary (core/summary.py, core/summary_roles.py) spoken.
 
 The intent `HcWhyHeating` has a description, so an LLM conversation agent (Assist API) gets it as a tool on its own;
 for the built-in agent a few sentences in custom_sentences/<language>/ point at it (README). One optional slot,
@@ -111,7 +111,7 @@ def answer(hass, query: str | None, language: str) -> str:
     return _speech(discreet(" ".join(parts), lang), lang)
 
 
-# 0.90.2 (review): a voice answer may be heard by anyone near a speaker – it does not say whether anybody is home
+# review: a voice answer may be heard by anyone near a speaker – it does not say whether anybody is home
 DISCREET = {
     "hu": [(", mert senki sincs otthon.", ": csökkentett cél."), (", mert szabadságon vagytok.", ": csökkentett cél."),
            ("senki sincs a helyiségben, ezért csökkentve", "csökkentve"), ("senki sincs otthon", "csökkentett cél"),

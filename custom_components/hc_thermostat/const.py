@@ -1,34 +1,34 @@
 """Constants of HC Thermostat (Heat Conductor Thermostat)."""
 
 DOMAIN = "hc_thermostat"
-PANEL_URL = "hc-wizard"  # the older setup page (0.108.0: here, so the settings need not import the designer)
-SYSTEM_MODEL_KEY = f"{DOMAIN}_system_model"  # 0.103.0 (M1): hass.data -> system_ha.async_model (the system model)
+PANEL_URL = "hc-wizard"  # the older setup page (here, so the settings need not import the designer)
+SYSTEM_MODEL_KEY = f"{DOMAIN}_system_model"  # M1: hass.data -> system_ha.async_model (the system model)
 PLATFORMS = ["binary_sensor", "button", "climate", "sensor", "switch"]
 CENTRAL_PLATFORMS = ["binary_sensor", "sensor"]
-CIRCUIT_PLATFORMS = ["binary_sensor", "sensor", "switch"]  # 0.56.0: the writing-paused switch
-LITE_PLATFORMS = ["binary_sensor", "climate", "sensor"]  # 0.79.2: HC Lite – the device heats, HA manages
+CIRCUIT_PLATFORMS = ["binary_sensor", "sensor", "switch"]  # the writing-paused switch
+LITE_PLATFORMS = ["binary_sensor", "climate", "sensor"]  # HC Lite – the device heats, HA manages
 CONF_LITE_URL = "lite_url"  # the script's endpoint, http://<ip>/script/<id>/lite
 CONF_LITE_TOKEN = "lite_token"
 CONF_LITE_PASSWORD = "lite_password"  # the Shelly's own password (digest auth), optional
-CONF_LITE_PRESENCE = "lite_presence"  # 0.82.0: presence → away for 12 h / home
-CONF_LITE_CALENDAR = "lite_calendar"  # 0.82.0: "vacation" / "home" events
-CONF_LITE_WINDOWS = "lite_windows"  # 0.82.0: windows → frost while open
-HP_COORD_PLATFORMS = ["binary_sensor", "button", "number", "sensor", "switch"]  # 0.55.0: the offset is a number; 0.77.0 button
+CONF_LITE_PRESENCE = "lite_presence"  # presence → away for 12 h / home
+CONF_LITE_CALENDAR = "lite_calendar"  # "vacation" / "home" events
+CONF_LITE_WINDOWS = "lite_windows"  # windows → frost while open
+HP_COORD_PLATFORMS = ["binary_sensor", "button", "number", "sensor", "switch"]  # the offset is a number; 0.77.0 button
 
 CONF_HEAT_SOURCE = "heat_source"
 CONF_SYSTEM = "system"
 CONF_CONTROL = "control"
 CONF_MODE = "mode"
 CONF_INDOOR = "indoor_entity"
-CONF_INDOOR_CHECK = "indoor_check_entities"  # 0.112.0: witness thermometers of the reading (warnings only)
+CONF_INDOOR_CHECK = "indoor_check_entities"  # witness thermometers of the reading (warnings only)
 CONF_OUTDOOR = "outdoor_entity"
 CONF_ACTUATOR = "actuator_entity"
-CONF_KEEP_ALIVE_SCRIPT = "keep_alive_script"  # 0.41.0: a script run at every keep-alive of an on relay (device watchdog)
-CONF_GUARD_URL = "guard_url"  # 0.76.0: the local guard's lease endpoint (http://<ip>/script/<id>/hc)
-CONF_GUARD_TOKEN = "guard_token"  # 0.76.0: shared token (the guard's KVS hc_guard_token); required since 0.78.2
-CONF_GUARD_PASSWORD = "guard_password"  # 0.78.2: the guard device's own password (Shelly digest auth, user admin)
-CONF_GUARD_PUSH = "guard_push_url"  # 0.76.0: optional push URL the guard posts to when it takes over (ntfy topic)
-CONF_SAFETY = "safety_entities"  # 0.77.0: life-safety inputs (the wired chain's auxiliary contact, detectors); on = alarm
+CONF_KEEP_ALIVE_SCRIPT = "keep_alive_script"  # a script run at every keep-alive of an on relay (device watchdog)
+CONF_GUARD_URL = "guard_url"  # the local guard's lease endpoint (http://<ip>/script/<id>/hc)
+CONF_GUARD_TOKEN = "guard_token"  # shared token (the guard's KVS hc_guard_token); required since 0.78.2
+CONF_GUARD_PASSWORD = "guard_password"  # the guard device's own password (Shelly digest auth, user admin)
+CONF_GUARD_PUSH = "guard_push_url"  # optional push URL the guard posts to when it takes over (ntfy topic)
+CONF_SAFETY = "safety_entities"  # life-safety inputs (the wired chain's auxiliary contact, detectors); on = alarm
 CONF_EXTERNAL = "external_climate"
 CONF_REFERENCE = "reference_entity"
 CONF_WINDOWS = "window_entities"
@@ -36,8 +36,8 @@ CONF_PRESENCE = "presence_entities"
 CONF_CONFIRM = "confirm"
 CONF_HEAT_ENERGY = "heat_energy_entity"
 CONF_ENERGY_FACTOR = "energy_factor"
-CONF_HEAT_FUEL = "heat_fuel"  # 0.49.0: the fuel the energy factor is worked out from (core/fuel.py)
-CONF_HEAT_EFFICIENCY = "heat_efficiency"  # 0.49.0: % – the burner's efficiency
+CONF_HEAT_FUEL = "heat_fuel"  # the fuel the energy factor is worked out from (core/fuel.py)
+CONF_HEAT_EFFICIENCY = "heat_efficiency"  # % – the burner's efficiency
 CONF_EXTRA_HEAT = "extra_heat_entity"
 CONF_EXTRA_FACTOR = "extra_factor"
 CONF_ZONE_TEMP = "zone_temp_entity"
@@ -58,43 +58,43 @@ CONF_FLOW = "flow_setpoint_entity"  # heating curve (EXPERIMENTAL): where the fl
 CONF_HEAT_ENABLE = "heat_enable_entity"
 # Several zones (stage 3): the role of an instance; a central boiler reads its zone thermostats
 CONF_ROLE = "role"
-ROLES = ["standalone", "zone", "central", "buffer", "circuit", "hp_coord", "lite"]  # 0.79.2: lite = HC Lite (Shelly)
+ROLES = ["standalone", "zone", "central", "buffer", "circuit", "hp_coord", "lite"]  # lite = HC Lite (Shelly)
 CONF_BUFFER_TOP = "buffer_top_entity"  # buffer tank: temperature at the top (required)
 CONF_BUFFER_BOTTOM = "buffer_bottom_entity"  # buffer tank: temperature at the bottom (optional)
-CONF_BUFFER_UPPER = "buffer_upper_entity"  # 0.54.0: temperature in the upper middle (optional)
-CONF_BUFFER_LOWER = "buffer_lower_entity"  # 0.54.0: temperature in the lower middle (optional)
-CONF_BUFFER_CHARGE = "buffer_charge_entity"  # 0.54.0: an existing charge percentage, taken over unchanged (optional)
-CONF_HP_BUFFER = "hp_buffer"  # 0.55.0: heat pump coordination -> the buffer instance (entry id) it charges
-CONF_HP_RUNNING = "hp_running_entity"  # 0.55.0: whether the heat pump runs now (binary / climate / power W)
-CONF_WOOD = "wood_entity"  # 0.55.0: a wood boiler signal (on while it fires)
-CONF_WOOD_TEMP = "wood_temp_entity"  # 0.61.0: the wood boiler's thermometer (wood told by two thresholds)
-CONF_DHW_PUMP = "dhw_pump_entity"  # 0.63.0: buffer: the hot water tank's charging pump (display only)
-CONF_DHW_TEMP = "dhw_temp_entity"  # 0.63.0: buffer: the hot water tank's thermometer (display only)
-CONF_DHW_HEATER = "dhw_heater_entity"  # 0.63.0: buffer: the hot water tank's electric heater (PV / grid; display only)
-CONF_CIRCUIT_PUMP = "circuit_pump_entity"  # 0.63.0: mixing circuit: its pump runs (PLC; display only)
-CONF_CIRCUIT_FLOW = "circuit_flow_entity"  # 0.63.0: mixing circuit: its measured flow temperature (display only)
-CONF_CIRCUIT_OUTPUT = "circuit_output_entity"  # 0.56.0: where the circuit's flow target is written (PLC number)
-CONF_HP_SWITCH = "hp_switch_entity"  # 0.56.0: the heat pump's ON/OFF (switch / input_boolean / climate)
-CONF_HP_TARGET_OUT = "hp_target_entity"  # 0.56.0: the heat pump's flow target (number / input_number / climate)
-CONF_HP_DEMAND_OUT = "hp_demand_entity"  # 0.56.0: an optional heat demand signal (switch / input_boolean)
-CONF_HP_SUMMER_OUT = "hp_summer_entity"  # 0.57.0: the summer mode signal for a PLC (switch / input_boolean)
-CONF_HP_EXERCISE_OUT = "hp_exercise_entity"  # 0.57.0: the "exercise due" signal for a PLC
-CONF_HP_TARGET_ROUND = "hp_target_round"  # 0.64.0: the written flow target: device step / up to 0.5 / up to 1 °C
-CONF_HP_WATER_TEMP = "hp_water_temp_entity"  # 0.64.0: the heat pump's measured water temperature (the chart only)
-# 0.75.0: the heat pump's water-side heat meter (all three needed) and an optional electric power sensor for the COP
+CONF_BUFFER_UPPER = "buffer_upper_entity"  # temperature in the upper middle (optional)
+CONF_BUFFER_LOWER = "buffer_lower_entity"  # temperature in the lower middle (optional)
+CONF_BUFFER_CHARGE = "buffer_charge_entity"  # an existing charge percentage, taken over unchanged (optional)
+CONF_HP_BUFFER = "hp_buffer"  # heat pump coordination -> the buffer instance (entry id) it charges
+CONF_HP_RUNNING = "hp_running_entity"  # whether the heat pump runs now (binary / climate / power W)
+CONF_WOOD = "wood_entity"  # a wood boiler signal (on while it fires)
+CONF_WOOD_TEMP = "wood_temp_entity"  # the wood boiler's thermometer (wood told by two thresholds)
+CONF_DHW_PUMP = "dhw_pump_entity"  # buffer: the hot water tank's charging pump (display only)
+CONF_DHW_TEMP = "dhw_temp_entity"  # buffer: the hot water tank's thermometer (display only)
+CONF_DHW_HEATER = "dhw_heater_entity"  # buffer: the hot water tank's electric heater (PV / grid; display only)
+CONF_CIRCUIT_PUMP = "circuit_pump_entity"  # mixing circuit: its pump runs (PLC; display only)
+CONF_CIRCUIT_FLOW = "circuit_flow_entity"  # mixing circuit: its measured flow temperature (display only)
+CONF_CIRCUIT_OUTPUT = "circuit_output_entity"  # where the circuit's flow target is written (PLC number)
+CONF_HP_SWITCH = "hp_switch_entity"  # the heat pump's ON/OFF (switch / input_boolean / climate)
+CONF_HP_TARGET_OUT = "hp_target_entity"  # the heat pump's flow target (number / input_number / climate)
+CONF_HP_DEMAND_OUT = "hp_demand_entity"  # an optional heat demand signal (switch / input_boolean)
+CONF_HP_SUMMER_OUT = "hp_summer_entity"  # the summer mode signal for a PLC (switch / input_boolean)
+CONF_HP_EXERCISE_OUT = "hp_exercise_entity"  # the "exercise due" signal for a PLC
+CONF_HP_TARGET_ROUND = "hp_target_round"  # the written flow target: device step / up to 0.5 / up to 1 °C
+CONF_HP_WATER_TEMP = "hp_water_temp_entity"  # the heat pump's measured water temperature (the chart only)
+# the heat pump's water-side heat meter (all three needed) and an optional electric power sensor for the COP
 CONF_HM_OUT = "hp_flow_out_temp_entity"  # water flow (outlet) temperature, °C
 CONF_HM_IN = "hp_flow_in_temp_entity"  # water return (inlet) temperature, °C
 CONF_HM_FLOW = "hp_water_flow_entity"  # water flow, l/min
 CONF_HP_POWER = "hp_power_entity"  # electric power, W / kW (when the "runs" signal is not a power reading)
-CONF_HP_ENERGY = "hp_energy_entity"  # 0.90.0: optional electricity counter (kWh) for the period COP / SPF
+CONF_HP_ENERGY = "hp_energy_entity"  # optional electricity counter (kWh) for the period COP / SPF
 CONF_HM_COMPRESSOR = "hm_compressor_entity"  # optional compressor frequency (Hz), preferred over watts for heat production
-CONF_WRITE_KEEPALIVE = "write_keepalive_s"  # 0.56.0: re-send an unchanged value this often (0 = off)
-CONF_WRITE_RESTORE = "write_restore_min"  # 0.73.0: write a lasting conflict again after this many minutes (0 = off)
-CONF_WRITE_RESTORE_TRIES = "write_restore_tries"  # 0.73.0: at most this many restores, then a problem
-CONF_WRITE_CONFIRM = "write_confirm_s"  # 0.56.1: wait this long for the device to confirm a write (slow cloud devices)
+CONF_WRITE_KEEPALIVE = "write_keepalive_s"  # re-send an unchanged value this often (0 = off)
+CONF_WRITE_RESTORE = "write_restore_min"  # write a lasting conflict again after this many minutes (0 = off)
+CONF_WRITE_RESTORE_TRIES = "write_restore_tries"  # at most this many restores, then a problem
+CONF_WRITE_CONFIRM = "write_confirm_s"  # wait this long for the device to confirm a write (slow cloud devices)
 WRITE_CONFIRM_DEFAULT = 60
-CONF_TRIAL_HOURS = "trial_hours"  # 0.56.0: a supervised trial writes this long, then back to shadow
-CONF_CIRCUIT_BUFFER = "circuit_buffer"  # 0.54.0: mixing circuit -> the buffer instance (entry id) it draws from
+CONF_TRIAL_HOURS = "trial_hours"  # a supervised trial writes this long, then back to shadow
+CONF_CIRCUIT_BUFFER = "circuit_buffer"  # mixing circuit -> the buffer instance (entry id) it draws from
 CONF_ZONES = "zone_entities"
 CONF_ASSIST = "assist_climate"  # air conditioner: the house HC whose cost advice and door it follows
 CONF_ROOMS = "room_sensors"  # single zone: thermometers of the other rooms (advice only)
@@ -102,7 +102,7 @@ CONF_ROOM_TOL = "room_tolerance"
 CONF_ROOM_TRVS = "room_trvs"  # single zone: TRV heads (climate) of the other rooms; they get the house target
 CONF_TRV_OFFSETS = "trv_offsets"  # TRV room -> offset to the house target (°C), set per room in the options
 CONF_ROOM_TRV_DEMAND = "room_trv_demand"  # a TRV room far below its target may ask for short burns
-CONF_TRV_SENSORS = "trv_sensors"  # 0.42.0: TRV head -> the thermometer its calibration follows (absent head: its own sensor)
+CONF_TRV_SENSORS = "trv_sensors"  # TRV head -> the thermometer its calibration follows (absent head: its own sensor)
 TRV_HEAD = "head"  # the choice "the head's own thermometer" in the options and the wizard
 EVENT_ROOM_ADVICE = "hc_thermostat_room_advice"
 CONF_PUMP = "pump_entity"  # central boiler: optional circulation pump relay (runs on after the boiler)
@@ -120,10 +120,10 @@ CONF_COIL = "coil_temp_entity"  # fan coil: coil / supply water temperature (opt
 CONF_RETURN = "return_temp_entity"  # district heating: return water temperature (optional)
 CONF_HP_DHW = "hp_dhw_entity"  # heat pump: on while it makes hot water (optional; a 3-way valve or a mode)
 CONF_TARGET_SOURCE = "target_source_entity"  # a wall thermostat / number whose setpoint this instance takes over
-CONF_DEMAND = "demand_entity"  # a wired (dry-contact) wall thermostat: its contact is the room's demand (0.38.0)
-CONF_HOME_NAME = "home_name"  # 0.46.0: the home's name (the HC info house drawing)
-CONF_HOUSE_LINK = "house_link"  # 0.53.0: which house the HC info panel draws this instance in (auto | own | entry id)
-# 0.48.0: measurements (core/measures.py) – optional, information only
+CONF_DEMAND = "demand_entity"  # a wired (dry-contact) wall thermostat: its contact is the room's demand
+CONF_HOME_NAME = "home_name"  # the home's name (the HC info house drawing)
+CONF_HOUSE_LINK = "house_link"  # which house the HC info panel draws this instance in (auto | own | entry id)
+# measurements (core/measures.py) – optional, information only
 CONF_PRESSURE = "pressure_entity"  # water pressure (bar)
 CONF_FLOW_TEMP = "flow_temp_entity"  # real flow temperature
 CONF_MODULATION = "modulation_entity"  # modulation / compressor %
@@ -140,9 +140,9 @@ MODE_ACTIVE = "active"
 PRESETS = ["auto", "comfort", "home", "sleep", "eco", "away", "vacation", "boost"]
 TIMED_PRESETS = ["comfort", "home", "sleep", "eco", "away", "vacation"]  # presets with a target and an end
 EXPIRY = ["revoke", "next_change", "home", "hours"]
-CONF_RATING_OUTDOOR = "rating_outdoor_entity"  # 0.51.2: the outdoor sensor whose year the energy rating uses
-# 0.52.0: the values of a presence / heat pump mode source that mean home, vacation, busy (besides the built-in words)
+CONF_RATING_OUTDOOR = "rating_outdoor_entity"  # the outdoor sensor whose year the energy rating uses
+# the values of a presence / heat pump mode source that mean home, vacation, busy (besides the built-in words)
 CONF_PRESENCE_HOME = "presence_home_states"
 CONF_PRESENCE_VACATION = "presence_vacation_states"
 CONF_HP_BUSY = "hp_busy_states"
-CONF_GAS_VALUE = "gas_heating_value"  # 0.52.0: kWh/m³ of the natural gas (lower heating value)
+CONF_GAS_VALUE = "gas_heating_value"  # kWh/m³ of the natural gas (lower heating value)

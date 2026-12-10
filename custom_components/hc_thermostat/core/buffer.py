@@ -1,4 +1,4 @@
-"""Buffer tank (0.33.0): a heat source (pellet boiler, heat pump, solid fuel, an electric element) charges a tank;
+"""Buffer tank: a heat source (pellet boiler, heat pump, solid fuel, an electric element) charges a tank;
 the heating circuits draw from it through their own HC zones.
 
 The buffer instance switches the source by the tank temperatures:
@@ -10,9 +10,9 @@ The buffer instance switches the source by the tank temperatures:
   are its worst enemy), and a new charge waits `buffer_min_off_s` (20 min) after the last one;
 - frost: a tank top at or below `buffer_frost` (8 °C) charges whatever the zones say;
 - no top reading: no charge (the tank could be full) – reported as "no_sensor". A reading older than
-  `buffer_sensor_max_age_s` (1 hour) is no reading: a sensor that died keeps its last value (0.39.3);
+  `buffer_sensor_max_age_s` (1 hour) is no reading: a sensor that died keeps its last value;
 - a charge longer than `buffer_max_charge_s` (6 hours, 0 = no limit) is stopped as "max_charge" and waits the
-  pause: a tank that does not fill in that time has a stuck sensor, a dead source or a wrong setting (0.39.3).
+  pause: a tank that does not fill in that time has a stuck sensor, a dead source or a wrong setting.
 """
 
 from __future__ import annotations
@@ -66,7 +66,7 @@ class BufferCharger:
     def step(self, now: datetime, top: float | None, bottom: float | None, asking: tuple = (),
              zones_given: bool = False) -> BufferDecision:
         cfg = self.cfg
-        # 0.92.1 (audit HC-118): a clock set back – a switch time in the future would hold a charge past its maximum
+        # audit HC-118: a clock set back – a switch time in the future would hold a charge past its maximum
         # or keep a needed charge waiting; as the other controllers, it is rebased (an off waits its pause again)
         self.last_change = rebase(now, self.last_change, self.output, 0.0)
         since = (now - self.last_change).total_seconds() if self.last_change else None
@@ -90,7 +90,7 @@ class BufferCharger:
         if self.output:
             return done("charging")  # until full
         if top > cfg.buffer_on:
-            # 0.92.1 (audit HC-170): a timed-out charge keeps its pause even when the top reads warm meanwhile – the
+            # audit HC-170: a timed-out charge keeps its pause even when the top reads warm meanwhile – the
             # pause is what the timeout asked for (frost too waits it out)
             if not (self.timed_out and since is not None and since < cfg.buffer_min_off_s):
                 self.timed_out = False
@@ -112,7 +112,7 @@ class BufferCharger:
     def restore(self, data: dict) -> None:
         self.output = bool(data.get("output", False))
         self.timed_out = bool(data.get("timed_out", False))
-        try:  # 0.92.1 (audit HC-176): a damaged time starts from a clean state, it does not stop the setup
+        try:  # audit HC-176: a damaged time starts from a clean state, it does not stop the setup
             self.last_change = parse_dt(data.get("last_change"))
         except (TypeError, ValueError):
             self.last_change = None

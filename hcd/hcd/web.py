@@ -85,7 +85,7 @@ def _ip(text: str) -> str | None:
 def make_app(status: Callable[[], dict[str, Any]],
              disagreements: Callable[[str | None], list[dict[str, Any]]] | None = None,
              allow: list[str] | None = None) -> web.Application:
-    """allow (0.1.3): when given, only these remote addresses get an answer (the add-on: the Supervisor's ingress
+    """allow: when given, only these remote addresses get an answer (the add-on: the Supervisor's ingress
     proxy, 172.30.32.2) – the page has no login of its own."""
     async def page(_request):
         return web.Response(text=render(status()), content_type="text/html")

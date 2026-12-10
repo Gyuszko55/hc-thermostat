@@ -5,9 +5,9 @@ Boost (after each one, once the peak is known):
 - minutes per degree per band = flame minutes / (peak - temperature at the start), for the safety limit;
 - trim = a small correction from the overshoot left over.
 TPI (from the regulating hours at home):
-- strength (tpi_coef_int), once a day: up when the house stayed below the target (0.69.0: by 0.2 °C, was 0.3) for
+- strength (tpi_coef_int), once a day: up when the house stayed below the target (by 0.2 °C, was 0.3) for
   hours, down on overshoot;
-- holding offset, every hour (0.69.0, was once a day by at most 0.05): a slow integral that removes a steady
+- holding offset, every hour (was once a day by at most 0.05): a slow integral that removes a steady
   shortfall within a day instead of a week; not while the room already gets the whole cycle (catch-up).
 
 Every step is small and bounded; a disturbed boost (window, a jump in the reading, a target change) teaches nothing.
@@ -20,14 +20,14 @@ from datetime import datetime
 
 BANDS = ("cold", "mild", "warm")  # outdoor below 0 °C, 0..10 °C, above 10 °C
 BAND_CENTRE = {"cold": -5.0, "mild": 5.0, "warm": 15.0}  # the reference of a band learned before 0.48.2
-# 0.48.2: within (and across) the bands, every 10 °C warmer outside a boost needs this much less burning and its
+# within (and across) the bands, every 10 °C warmer outside a boost needs this much less burning and its
 # after-heat lifts the house this much more (a house that loses less heat); bounded to 0.7–1.4
 OUTDOOR_SLOPE = 0.2
 
 
-HOUR_S = 3600.0  # 0.69.0: the holding offset's step
+HOUR_S = 3600.0  # the holding offset's step
 OFFSET_STEP_H = 0.02  # at most this much per hour (≈ 0.5 a day), within -0.2 .. 0.3
-UNDER_C = 0.2  # 0.69.0: below the target by more than this counts as under (was 0.3)
+UNDER_C = 0.2  # below the target by more than this counts as under (was 0.3)
 
 
 def band(outdoor: float | None) -> str:
@@ -64,7 +64,7 @@ class Learned:
     boosts: int = 0
     days: int = 0
     last_boost: dict | None = None
-    outdoor_ref: dict = field(default_factory=dict)  # 0.48.2: band -> the outdoor temperature it was learned at
+    outdoor_ref: dict = field(default_factory=dict)  # band -> the outdoor temperature it was learned at
 
 
 def outdoor_factor(outdoor: float | None, ref: float | None) -> float:
@@ -84,7 +84,7 @@ def _num(v, lo: float, hi: float, default):
 
 
 def _valid_learned(lr: Learned) -> Learned:
-    """0.92.0 (audit HC-052): a restored state goes through the same limits as learning (a damaged or hand-edited
+    """audit HC-052: a restored state goes through the same limits as learning (a damaged or hand-edited
     store cannot put a TPI strength of 50 or an after-heat of 99 °C into the regulation)."""
     bands = ("cold", "mild", "warm")
     lr.afterheat = {k: _num(v, 0.2, 2.0, 0.6) for k, v in (lr.afterheat or {}).items() if k in bands} \
@@ -112,7 +112,7 @@ class Learner:
         self._err_s = 0.0  # integral of (target - indoor) over the regulating time
         self._under_s = 0.0  # time spent more than 0.3 °C below the target
         self._over_s = 0.0  # time spent more than 0.2 °C above the target
-        self._h_s = 0.0  # 0.69.0: this hour's regulating seconds (not saturated) and their error integral
+        self._h_s = 0.0  # this hour's regulating seconds (not saturated) and their error integral
         self._h_err = 0.0
 
     # --- what the supervisor uses ------------------------------------------------
@@ -121,7 +121,7 @@ class Learner:
         return bool(self.cfg.learning_enabled)
 
     def _learned_at(self, table: dict, outdoor: float | None) -> tuple[float | None, float | None]:
-        """0.48.2: the value of the outdoor's band, else of the nearest band learned (before: the default), with the
+        """the value of the outdoor's band, else of the nearest band learned (before: the default), with the
         outdoor temperature it was learned at."""
         if not self._on or not table:
             return None, None
@@ -189,7 +189,7 @@ class Learner:
         cfg, key = self.cfg, band(rec.outdoor)
         f = rec.flame_min / (rec.flame_min + cfg.boost_afterheat_ref_min)
         measured_u = max(rec.peak - rec.indoor_stop, 0.0) / f
-        # 0.48.2: the band's value is kept at its reference outdoor temperature – the measurement is brought there.
+        # the band's value is kept at its reference outdoor temperature – the measurement is brought there.
         # A band learned before 0.48.2 has its centre as the reference; a new band takes this boost's outdoor.
         ref = self.learned.outdoor_ref.get(key)
         if ref is None:
@@ -210,7 +210,7 @@ class Learner:
     # --- TPI, once a day ----------------------------------------------------------------
     def regulating(self, now: datetime, dt: float, target: float, indoor: float, saturated: bool = False) -> None:
         """Called for every regulating step at home (not boost, after-heat or window). saturated: the room already has
-        the whole cycle (0.69.0 catch-up) – a bigger offset could not add anything, so the hour does not count."""
+        the whole cycle (catch-up) – a bigger offset could not add anything, so the hour does not count."""
         day = now.date().isoformat()
         if self._day is not None and day != self._day:
             self._finish_day()
@@ -225,7 +225,7 @@ class Learner:
             self._h_err += error * dt
             if self._h_s >= HOUR_S:
                 self._finish_hour()
-            # 0.92.0 (audit HC-053): a saturated room (the whole cycle already) cannot show that a stronger TPI would
+            # audit HC-053: a saturated room (the whole cycle already) cannot show that a stronger TPI would
             # help – its time under the target does not raise the daily strength either
             if error > UNDER_C:
                 self._under_s += dt
@@ -233,7 +233,7 @@ class Learner:
                 self._over_s += dt
 
     def _finish_day(self) -> None:
-        reg, err, under, over = self._reg_s, self._err_s, self._under_s, self._over_s
+        reg, _err, under, over = self._reg_s, self._err_s, self._under_s, self._over_s
         self._reg_s = self._err_s = self._under_s = self._over_s = 0.0
         if not self.cfg.learning_enabled or reg < 4 * 3600:
             return
@@ -245,7 +245,7 @@ class Learner:
         self.learned.days += 1
 
     def _finish_hour(self) -> None:
-        """0.69.0: the holding offset moves every hour by a quarter of what the hour's mean error asks, at most
+        """the holding offset moves every hour by a quarter of what the hour's mean error asks, at most
         OFFSET_STEP_H – a room 0.3 °C short for a day gains about 0.3 instead of 0.05."""
         s, err = self._h_s, self._h_err
         self._h_s = self._h_err = 0.0
@@ -265,7 +265,7 @@ class Learner:
 
     def state(self) -> dict:
         boost = None
-        if self.boost is not None:  # 0.48.2: a restart during the after-heat no longer loses the boost's lesson
+        if self.boost is not None:  # a restart during the after-heat no longer loses the boost's lesson
             boost = {k: (v.isoformat() if isinstance(v, datetime) else v) for k, v in asdict(self.boost).items()}
         return {"learned": asdict(self.learned), "day": self._day, "reg_s": self._reg_s, "err_s": self._err_s,
                 "under_s": self._under_s, "over_s": self._over_s, "h_s": self._h_s, "h_err": self._h_err,

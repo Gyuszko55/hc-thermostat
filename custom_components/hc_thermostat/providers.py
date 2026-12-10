@@ -1,4 +1,4 @@
-"""0.106.0 (M4a) – what one module offers the others through hass.data, so the display does not reach into the
+"""M4a: what one module offers the others through hass.data, so the display does not reach into the
 diagnostics, the settings or the designer (docs/MODULES.md). The owner offers a function at setup; a reader asks for
 it by name and gets None (or its default) while it is not offered – the reader then shows less, it never fails.
 

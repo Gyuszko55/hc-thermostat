@@ -1,14 +1,14 @@
-// hc-system-view.js — 0.103.0 (M1): the "System" view – the system model (core/system.py): per house its heat sources →
+// hc-system-view.js — M1: the "System" view – the system model (core/system.py): per house its heat sources →
 // circuits / zones → rooms → heat emitters, and the notes on what looks incomplete. Mounted by hc-wizard-panel.js into
 // a div of its own shadow root (the panel's styles) and by the HC panel's System tab (hc-views.js).
-// 0.109.0 (M6b): an edit mode – a pencil on what can change (a heat source's kind, a circuit's emitters, who feeds a zone,
+// M6b: an edit mode – a pencil on what can change (a heat source's kind, a circuit's emitters, who feeds a zone,
 // a tank, a room heated / its heating types on the home plan); the edits gather in a list, the preview shows old → new
 // per instance, what blocks it and the drawing after the save, and only then saves (core/system_edit.py, system_ha.py).
 // An instance not in shadow mode is locked (decision A).
-// 0.110.0 (M6c): in edit mode each house offers to add what the drawing misses (a drawn boiler / heat pump / AC, a heated
+// M6c: in edit mode each house offers to add what the drawing misses (a drawn boiler / heat pump / AC, a heated
 // room nobody controls, a circuit without a source) and any other heat source – the setup wizard opens, filled in.
 
-const { esc } = await import(new URL(`./hc-common.js${new URL(import.meta.url).search}`, import.meta.url).href);  // 0.106.0: shared (hc-common.js)
+const { esc } = await import(new URL(`./hc-common.js${new URL(import.meta.url).search}`, import.meta.url).href);  // shared (hc-common.js)
 export const VIEW_TXT = {
   hu: {
     tile: "Rendszer", tile_hint: "A ház fűtésének felépítése: hőtermelők, körök, helyiségek, hőleadók – megtekintés és szerkesztés.",
@@ -326,7 +326,7 @@ export class SystemView {
       <div><h2 style="font-size:15px;margin:4px 0 6px">${esc(T.notes)}</h2>${notes}</div>${on ? this._adds(h) : ""}</div>`;
   }
 
-  // 0.110.0 (M6c): what the house offers to add, and any other heat source – handed to the setup wizard
+  // M6c: what the house offers to add, and any other heat source – handed to the setup wizard
   _adds(h) {
     const T = this.T, circ = Object.fromEntries((h.circuits || []).map((c) => [c.id, c]));
     const offers = ((this.data.offers || {})[h.id] || []).filter((o) => o.offer !== "feed" || !this._lock(o.entry));

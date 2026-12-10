@@ -1,4 +1,4 @@
-"""Storage heater on controlled (off-peak) power (0.31.0).
+"""Storage heater on controlled (off-peak) power.
 
 A storage heater charges its core while the cheap controlled power is on (typically at night) and gives the heat
 off during the day – by itself, or through a fan / damper the HC switches (`discharge_entity`).
@@ -12,7 +12,7 @@ Charging:
 - when: the charge takes fraction × `storage_charge_h` hours and ends at the end of the window (the heat is fresh
   in the morning, less is lost overnight). The fraction is fixed once the charge has started, so the relay does not
   flap when the outdoor average moves;
-- with a power signal (0.39.3): controlled power often comes in blocks, and a block that ends inside a charge timed
+- with a power signal: controlled power often comes in blocks, and a block that ends inside a charge timed
   to the end of the window would be lost. So the hours really charged are counted (relay on while the power is on),
   and the charge is on whenever the power is on inside the window until the hours are full – no waiting for the
   end of the window, the next block may not come.

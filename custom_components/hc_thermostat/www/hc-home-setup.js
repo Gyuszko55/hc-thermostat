@@ -1,4 +1,4 @@
-// hc-home-setup.js — 0.95.0: the home setup of the HC setup panel, three steps and a summary.
+// hc-home-setup.js — the home setup of the HC setup panel, three steps and a summary.
 // 1. areas: every Home Assistant area is heated, unheated (drawn and counted, never controlled) or not part of the home;
 //    an outdoor area may give the outside thermometer; an area another home has is taken.
 // 2. devices: per area the heating-related entities, ticked as suggested, with their role and the reason when one is
@@ -7,24 +7,24 @@
 //    the size: one or more rectangular parts (width × length), the floor area worked out from them; or, when the sizes
 //    are not known, only the floor area (metric or US customary as Home Assistant is set); and from them each room's
 //    share of the home's heat loss.
-// 4. floor plan (0.100.0): the parts as entered, laid out once, then dragged into place; the parts of a room stick
+// 4. floor plan: the parts as entered, laid out once, then dragged into place; the parts of a room stick
 //    together and move together; between two rooms the wall's thickness (one for the home, 12 cm at first).
-// 5. fixtures (0.101.0): doors and windows put on the walls of the plan (they stick to a wall, the room on the other
-//    side – or outside – is found from the plan); 0.102.0: the heat sources – radiators, stoves, the boiler, AC units
+// 5. fixtures: doors and windows put on the walls of the plan (they stick to a wall, the room on the other
+//    side – or outside – is found from the plan); the heat sources – radiators, stoves, the boiler, AC units
 //    indoors and outdoors, a heat pump – and the devices (TRV heads, switches, window sensors), the same markers the
 //    picture shows; an outdoor unit may stand outside the house.
 // The plan is saved with hc_thermostat/home/save; it is information only – no instance controls differently.
 // Mounted by hc-wizard-panel.js (it uses the panel's styles).
 
-// 0.97.0: the floor plan's shared drawing and first layout (loaded with this file's own ?v=)
+// the floor plan's shared drawing and first layout (loaded with this file's own ?v=)
 const FPM = await import(new URL(`./hc-floorplan.js${new URL(import.meta.url).search}`, import.meta.url).href);
-const { esc } = await import(new URL(`./hc-common.js${new URL(import.meta.url).search}`, import.meta.url).href);  // 0.106.0: shared (hc-common.js)
+const { esc } = await import(new URL(`./hc-common.js${new URL(import.meta.url).search}`, import.meta.url).href);  // shared (hc-common.js)
 export const TYPES = ["radiator", "floor", "wall", "fan_coil", "air_conditioner", "electric", "storage_heater", "uncontrolled", "other"];
 const ROLE_SETS = { temperature: ["temperature", "floor_temp", "radiator_temp"], floor_temp: ["temperature", "floor_temp", "radiator_temp"],
   radiator_temp: ["temperature", "floor_temp", "radiator_temp"] };
 const M_PER_FT = 0.3048;
 const DEFAULT_HEIGHT = 2.6;
-const DEFAULT_WALL = 0.12;  // 0.100.0: m between two rooms on the plan
+const DEFAULT_WALL = 0.12;  // m between two rooms on the plan
 const MAX_PARTS = 6;  // = core/home_plan.MAX_RECTS
 const INDOOR = 20;
 
@@ -248,7 +248,7 @@ export class HomeSetup {
           this.dev[d.id] = { on: plan ? saved !== undefined : d.on && !d.taken_by, role: saved || d.role };
         }
         const pr = plan && plan.rooms[a.area];
-        // 0.100.0: "dims" – the size in parts (the floor area worked out); "area" – only a floor area (an older plan
+        // "dims" – the size in parts (the floor area worked out); "area" – only a floor area (an older plan
         // without a drawing, or the sizes are not known)
         const rects = pr && Array.isArray(pr.rects) ? pr.rects.map((q) => q.slice()) : [];
         const mode = rects.length || !(pr && pr.area_m2 > 0) ? "dims" : "area";
@@ -262,10 +262,10 @@ export class HomeSetup {
       const drawn = plan && Object.values(plan.rooms || {}).some((r) => (r.rects || []).length);
       this.wall = plan && Number.isFinite(plan.wall_m) ? plan.wall_m : drawn ? 0 : DEFAULT_WALL;
       this.fp = { sel: null, part: 0, floor: null };
-      // 0.101.0: the doors and windows
+      // the doors and windows
       this.ops = plan && Array.isArray(plan.openings) ? plan.openings.map((o) => ({ ...o })) : [];
       this.eq = { tool: null, sel: null, mk: null, msg: null };
-      // 0.98.0: the picture (fetched when there is one) and its markers
+      // the picture (fetched when there is one) and its markers
       this.pic = null; this.ai = null; this.marks = plan && Array.isArray(plan.markers) ? plan.markers.map((m) => ({ ...m })) : null; this.picMode = "corners";
       if (plan && plan.image) {
         try {
@@ -289,7 +289,7 @@ export class HomeSetup {
         const r = this.rooms[a.area];
         rooms[a.area] = { types: st === "unheated" ? r.types.filter((x) => x === "uncontrolled") : [...r.types] };
         const rr = r.mode === "dims" ? (r.rects || []).filter(placed) : [];
-        if (rr.length) {  // 0.100.0: the parts are the floor plan and the floor area
+        if (rr.length) {  // the parts are the floor plan and the floor area
           rooms[a.area].rects = rr.map((q) => q.map((v) => Math.round(v * 100) / 100));
           rooms[a.area].area_m2 = partsArea(rr);
         } else if (r.area_m2 > 0) rooms[a.area].area_m2 = r.area_m2;
@@ -303,9 +303,9 @@ export class HomeSetup {
       const ops = this._opsOut();
       if (ops.length) out.openings = ops;
     }
-    if (this._hasPlan() && this.pic)  // 0.98.0: a new picture goes as data; a kept one only with its corners
+    if (this._hasPlan() && this.pic)  // a new picture goes as data; a kept one only with its corners
       out.image = { corners: this.pic.corners, w: this.pic.w, h: this.pic.h, ...(this.pic.saved ? {} : { data: this.pic.url }) };
-    if (this._hasPlan() && this.marks) {  // 0.102.0: the markers (heat sources, devices) belong to the plan, picture or not
+    if (this._hasPlan() && this.marks) {  // the markers (heat sources, devices) belong to the plan, picture or not
       const r2 = (v) => Math.round(v * 100) / 100;
       out.markers = this.marks.filter((m) => m.on !== false).map((m) => ({ id: m.id, x: r2(m.x), y: r2(m.y), ...(m.entity ? { entity: m.entity } : {}), ...(m.w ? { w: r2(m.w) } : {}) }));
     }
@@ -489,7 +489,7 @@ export class HomeSetup {
     const units = this.scan?.units || "metric";
     root.querySelectorAll("[data-area]").forEach((b) => b.addEventListener("change", () => { this.rooms[b.dataset.area].area_m2 = fromShown(b.value, "area", units); re(); }));
     root.querySelectorAll("[data-height]").forEach((b) => b.addEventListener("change", () => { this.rooms[b.dataset.height].height_m = fromShown(b.value, "len", units); re(); }));
-    // 0.100.0: the parts' sizes (a part keeps its place on the plan); the floor area follows them
+    // the parts' sizes (a part keeps its place on the plan); the floor area follows them
     const size = (b, i) => {
       const r = this.rooms[b.dataset[i === 2 ? "pw" : "pd"]], q = r.rects[+b.dataset.j], v = fromShown(b.value, "len", units);
       q[i] = v == null ? null : Math.max(0.3, v);
@@ -511,7 +511,7 @@ export class HomeSetup {
     if (this.step === 5) this._mountPic(root);
   }
 
-  // ---------- 0.98.0: step 5 – the house's picture: four corners, then the markers ----------
+  // ---------- step 5 – the house's picture: four corners, then the markers ----------
   _picRooms() {
     return this._fpRooms().filter((r) => r.rects.length).map((r) => ({ key: r.key, name: r.name, state: r.state, rects: r.rects, temp: null, wired: true }));
   }
@@ -519,10 +519,10 @@ export class HomeSetup {
     const P = this.T.pic, out = [];
     for (const a of this._inHome()) {
       const r = this.rooms[a.area];
-      if (r.mode !== "dims" || !(r.rects || []).some(placed)) continue;  // 0.100.0: only a room on the plan
+      if (r.mode !== "dims" || !(r.rects || []).some(placed)) continue;  // only a room on the plan
       if (r.types.includes("radiator")) out.push({ id: `rad:${a.area}:1`, area: a.area, ic: "R", title: `${P.radiator} – ${a.name}` });
       if (r.types.includes("uncontrolled")) out.push({ id: `stove:${a.area}`, area: a.area, ic: "C", title: `${P.stove} – ${a.name}` });
-      // 0.102.0: the heat sources put down in the fixtures step (more radiators, a second stove)
+      // the heat sources put down in the fixtures step (more radiators, a second stove)
       for (const m of this.marks || []) {
         const { kind, room } = FPM.itemKind(m.id);
         if (room === a.area && (kind === "rad" || kind === "stove") && !out.some((c) => c.id === m.id)) out.push({ id: m.id, area: a.area, ic: kind === "rad" ? "R" : "C", title: `${kind === "rad" ? P.radiator : P.stove} – ${a.name}` });
@@ -545,7 +545,7 @@ export class HomeSetup {
     for (const c of cat) (byArea[c.area] = byArea[c.area] || []).push(c);
     const out = [];
     for (const [area, cs] of Object.entries(byArea)) {
-      if (!this.rooms[area]) continue;  // 0.102.0: one with no room is already placed
+      if (!this.rooms[area]) continue;  // one with no room is already placed
       const rs = this.rooms[area].rects.filter(placed), q = rs.reduce((a, b) => (b[2] * b[3] > a[2] * a[3] ? b : a));
       cs.forEach((c, i) => out.push({ id: c.id, x: q[0] + q[2] * (i + 1) / (cs.length + 1), y: q[1] + Math.min(0.5, q[3] / 3), on: true }));
     }
@@ -568,7 +568,7 @@ export class HomeSetup {
       <p class="muted small">${esc(cm ? P.corners : `${P.marks} ${P.legend}`)}</p>
       <div class="piccv" id="piccv"></div>${list}`;
   }
-  // ---------- 0.99.0: the picture made by the AI Task from the plan (a button press, at most a few a day) ----------
+  // ---------- the picture made by the AI Task from the plan (a button press, at most a few a day) ----------
   _htmlAi(P) {
     const a = this.ai;
     if (!a) return "";
@@ -694,7 +694,7 @@ export class HomeSetup {
     draw();
   }
 
-  // ---------- 0.97.0: step 4 – the floor plan editor (rectangles in metres, per Home Assistant floor) ----------
+  // ---------- step 4 – the floor plan editor (rectangles in metres, per Home Assistant floor) ----------
   _fpRooms() {
     // rects: the parts on the plan (the same arrays as in this.rooms, so a drag changes them there)
     return this._inHome().map((a) => { const r = this.rooms[a.area]; return { key: a.area, name: a.name, floor: a.floor || "", state: this.states[a.area],
@@ -805,7 +805,7 @@ export class HomeSetup {
       // a drag moves the part with the parts of its room it fits together with; the corner handle sizes one part
       const group = size ? [r.rects[j]] : FPM.joined(r.rects, j).map((i) => r.rects[i]);
       this.fp.sel = r.key; this.fp.part = j;
-      // 0.101.0: when the whole room moves, its doors and windows go with it
+      // when the whole room moves, its doors and windows go with it
       const ops = !size && group.length === r.rects.length ? (this.ops || []).filter((o) => o.room === r.key).map((o) => ({ o, x: o.x, y: o.y })) : [];
       drag = { r, q: r.rects[j], size, p: pt(e), q0: r.rects[j].slice(), group, q0s: group.map((q) => q.slice()), list: others(r.key, group), ops };
       cv.setPointerCapture?.(e.pointerId);
@@ -842,7 +842,7 @@ export class HomeSetup {
     draw();
   }
 
-  // ---------- 0.101.0: step 5 – fixtures: the doors and windows on the walls ----------
+  // ---------- step 5 – fixtures: the doors and windows on the walls ----------
   /** The openings as saved: of a room on the plan, on a wall, with the room on the other side found from the plan. */
   _opsOut() {
     const rooms = this._fpRooms().filter((r) => r.rects.length), keys = new Set(rooms.map((r) => r.key)), r2 = (v) => Math.round(v * 100) / 100;

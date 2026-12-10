@@ -12,16 +12,16 @@ from .entity import HcEntity
 
 async def async_setup_entry(hass, entry, async_add_entities) -> None:
     c = entry.runtime_data
-    # 0.92.1 (audit HC-129): the acknowledgement also stays while the shared latch holds, even when this instance's
+    # audit HC-129: the acknowledgement also stays while the shared latch holds, even when this instance's
     # safety inputs were taken out meanwhile – a held stop must always have a button to let it go
     hub = hass.data.get(f"{DOMAIN}_safety")
     ack = getattr(c, "safety", None) is not None or bool(hub is not None and hub.latch.tripped)
-    if entry.data.get("role") == "hp_coord":  # 0.77.0: only the life-safety acknowledgement there
+    if entry.data.get("role") == "hp_coord":  # only the life-safety acknowledgement there
         async_add_entities([HcSafetyAck(c)] if ack else [])
         return
-    extra = [HcAiReportNow(c)] if getattr(c, "ai", None) is not None and c.ai.ai_entity else []  # 0.71.0
+    extra = [HcAiReportNow(c)] if getattr(c, "ai", None) is not None and c.ai.ai_entity else []
     if ack:
-        extra.append(HcSafetyAck(c))  # 0.77.0
+        extra.append(HcSafetyAck(c))
     async_add_entities([HcResetLearning(c), HcResetHouse(c), *extra])
 
 
@@ -39,7 +39,7 @@ class HcResetLearning(HcEntity, ButtonEntity):
 
 
 class HcResetHouse(HcEntity, ButtonEntity):
-    """0.50.0: the house changed (insulation, new windows): the loss factor, the free heat and the time constant are
+    """the house changed (insulation, new windows): the loss factor, the free heat and the time constant are
     learned again from today. The values given by hand stay the starting point."""
 
     _attr_entity_category = EntityCategory.CONFIG
@@ -57,7 +57,7 @@ class HcResetHouse(HcEntity, ButtonEntity):
 
 
 class HcAiReportNow(HcEntity, ButtonEntity):
-    """0.71.0: make the house's AI analysis of yesterday now."""
+    """make the house's AI analysis of yesterday now."""
 
     _attr_icon = "mdi:robot-outline"
 
@@ -65,14 +65,14 @@ class HcAiReportNow(HcEntity, ButtonEntity):
         super().__init__(coordinator, "ai_report_now")
 
     async def async_press(self) -> None:
-        # 0.78.2: rate limited – the refusal is a HomeAssistantError (0.106.0: raised as it is, the same message)
+        # rate limited – the refusal is a HomeAssistantError (raised as it is, the same message)
         await self.coordinator.ai.async_run(manual=True)
         self.coordinator.async_update_listeners()
 
 
 
 class HcSafetyAck(HcEntity, ButtonEntity):
-    """0.77.0: acknowledge the life-safety stop – only with every safety input clear (and read) again."""
+    """acknowledge the life-safety stop – only with every safety input clear (and read) again."""
 
     _attr_icon = "mdi:shield-check-outline"
 
@@ -81,7 +81,7 @@ class HcSafetyAck(HcEntity, ButtonEntity):
 
     async def async_press(self) -> None:
         user = getattr(getattr(self, "_context", None), "user_id", None) if hasattr(self, "_context") else None
-        hub = self.coordinator.safety or self.hass.data.get(f"{DOMAIN}_safety")  # 0.92.1: the shared one too
+        hub = self.coordinator.safety or self.hass.data.get(f"{DOMAIN}_safety")  # the shared one too
         if hub is None or not hub.acknowledge(user or "button"):
             from homeassistant.exceptions import HomeAssistantError
             raise HomeAssistantError("A safety input is still in alarm or cannot be read – the stop holds")

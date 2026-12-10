@@ -1,4 +1,4 @@
-"""0.78.2 (security review M5): the minimum-time gates against a wall clock that jumps back.
+"""security review M5: the minimum-time gates against a wall clock that jumps back.
 
 A clock set back (NTP correcting a fake-hwclock boot, a restored backup, a hand change) puts a remembered switch time
 in the future: the elapsed time goes negative, `since < min_on` holds a running relay ON until the clock has caught up
@@ -28,7 +28,7 @@ def age_s(now: datetime, reported: datetime) -> float:
 
 
 def parse_dt(value) -> datetime | None:
-    """0.92.1 (audit HC-195 / 196): a stored time read back – None for a missing, broken or non-text one (the timer it
+    """audit HC-195 / 196: a stored time read back – None for a missing, broken or non-text one (the timer it
     belongs to starts again), and a time without a zone taken as UTC (HA's own times have one: a naive one would make
     every later comparison raise)."""
     if not isinstance(value, str) or not value:

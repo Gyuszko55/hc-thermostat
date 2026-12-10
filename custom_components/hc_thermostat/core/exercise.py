@@ -40,7 +40,7 @@ class ValveExercise:
         # 12 hours slack: last week's run ended a few minutes after this week's start time.
         limit = timedelta(days=float(self.cfg.exercise_idle_days)) - timedelta(hours=12)
         if self.last_open is not None and self.last_open > at + timedelta(days=1):
-            self.last_open = None  # 0.92.1 (audit HC-197): a time from the future (the clock went back) is not believed
+            self.last_open = None  # audit HC-197: a time from the future (the clock went back) is not believed
         return self.last_open is None or at - self.last_open >= limit
 
     def _due(self, now: datetime) -> bool:
@@ -84,7 +84,7 @@ class ValveExercise:
 
 
 class PumpExercise:
-    """Weekly pump exercise of a central boiler (0.39.0): a circulation pump that stands still all summer can seize.
+    """Weekly pump exercise of a central boiler: a circulation pump that stands still all summer can seize.
 
     The pump runs alone for `central_pump_exercise_s` seconds (0 = off) on `central_pump_exercise_weekday` from
     `central_pump_exercise_time` (or later that day, once allowed), when it has not run for
@@ -116,7 +116,7 @@ class PumpExercise:
     def _idle(self, at: datetime) -> bool:
         limit = timedelta(days=float(self.cfg.central_pump_exercise_idle_days)) - timedelta(hours=12)  # as the valves
         if self.last_run is not None and self.last_run > at + timedelta(days=1):
-            self.last_run = None  # 0.92.1 (audit HC-197)
+            self.last_run = None  # audit HC-197
         return self.last_run is None or at - self.last_run >= limit
 
     def _start_at(self, day) -> datetime:

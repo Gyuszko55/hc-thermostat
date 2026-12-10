@@ -1,4 +1,4 @@
-"""0.52.0: which state of a source means what – the built-in words plus the values chosen in the settings.
+"""which state of a source means what – the built-in words plus the values chosen in the settings.
 
 Before 0.52.0 a household presence source (an input_select, a sensor) counted as home only on "home" / "on" /
 "otthon" and as on vacation only on "vacation" / "szabadság"; every other value was silently "away". An
@@ -64,7 +64,7 @@ def busy(state: str | None, extra: Iterable | str | None = None) -> bool:
 
 def indoor_floor(plaus_min: float, frost_temp: float) -> float:
     """The lowest believable room temperature: never above the frost target minus 2 °C, so a cold but real room
-    is believed and the frost protection can start (0.52.0)."""
+    is believed and the frost protection can start."""
     return min(float(plaus_min), float(frost_temp) - 2.0)
 
 

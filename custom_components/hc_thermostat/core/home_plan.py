@@ -1,4 +1,4 @@
-"""0.95.0 – the home plan: what the home is, before anything is controlled.
+"""the home plan: what the home is, before anything is controlled.
 
 The home setup (HC setup panel, "Home: areas, devices, rooms") describes a home in three steps:
 
@@ -38,25 +38,25 @@ DEFAULT_HEIGHT = 2.6
 MAX_AREAS = 200
 MAX_DEVICES = 1000
 MAX_NAME = 100
-# 0.97.0: the floor plan – per room up to MAX_RECTS rectangles [x, y, width, depth] in metres on its floor
+# the floor plan – per room up to MAX_RECTS rectangles [x, y, width, depth] in metres on its floor
 MAX_RECTS = 6
 PLAN_MAX_M = 200.0
 RECT_MIN_M = 0.3
-WALL_LIMITS = (0.0, 0.6)  # 0.100.0: m between two rooms on the plan (one for the home)
-# 0.101.0: doors and windows on the plan's walls
+WALL_LIMITS = (0.0, 0.6)  # m between two rooms on the plan (one for the home)
+# doors and windows on the plan's walls
 OPENING_KINDS = ("door", "window")
 MAX_OPENINGS = 120
 OPENING_W = (0.3, 6.0)
 OPENING_H = (0.3, 4.0)
 SILL_LIMITS = (0.0, 3.0)
-# 0.98.0: the home's picture – its four corners (the plan's back-left, back-right, front-right, front-left) as
+# the home's picture – its four corners (the plan's back-left, back-right, front-right, front-left) as
 # fractions of the picture, and the markers on it in plan metres
 MAX_MARKERS = 120
 IMAGE_KINDS = ("webp", "png", "jpeg")
 MARKER_ID = re.compile(r"^(dev:[a-z_]+\.[a-z0-9_]+|rad:[A-Za-z0-9_\-]{1,100}:\d{1,2}|stove:[A-Za-z0-9_\-]{1,100}(:\d{1,2})?"
-                       r"|(boiler|acin|acout|hp):\d{1,2})$")  # 0.102.0: + boiler, AC indoor / outdoor unit, heat pump
+                       r"|(boiler|acin|acout|hp):\d{1,2})$")  # + boiler, AC indoor / outdoor unit, heat pump
 MARKER_ENTITY = re.compile(r"^[a-z_]+\.[a-z0-9_]+$")
-MARKER_MARGIN_M = 10.0  # 0.102.0: an outdoor unit may stand outside the house (behind or left of it: negative)
+MARKER_MARGIN_M = 10.0  # an outdoor unit may stand outside the house (behind or left of it: negative)
 RAD_LEN = (0.2, 5.0)  # m, a radiator's length
 
 # --- role suggestions -----------------------------------------------------------------------------------------------
@@ -256,7 +256,7 @@ def parse_plan(raw) -> dict:
 
 
 def parse_image(raw) -> dict | None:
-    """0.98.0: the picture's file and its four corners (fractions of its width / height, a little outside allowed)."""
+    """the picture's file and its four corners (fractions of its width / height, a little outside allowed)."""
     if not isinstance(raw, dict):
         return None
     f = raw.get("file")
@@ -278,8 +278,8 @@ def parse_image(raw) -> dict | None:
 
 
 def parse_markers(raw) -> list[dict]:
-    """0.98.0: the markers on the picture: {id, x, y} in plan metres (a device, a radiator of a room, a stove);
-    0.102.0: also a boiler, an AC unit indoors / outdoors, a heat pump – with the entity whose state it shows and a
+    """the markers on the picture: {id, x, y} in plan metres (a device, a radiator of a room, a stove);
+    also a boiler, an AC unit indoors / outdoors, a heat pump – with the entity whose state it shows and a
     radiator's length; an outdoor unit may be outside the house (up to MARKER_MARGIN_M before 0)."""
     out, seen = [], set()
     for m in raw if isinstance(raw, list) else []:
@@ -292,7 +292,7 @@ def parse_markers(raw) -> list[dict]:
         seen.add(m["id"])
         item = {"id": m["id"], "x": round(x, 2), "y": round(y, 2)}
         if isinstance(m.get("entity"), str) and MARKER_ENTITY.match(m["entity"]) and not m["id"].startswith("dev:"):
-            item["entity"] = m["entity"]  # 0.102.0: the HA entity whose state the marker shows
+            item["entity"] = m["entity"]  # the HA entity whose state the marker shows
         if m["id"].startswith("rad:") and (w := _float(m.get("w"))) is not None and RAD_LEN[0] <= w <= RAD_LEN[1]:
             item["w"] = round(w, 2)
         out.append(item)
@@ -302,7 +302,7 @@ def parse_markers(raw) -> list[dict]:
 
 
 def parse_openings(raw, rooms: set) -> list[dict]:
-    """0.101.0: the doors and windows: {kind, room, to (a room or None: outdoors), ori "h"/"v", dir ±1, x, y, w, h, sill
+    """the doors and windows: {kind, room, to (a room or None: outdoors), ori "h"/"v", dir ±1, x, y, w, h, sill
     (a window's)} in plan metres; one of a room not in the plan is left out."""
     out = []
     for o in raw if isinstance(raw, list) else []:
@@ -326,15 +326,17 @@ def parse_openings(raw, rooms: set) -> list[dict]:
 
 
 def opening_words(openings: list[dict], rects: dict, words: dict) -> dict:
-    """0.101.0: per room, its doors and windows in words for the picture's text: where a window is on the room (back,
+    """per room, its doors and windows in words for the picture's text: where a window is on the room (back,
     front, left, right wall) and where a door leads (no names: the room words of the plan)."""
     out = {}
     for o in openings or []:
         rs = rects.get(o["room"])
         if not rs:
             continue
-        x0 = min(q[0] for q in rs); x1 = max(q[0] + q[2] for q in rs)
-        y0 = min(q[1] for q in rs); y1 = max(q[1] + q[3] for q in rs)
+        x0 = min(q[0] for q in rs)
+        x1 = max(q[0] + q[2] for q in rs)
+        y0 = min(q[1] for q in rs)
+        y1 = max(q[1] + q[3] for q in rs)
         if o["ori"] == "h":
             side = "back" if abs(o["y"] - y0) <= abs(o["y"] - y1) else "front"
         else:
@@ -350,7 +352,7 @@ def opening_words(openings: list[dict], rects: dict, words: dict) -> dict:
 
 
 def parse_rects(raw) -> list[list[float]]:
-    """0.97.0: a room's rectangles, cleaned: [x, y, width, depth] in metres, on the plan (0–200 m), at least 0.3 m."""
+    """a room's rectangles, cleaned: [x, y, width, depth] in metres, on the plan (0–200 m), at least 0.3 m."""
     out = []
     for q in raw if isinstance(raw, list) else []:
         if not (isinstance(q, (list, tuple)) and len(q) == 4):
@@ -372,7 +374,7 @@ def rect_area(rects) -> float:
 
 
 def step_samples(points, start: float, step_s: float, n: int) -> list:
-    """0.97.0: a reading held until the next one, read at start + i * step_s (i < n). points: [(timestamp, value)]
+    """a reading held until the next one, read at start + i * step_s (i < n). points: [(timestamp, value)]
     in time order; None before the first one."""
     out, j, last = [], 0, None
     pts = sorted(p for p in points if p[1] is not None)
@@ -412,7 +414,7 @@ def problems(plan: dict) -> list[str]:
     return out
 
 
-# --- 0.99.0: the house's picture made by the AI Task (Gemini) -----------------------------------------------------
+# --- the house's picture made by the AI Task (Gemini) -----------------------------------------------------
 # What goes out: the dollhouse drawing the panel makes from the plan (walls only) and this text. Room words come from
 # a fixed list – an area named after a person ("Anna's room") is just "room"; no names, devices or readings.
 AI_STYLES = (
@@ -474,8 +476,10 @@ def image_prompt(rooms: list[dict], style: int = 0, note: str = "", with_drawing
     D = max((q[1] + q[3] for r in rooms for q in r["rects"]), default=0.0)
     lines = []
     for r in sorted(rooms, key=lambda r: (min(q[0] for q in r["rects"]), min(q[1] for q in r["rects"]))):
-        x0 = min(q[0] for q in r["rects"]); x1 = max(q[0] + q[2] for q in r["rects"])
-        y0 = min(q[1] for q in r["rects"]); y1 = max(q[1] + q[3] for q in r["rects"])
+        x0 = min(q[0] for q in r["rects"])
+        x1 = max(q[0] + q[2] for q in r["rects"])
+        y0 = min(q[1] for q in r["rects"])
+        y1 = max(q[1] + q[3] for q in r["rects"])
         size = " + ".join(f"{q[2]:g} x {q[3]:g} m" for q in r["rects"])
         where = ", ".join(w for w in (_where(x0, x1, W, ("left", "right"), "in the middle"),
                                       _where(y0, y1, D, ("back", "front"), "", "")) if w)

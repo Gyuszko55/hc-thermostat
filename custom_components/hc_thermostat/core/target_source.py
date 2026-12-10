@@ -21,7 +21,7 @@ class WriteLog:
         self._modes: dict[str, tuple[str, datetime]] = {}
 
     def note_mode(self, entity: str, mode: str, now: datetime) -> None:
-        """An hvac mode an HC instance wrote (0.42.0: a managed thermostat switched off by HC is not "by hand")."""
+        """An hvac mode an HC instance wrote (a managed thermostat switched off by HC is not "by hand")."""
         self._modes[entity] = (str(mode), now)
 
     def recent_mode(self, entity: str, mode: str, now: datetime, within_s: float = 120.0, consume: bool = False) -> bool:
@@ -36,7 +36,7 @@ class WriteLog:
         self._last[entity] = (float(value), now)
 
     def take_back(self, entity: str, previous: tuple | None, mode: bool = False) -> None:
-        """0.92.1 (audit HC-106): a write that failed is not HC's – its note goes back to what was there before (noted
+        """audit HC-106: a write that failed is not HC's – its note goes back to what was there before (noted
         before the call, so the change the call causes is never taken for someone else's)."""
         store = self._modes if mode else self._last
         if previous is None:
@@ -81,7 +81,7 @@ class TargetFollower:
 
 
 class ModeWatch:
-    """0.42.0: the managed thermostat's hvac mode. Switched off by someone else (not an HC write) means "leave it
+    """the managed thermostat's hvac mode. Switched off by someone else (not an HC write) means "leave it
     off" until someone switches it on again; HC's own switching never changes that."""
 
     _GONE = (None, "unknown", "unavailable")

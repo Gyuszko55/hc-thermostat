@@ -1,4 +1,4 @@
-"""0.71.0 – AI analysis of a house's heating: yesterday's numbers worked out by HC from the recorder
+"""AI analysis of a house's heating: yesterday's numbers worked out by HC from the recorder
 (core/day_report.py), explained by the user's own AI Task entity (`ai_task_entity`) with observations and things to
 do. It only advises: nothing is changed by it.
 
@@ -24,7 +24,7 @@ from .const import (CONF_BOILER_POWER, CONF_BOILER_PRICE, CONF_BOILER_PRICE_MANU
                     CONF_HEAT_ENERGY, CONF_HEAT_SOURCE, CONF_MODE, CONF_OTHER_PRICE, CONF_OTHER_PRICE_MANUAL,
                     CONF_OUTDOOR, CONF_ROLE, CONF_SYSTEM, DOMAIN, MODE_ACTIVE, MODE_SHADOW)
 from .core import day_report as dr
-from .recorder_read import history as _history, series as _series  # 0.108.0 (M6a): an input adapter now
+from .recorder_read import history as _history, series as _series  # M6a: an input adapter now
 
 _LOGGER = logging.getLogger(__name__)
 CONF_AI_TASK = "ai_task_entity"
@@ -61,10 +61,10 @@ def day_bounds(now: datetime) -> tuple[datetime, datetime]:
 def house_entries(hass, host_id: str) -> list:
     """The host instance first, then the members of its house (loaded ones only).
 
-    0.78.5: when the host controls (active mode), only the members that control too are analysed – a shadow member
+    when the host controls (active mode), only the members that control too are analysed – a shadow member
     (evaluation, a simulation) only computes and is not the live heating. With a shadow host (the house is still
     being evaluated) every member stays in."""
-    from .providers import ask  # 0.106.0: offered by the designer (system_ha.py), not imported from the display
+    from .providers import ask  # offered by the designer (system_ha.py), not imported from the display
     fn = ask(hass, "house_links")
     link = (fn(hass) if fn is not None else {}).get(host_id)
     ids = [host_id] + ([m for m in link.members if m != host_id] if link is not None and link.host == host_id else [])
@@ -83,7 +83,7 @@ def _mode(entry) -> str:
 
 
 def _own_issue(issue_id: str, included: set[str], all_ids: set[str]) -> bool:
-    """0.78.5: an open HC issue belongs to the report when it is one of the analysed instances' own (its entry id is
+    """an open HC issue belongs to the report when it is one of the analysed instances' own (its entry id is
     in the issue id) or house-wide (no instance's entry id in it, e.g. the life-safety stop)."""
     owners = {i for i in all_ids if i in issue_id}
     return not owners or bool(owners & included)
@@ -224,13 +224,13 @@ async def ask_ai(hass, ai_entity: str, facts: dict, lang: str) -> dict:
             "observations": dr.parse_lines(data.get("observations")), "todos": dr.parse_lines(data.get("todos"))}
 
 
-MANUAL_COOLDOWN_S = 900.0  # 0.78.2 (security review): a manual run at most every 15 minutes ...
+MANUAL_COOLDOWN_S = 900.0  # security review: a manual run at most every 15 minutes ...
 MANUAL_PER_DAY = 6  # ... and at most this many a day – each one is a (paid) AI Task call and a day of history
 
 
 class AiLimited(HomeAssistantError):
-    """0.78.2: a manual run refused by the rate limit; the message says when the next one may come.
-    0.106.0: a HomeAssistantError marked `rate_limited`, so the display (button, info panel) need not import it."""
+    """a manual run refused by the rate limit; the message says when the next one may come.
+    a HomeAssistantError marked `rate_limited`, so the display (button, info panel) need not import it."""
 
     rate_limited = True
 
@@ -243,7 +243,7 @@ class AiReporter:
         self.report: dict | None = None
         self.running = False
         self._store = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}.ai_report")
-        self._manual_day = None  # 0.78.2: the day the manual runs are counted for
+        self._manual_day = None  # the day the manual runs are counted for
         self._manual_count = 0
         self._manual_last: datetime | None = None
 
@@ -258,7 +258,7 @@ class AiReporter:
         return {**self.entry.data, **self.entry.options}.get(CONF_AI_TASK) or None
 
     def manual_check(self, now: datetime) -> str | None:
-        """0.78.2: None when a manual run may go now, else why not (the button / the panel show it). The morning's
+        """None when a manual run may go now, else why not (the button / the panel show it). The morning's
         scheduled report is not counted."""
         hu = str(getattr(self.hass.config, "language", "") or "").startswith("hu")
         if self._manual_day != now.date():
@@ -276,7 +276,7 @@ class AiReporter:
         return None
 
     async def async_run(self, now: datetime | None = None, manual: bool = False) -> dict:
-        """manual (0.78.2): the button or the panel – rate limited (MANUAL_COOLDOWN_S, MANUAL_PER_DAY); raises AiLimited."""
+        """manual: the button or the panel – rate limited (MANUAL_COOLDOWN_S, MANUAL_PER_DAY); raises AiLimited."""
         if self.running:
             return self.report or {}
         now = now or dt_util.now()

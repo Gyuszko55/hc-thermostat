@@ -1,4 +1,4 @@
-"""0.43.0 – the rooms of one boiler: "one room, one thermometer (or a group), none or several TRV heads, one boiler".
+"""the rooms of one boiler: "one room, one thermometer (or a group), none or several TRV heads, one boiler".
 
 System level: the host instance (one boiler) is driven by the *leading room* (a room without a regulating TRV: its
 thermometer is the house thermometer, `indoor_entity`). The house target is the host's schedule / presets / household
@@ -20,10 +20,10 @@ Room level (every other room):
   for a while after a start a "nobody here" does not start the absence clock;
 - a manual target or preset set on the room's climate holds until the room's automatic target changes (schedule,
   presence, the house target it follows);
-- 0.53.0: a room may be measured only (`heated` False): a room of the house with a thermometer but no heater of this
+- a room may be measured only (`heated` False): a room of the house with a thermometer but no heater of this
   instance (a hall, a store room, a terrace another instance heats). It is drawn in the house with its reading, gets no
   climate of its own, no radiator valve advice, no TRV heads and never asks for heat. The leading room is always heated.
-- 0.46.0: per room window / door contacts. In a TRV room they close the room's own heads only (frost target while
+- per room window / door contacts. In a TRV room they close the room's own heads only (frost target while
   one is open, after the window delay); in the leading room and in a room without a TRV they count as before: the
   boiler's window stop (`general_windows`).
 
@@ -39,7 +39,7 @@ from datetime import datetime, time
 import re
 import statistics
 import unicodedata
-from .week import level_at as week_level_at, parse as parse_week, to_raw  # 0.72.0
+from .week import level_at as week_level_at, parse as parse_week, to_raw
 from .clock import parse_dt
 
 CONF_ROOM_LIST = "rooms"
@@ -102,11 +102,11 @@ class RoomSpec:
     absent_min: float = DEFAULT_ABSENT_MIN
     setback: float = DEFAULT_SETBACK
     demand: bool = False  # a TRV room far below its target may ask the boiler for short burns
-    windows: list[str] = field(default_factory=list)  # 0.46.0: window / door contacts of the room
-    radiators: list[str] = field(default_factory=list)  # 0.48.0: radiator surface thermometers (information)
-    humidity: list[str] = field(default_factory=list)  # 0.48.0: relative humidity sensors (dew point, mould risk)
-    heated: bool = True  # 0.53.0: False = no heater of this instance here, only measured (no climate, no advice)
-    # 0.72.0: an own-schedule room's weekly program (core/week.py, parsed) and its comfort / eco targets
+    windows: list[str] = field(default_factory=list)  # window / door contacts of the room
+    radiators: list[str] = field(default_factory=list)  # radiator surface thermometers (information)
+    humidity: list[str] = field(default_factory=list)  # relative humidity sensors (dew point, mould risk)
+    heated: bool = True  # False = no heater of this instance here, only measured (no climate, no advice)
+    # an own-schedule room's weekly program (core/week.py, parsed) and its comfort / eco targets
     week: tuple | None = None
     target_comfort: float = 22.0
     target_eco: float = 19.0
@@ -171,7 +171,7 @@ def parse_room(raw: dict, taken: set[str] | None = None) -> RoomSpec | None:
         if head in trvs and isinstance(value, str) and (value == HEAD or value.startswith("sensor.")):
             heads[head] = value
     mode = raw.get("mode") if raw.get("mode") in (FOLLOW, OWN) else FOLLOW
-    heated = raw.get("heated") is not False  # 0.53.0: only an explicit False makes a measured-only room
+    heated = raw.get("heated") is not False  # only an explicit False makes a measured-only room
     if not heated:
         trvs, heads = [], {}
     return RoomSpec(
@@ -290,7 +290,7 @@ def rooms_options(rooms: list[dict], leading: str | None, indoor: str | None) ->
             elif s.sensors and indoor not in s.sensors:
                 out["indoor_entity"] = s.sensors[0]
             s.demand = False  # the leading room drives the boiler itself
-            s.heated = True  # 0.53.0: and is always heated
+            s.heated = True  # and is always heated
     out[CONF_ROOM_LIST] = [s.as_dict() for s in specs]
     out[CONF_LEADING] = leading
     out.update(rooms_to_legacy(specs, leading))
@@ -298,12 +298,12 @@ def rooms_options(rooms: list[dict], leading: str | None, indoor: str | None) ->
 
 
 def own_windows(specs: list[RoomSpec], leading: str | None) -> set[str]:
-    """0.46.0: the contacts that close only their own room's heads (a TRV room that is not the leading one)."""
+    """the contacts that close only their own room's heads (a TRV room that is not the leading one)."""
     return {w for s in specs if s.trvs and s.key != leading for w in s.windows}
 
 
 def general_windows(conf_windows, specs: list[RoomSpec], leading: str | None) -> list[str]:
-    """0.46.0: the contacts that stop the boiler: the instance's list and the windows of the leading room and of the
+    """the contacts that stop the boiler: the instance's list and the windows of the leading room and of the
     rooms without a TRV – but not a contact that belongs to a TRV room (that one closes the room's heads only)."""
     mine = own_windows(specs, leading)
     general = [w for s in specs if not (s.trvs and s.key != leading) for w in s.windows]
@@ -404,11 +404,11 @@ class RoomControl:
         self.enabled = True
         self.presence_state = PRESENT
         self._auto_key: tuple | None = None
-        self.window_since: datetime | None = None  # 0.46.0: a window of the room open since
+        self.window_since: datetime | None = None  # a window of the room open since
         self.window_open = False  # open for at least the window delay
 
     def update_window(self, now: datetime, is_open: bool, delay_s: float) -> bool:
-        """0.46.0: a window of the room counts once it has been open for `delay_s`; closed: at once."""
+        """a window of the room counts once it has been open for `delay_s`; closed: at once."""
         if not is_open:
             self.window_since, self.window_open = None, False
         else:
@@ -426,7 +426,7 @@ class RoomControl:
                 base, why = vacation, "household_vacation"
             elif household == "away":
                 base, why = spec.target_away, "household_away"
-            elif spec.week:  # 0.72.0: the weekly program's level
+            elif spec.week:  # the weekly program's level
                 level = week_level_at(spec.week, now)
                 base = {"comfort": spec.target_comfort, "sleep": spec.target_night, "eco": spec.target_eco}.get(level, spec.target_home)
                 why = {"sleep": "night"}.get(level, level)
@@ -449,7 +449,7 @@ class RoomControl:
             self._auto_key = key
         if not self.enabled:
             return RoomTarget(frost, "off", auto, base)
-        if window:  # 0.46.0: a window of the room is open – its heads hold the frost target
+        if window:  # a window of the room is open – its heads hold the frost target
             return RoomTarget(frost, "window", auto, base)
         if manual is not None:
             return RoomTarget(max(frost, manual), "manual", auto, base)

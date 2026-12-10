@@ -1,4 +1,4 @@
-"""0.109.0 (M6b) – editing the system on its drawing: from a list of edits to the settings and home-plan changes they
+"""M6b: editing the system on its drawing: from a list of edits to the settings and home-plan changes they
 mean, with what blocks them and what to look at. Pure: no Home Assistant; system_ha.py reads the settings, shows the
 preview and saves.
 
@@ -88,7 +88,7 @@ def _msg(code: str, **kw) -> dict:
 
 
 def _same(a, b) -> bool:
-    """Equal settings; a list of names in any order is the same list (0.110.1: a list of anything else – the rooms
+    """Equal settings; a list of names in any order is the same list (a list of anything else – the rooms
     are dicts – is compared as it is, never sorted)."""
     if isinstance(a, (list, tuple)) or isinstance(b, (list, tuple)):
         a, b = list(a or []), list(b or [])
@@ -112,7 +112,7 @@ def plan_edits(model: SystemModel, confs: dict[str, dict], zone_entity: dict[str
     house_of = {i.entry_id: h.id for h in model.houses for i in h.instances}
     titles = titles or {i.entry_id: i.title for h in model.houses for i in h.instances}
     who = lambda e: titles.get(e) or e  # noqa: E731
-    touched: dict[str, set[str]] = {}  # entry id -> the settings an edit set (0.110.1: only these are compared)
+    touched: dict[str, set[str]] = {}  # entry id -> the settings an edit set (only these are compared)
 
     def editable(eid: str) -> bool:
         if eid not in work:
@@ -238,7 +238,7 @@ def plan_edits(model: SystemModel, confs: dict[str, dict], zone_entity: dict[str
                 res.blocks.append(_msg("value", who=who(eid), value=str(value)))
                 continue
             if house_of.get(value) is not None and house_of.get(value) != house_of.get(eid):
-                res.blocks.append(_msg("other_house", who=who(value)))  # 0.110.1: a tank of another house
+                res.blocks.append(_msg("other_house", who=who(value)))  # a tank of another house
                 continue
             if value != work[eid].get(key):
                 put(eid, key, value)

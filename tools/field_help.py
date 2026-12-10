@@ -1,4 +1,4 @@
-"""0.85.0: the "when to change it" help of the critical settings – the single source of the three parts (when to
+"""the "when to change it" help of the critical settings – the single source of the three parts (when to
 change it, the recommended range, the risk) that are appended to the fields' descriptions in translations/*.json.
 
 Run `python tools/field_help.py` after editing: it rewrites the descriptions of every listed field in every step and

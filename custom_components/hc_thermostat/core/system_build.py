@@ -1,4 +1,4 @@
-"""0.103.0 (M1) – the system model (core/system.py) built from today's settings and the home plans.
+"""M1: the system model (core/system.py) built from today's settings and the home plans.
 
 Input: one `InstanceIn` per HC instance (what its settings say: role, heat source, hydraulics, rooms, the instances
 it is linked to) and the home plans (core/home_plan.py parse_plan form). The houses are the ones core/house.py finds
@@ -59,7 +59,7 @@ class InstanceIn:
     wood: bool = False  # buffer / hp_coord: a wood boiler signal or thermometer
 
 
- # 0.104.0 (M2c): the heating types a hydraulic system means for its rooms come from the emitter profiles
+ # M2c: the heating types a hydraulic system means for its rooms come from the emitter profiles
 ROOM_UNIT_EMITTER = {"air_conditioner": "air_conditioner", "electric_heater": "electric",
                      "storage_heater": "storage_heater"}
 # home plan markers (core/home_plan.py MARKER_ID) -> the source kinds that answer them

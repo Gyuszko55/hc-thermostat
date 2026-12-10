@@ -1,4 +1,4 @@
-"""0.108.0 (M6a) – reading an entity's past from Home Assistant's recorder, for the AI report (diagnostics) and the
+"""M6a: reading an entity's past from Home Assistant's recorder, for the AI report (diagnostics) and the
 tuning advice (settings) alike – an input adapter, so neither has to reach into the other.
 
 - `history(hass, entity_ids, start, end)`: the states from 6 hours before `start` to `end` (empty when there is no

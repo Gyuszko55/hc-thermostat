@@ -1,4 +1,4 @@
-"""0.103.0 (M1) – the system model's Home Assistant side: the loaded instances' settings, their rooms and the home
+"""M1: the system model's Home Assistant side: the loaded instances' settings, their rooms and the home
 plans in, core/system_build.py's model out. Read only – nothing here changes a setting or an instance.
 
 - `async_model(hass)` – the whole model (core/system.py SystemModel); never raises (an empty model on a failure);
@@ -6,7 +6,7 @@ plans in, core/system_build.py's model out. Read only – nothing here changes a
 - `hass.data[SYSTEM_MODEL_KEY]` – the same coroutine for the other modules (the diagnostics), so they need not import
   this one.
 
-0.109.0 (M6b) – the System tab edits (core/system_edit.py): `hc_thermostat/system/preview` (the edits → old → new per
+M6b: the System tab edits (core/system_edit.py): `hc_thermostat/system/preview` (the edits → old → new per
 instance and per home plan, what blocks them, what to look at, the drawing after the save and a token) and
 `hc_thermostat/system/apply` (the same edits with that token: saved only when nothing changed since the preview and
 no changed instance is heating up or burning; the settings before go to the settings history; the changed instances
@@ -28,8 +28,8 @@ from .const import CONF_CIRCUIT_BUFFER, CONF_HP_BUFFER, CONF_ZONES, DOMAIN, SYST
 from .core.house import Facts, houses
 from .core.system import SystemModel
 from .core.system_build import InstanceIn, RoomIn, build
-from .core import system_edit as se  # 0.109.0 (M6b)
-from .core import system_draft as sd  # 0.110.0 (M6c)
+from .core import system_edit as se  # M6b
+from .core import system_draft as sd  # M6c
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -78,7 +78,7 @@ def instance_in(hass, entry) -> InstanceIn:
         rooms = [RoomIn(key="main", name=entry.title, area=_area(hass, conf.get("indoor_entity")),
                         thermometers=_list(conf.get("indoor_entity")), windows=_list(conf.get("window_entities")))]
         leading = "main"
-    if not rooms and role == "lite":  # 0.103.1: HC Lite reads its thermometer on the Shelly – one room, its own name
+    if not rooms and role == "lite":  # HC Lite reads its thermometer on the Shelly – one room, its own name
         rooms = [RoomIn(key="main", name=entry.title)]
         leading = "main"
     zones = tuple(e for e in (_entry_of_entity(hass, z) for z in _list(conf.get(CONF_ZONES))) if e)
@@ -113,7 +113,7 @@ async def async_model(hass) -> SystemModel:
 
 
 def summary(model: SystemModel, entry_id: str) -> dict | None:
-    """0.103.0: the model of one instance's house without names or entity ids (for the downloadable diagnostics)."""
+    """the model of one instance's house without names or entity ids (for the downloadable diagnostics)."""
     h = model.house_of(entry_id)
     if h is None:
         return None
@@ -132,14 +132,14 @@ def summary(model: SystemModel, entry_id: str) -> dict | None:
 @websocket_api.async_response
 async def ws_system_get(hass: HomeAssistant, connection, msg) -> None:
     model = await async_model(hass)
-    # 0.109.0 (M6b): what the editor offers, and who lists each zone today (the drawing leaves out a tank a zone gets
-    # its heat from through a mixing circuit – the editor must not drop it unasked); 0.110.0 (M6c): what each house
+    # M6b: what the editor offers, and who lists each zone today (the drawing leaves out a tank a zone gets
+    # its heat from through a mixing circuit – the editor must not drop it unasked); M6c: what each house
     # offers to add
     connection.send_result(msg["id"], model.as_dict() | {"choices": choices(), "feeders": feeders(hass),
                                                          "offers": await async_offers(hass, model)})
 
 
-# --- 0.106.0 (M4a): which instances make one house – moved here from info.py (the display) ---------------------------
+# --- M4a: which instances make one house – moved here from info.py (the display) ---------------------------
 def _loaded(hass) -> list:
     # an HC Lite instance (a Shelly script heats) has no HC decision data – the panels leave it out
     return [e for e in hass.config_entries.async_entries(DOMAIN) if getattr(e, "runtime_data", None) is not None
@@ -189,7 +189,7 @@ def house_links(hass) -> dict:
         return {}
 
 
-# --- 0.109.0 (M6b): editing on the drawing ----------------------------------------------------------------------------
+# --- M6b: editing on the drawing ----------------------------------------------------------------------------
 _EDITS = vol.All([dict], vol.Length(max=50))
 BUSY = ("boost", "afterheat")
 
@@ -295,7 +295,7 @@ async def ws_system_apply(hass: HomeAssistant, connection, msg) -> None:
     if busy:
         connection.send_error(msg["id"], "busy", ", ".join(busy))
         return
-    for pid, plan in res.plans.items():  # 0.110.1: every check before the first write – no half-saved edit
+    for pid, plan in res.plans.items():  # every check before the first write – no half-saved edit
         try:
             await async_check_plan(hass, pid, plan)
         except (KeyError, ValueError) as err:
@@ -318,7 +318,7 @@ async def ws_system_apply(hass: HomeAssistant, connection, msg) -> None:
     connection.send_result(msg["id"], {"saved": saved, "plans": list(res.plans)})
 
 
-# --- 0.110.0 (M6c): a new instance from the drawing ------------------------------------------------------------------
+# --- M6c: a new instance from the drawing ------------------------------------------------------------------
 async def async_offers(hass, model: SystemModel) -> dict[str, list[dict]]:
     try:
         from .home_ha import async_homes
@@ -365,9 +365,9 @@ async def ws_system_draft(hass: HomeAssistant, connection, msg) -> None:
 def async_setup_system_model(hass: HomeAssistant) -> None:
     """Register the websocket command and offer the model to the other modules (once per start)."""
     websocket_api.async_register_command(hass, ws_system_get)
-    websocket_api.async_register_command(hass, ws_system_preview)  # 0.109.0 (M6b)
+    websocket_api.async_register_command(hass, ws_system_preview)  # M6b
     websocket_api.async_register_command(hass, ws_system_apply)
-    websocket_api.async_register_command(hass, ws_system_draft)  # 0.110.0 (M6c)
+    websocket_api.async_register_command(hass, ws_system_draft)  # M6c
     hass.data[SYSTEM_MODEL_KEY] = async_model
     hass.data[f"{SYSTEM_MODEL_KEY}_summary"] = summary
-    offer(hass, "house_links", house_links)  # 0.106.0: for the display (info.py) and the diagnostics (ai_report.py)
+    offer(hass, "house_links", house_links)  # for the display (info.py) and the diagnostics (ai_report.py)

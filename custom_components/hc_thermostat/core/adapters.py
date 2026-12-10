@@ -1,4 +1,4 @@
-"""Adapters for known thermostat integrations (0.42.0, stage 1 of the interoperability work).
+"""Adapters for known thermostat integrations (stage 1 of the interoperability work).
 
 HC's external / AC control sends an hvac mode and a target temperature to an existing climate entity. Each
 integration behind that entity has its own habits; an adapter knows them:

@@ -5,7 +5,6 @@ lease signed in advance; a broken connection gets one fresh challenge and one re
 import asyncio
 import hashlib
 import importlib
-import os
 import sys
 from datetime import datetime, timezone
 from pathlib import Path

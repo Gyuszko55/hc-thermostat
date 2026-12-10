@@ -1,4 +1,4 @@
-"""0.78.2: the failsafe of the instances that switch heat besides the room thermostat (security review H2).
+"""the failsafe of the instances that switch heat besides the room thermostat (security review H2).
 
 The room thermostat (coordinator.py) has switched its relay off after FAILSAFE_AFTER failed decisions in a row since
 0.45.0. The central boiler, buffer, mixing circuit and heat pump coordination instances had nothing alike: a step that
@@ -32,7 +32,7 @@ _MILESTONES = (1, 2, 3, 10, 50)
 
 
 def log_failure(title: str, n: int) -> None:
-    """0.92.1 (audit HC-101): a decision failing again and again – the full traceback the first time, then a short line
+    """audit HC-101: a decision failing again and again – the full traceback the first time, then a short line
     at the milestones (10, 50, every 100), the rest at debug level with the traceback; the recovery says how many."""
     if n == 1:
         _LOGGER.exception("%s: the decision failed", title)
@@ -65,7 +65,7 @@ class StepFailsafe:
             _LOGGER.warning("%s: %d failed decisions in a row – the heat output is switched off for safety",
                             title, self.errors)
         if not self._shown or self.errors in _MILESTONES or self.errors % 100 == 0:
-            self._issue(True)  # 0.92.1 (audit HC-101): the count in the Repairs entry at the milestones, not every step
+            self._issue(True)  # audit HC-101: the count in the Repairs entry at the milestones, not every step
         return True
 
     def ok(self) -> None:

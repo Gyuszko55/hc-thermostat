@@ -178,7 +178,7 @@ def test_an_alarm_wakes_every_instance_at_once():
     hass = SimpleNamespace(config_entries=SimpleNamespace(async_entries=lambda d: entries),
                            async_create_task=lambda c: tasks.append(c))
     hub = object.__new__(safety_hub.SafetyHub)
-    hub.hass = hub_hass = hass
+    hub.hass = hass
     hub._changed(SimpleNamespace(data={"new_state": SimpleNamespace(state="on")}))
     assert len(tasks) == 2
     for t in tasks:

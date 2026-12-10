@@ -1,8 +1,8 @@
-"""0.49.0: the heat per metered unit (energy_factor) from a fuel and an efficiency, instead of a number to work out.
+"""the heat per metered unit (energy_factor) from a fuel and an efficiency, instead of a number to work out.
 
 "auto" reads the heat meter's unit (m³ gas, kWh, MJ, GJ) and, without a meter, the heat source; "custom" keeps the
 number typed in. The result is what HC always used: kWh of heat per one unit the meter (or the price) counts.
-0.52.0: the natural gas's heating value is a setting (`gas_heating_value`, kWh/m³) – 9.61 is the Hungarian bills'
+the natural gas's heating value is a setting (`gas_heating_value`, kWh/m³) – 9.61 is the Hungarian bills'
 34.6 MJ/m³; another country's (or supplier's) gas differs.
 """
 
@@ -19,7 +19,7 @@ _NO_LOSS = ("electric_heater", "electric_boiler", "storage_heater", "district_he
 
 
 def gas_value(value) -> float:
-    """The gas's heating value in kWh/m³ (0.52.0): the setting when it is believable (5–15), else the default."""
+    """The gas's heating value in kWh/m³: the setting when it is believable (5–15), else the default."""
     try:
         v = float(value)
     except (TypeError, ValueError):
@@ -51,7 +51,7 @@ def default_fuel(conf: dict) -> str:
 def energy_factor(fuel: str | None, efficiency_pct: float | None, unit: str | None, source: str | None,
                   typed: float | None, gas: float | None = None) -> float:
     """kWh of heat per metered unit. `typed`: the number in the field (kept for "custom" and when nothing is known);
-    `gas`: the natural gas's heating value in kWh/m³ (0.52.0; None = 9.61)."""
+    `gas`: the natural gas's heating value in kWh/m³ (None = 9.61)."""
     fallback = float(typed) if typed not in (None, "") else DEFAULT_FACTOR
     eff = max(0.1, min(1.2, float(efficiency_pct if efficiency_pct is not None else DEFAULT_EFFICIENCY) / 100.0))
     if fuel in HEATING_VALUE:

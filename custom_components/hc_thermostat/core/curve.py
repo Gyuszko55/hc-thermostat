@@ -39,7 +39,7 @@ class CurveRegulator:
         candidate = max(-limit, min(limit, self.integral + cfg.room_ki_per_hour * error * dt / 3600))
         base = self.base(target, outdoor) + cfg.room_kp * error
         raw = base + candidate
-        # 0.44.1 anti-windup: no further integration in the direction of a limit the flow already sits at (flow_max
+        # anti-windup: no further integration in the direction of a limit the flow already sits at (flow_max
         # while cold, flow_min or no demand at all while warm) – before, it ran on up to ±room_integral_limit.
         off = indoor >= target + cfg.overshoot_stop or max(cfg.flow_min, min(cfg.flow_max, raw)) < indoor + cfg.flow_off_delta
         pushing_deeper = ((raw > cfg.flow_max and candidate > self.integral)
@@ -62,7 +62,7 @@ class CurveRegulator:
 
 
 def flow_request(cfg, target: float | None, indoor: float | None, outdoor: float | None) -> float | None:
-    """The flow a zone asks of a central modulating boiler: its own curve plus a room correction (0.27.0).
+    """The flow a zone asks of a central modulating boiler: its own curve plus a room correction.
 
     No integral here: the zone already regulates its valve (PWM/PID); the request only tells the boiler how
     warm the water should be. None when the zone has no target or room reading.
@@ -76,7 +76,7 @@ def flow_request(cfg, target: float | None, indoor: float | None, outdoor: float
 
 
 def zone_flow_limit(conf, cfg) -> float | None:
-    """0.39.3: the warmest water a floor zone may get from a central boiler – its `flow_max` – unless the zone has
+    """the warmest water a floor zone may get from a central boiler – its `flow_max` – unless the zone has
     its own mixing loop (`zone_own_mixer`), which keeps the floor safe whatever the boiler sends."""
     if conf.get("role") != "zone" or not str(conf.get("system") or "").startswith("floor") or conf.get("zone_own_mixer"):
         return None
@@ -97,7 +97,7 @@ class RunGate:
         return False
 
     def step(self, now: datetime, want: bool, min_on_s: float, min_off_s: float) -> tuple[bool, str | None]:
-        self.last_change = rebase(now, self.last_change, self.output, min_on_s)  # 0.78.2 (M5): clock set back
+        self.last_change = rebase(now, self.last_change, self.output, min_on_s)  # M5: clock set back
         if want == self.output:
             return self.output, None
         if self.last_change is not None:

@@ -1,21 +1,23 @@
-// hc-overview.js — 0.60.0: the house at a glance, the hydraulic diagram and the mixing circuit's heating curve.
+// hc-overview.js — the house at a glance, the hydraulic diagram and the mixing circuit's heating curve.
 // Pure functions from the HC info data (websocket hc_thermostat/info of the house's instances) to HTML / SVG strings;
 // the HC info panel shows them. No state, no Home Assistant calls, nothing is switched.
 //
+
 //   renderOverview(all, { lang })   all = [host info, ...member infos]  -> HTML (cards)
 //   renderSchematic(all, { lang })  -> SVG: outdoor | plant room (sources, tank, mixing circuits) | the rooms per circuit
 //   curveSvg(cfg, st, { lang })     cfg = a circuit's config, st = its decision -> SVG of the curve
 //   curveTable(cfg, outdoor, lang)  -> rows for a text preview
 //
+
 // Everything clickable carries data-key="member:<entry id>" (the panel opens that instance).
 
-const { esc } = await import(new URL(`./hc-common.js${new URL(import.meta.url).search}`, import.meta.url).href);  // 0.106.0: shared (hc-common.js)
+const { esc } = await import(new URL(`./hc-common.js${new URL(import.meta.url).search}`, import.meta.url).href);  // shared (hc-common.js)
 const isNum = (v) => typeof v === "number" && isFinite(v);
 const num = (v) => { if (isNum(v)) return v; const n = parseFloat(v); return isFinite(n) ? n : null; };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-// 0.70.0: the heat pump's state – heating / standby / stopped / unknown (older backends: from hp_running)
+// the heat pump's state – heating / standby / stopped / unknown (older backends: from hp_running)
 const hpState = (det) => det.hp_state || (det.hp_running === true ? "heating" : det.hp_running === false ? "stopped" : "unknown");
-// 0.70.0: the unit's target next to HC's: "set 45 · HC asks 45 (worked out 44.8)"
+// the unit's target next to HC's: "set 45 · HC asks 45 (worked out 44.8)"
 function targetLine(det, T, lang, withRaw = true) {
   const tc = det.target_check;
   if (!tc) return "";
@@ -54,7 +56,6 @@ export const OV_TXT = {
       reserve_ok: "van elég tartalék az igény fölött", reserve_full: "feltöltve – a tartalék megvan", no_demand: "nincs tartós hőigény", reserve_runs_out: "a fogyás üteme szerint hamarosan elfogy a tartalék – tölt" },
     chMode: { classic: "klasszikus", demand: "igény szerinti" }, reserve: "tartalék", other: "a másik szabály",
     chargeWhy: "puffertöltés oka", layerName: { top: "teteje", upper: "felső közép", lower: "alsó közép", bottom: "alja" },
-    // 0.70.0
     hpSt: { heating: "fűt (a kompresszor fut)", standby: "készenlét (a kompresszor áll)", stopped: "áll", unknown: "nem ismert" },
     hpStS: { heating: "fűt", standby: "készenlét", stopped: "áll", unknown: "nem ismert" },
     tgtSet: "beállítva", tgtAsk: "HC kéri", tgtRaw: "számolt", tgtMis: "eltér a kérttől", rstTry: "visszaállítás {n}/{m}", rstFail: "nem követi ({n} visszaállítás után)", tgtShadow: "árnyék – a HC nem ír", hpTgt: "célhőmérséklet",
@@ -91,7 +92,6 @@ export const OV_TXT = {
       reserve_ok: "enough reserve above the need", reserve_full: "charged – the reserve is there", no_demand: "no lasting heat demand", reserve_runs_out: "at this pace the reserve runs out soon – charging" },
     chMode: { classic: "classic", demand: "by demand" }, reserve: "reserve", other: "the other rule",
     chargeWhy: "why it charges", layerName: { top: "top", upper: "upper middle", lower: "lower middle", bottom: "bottom" },
-    // 0.70.0
     hpSt: { heating: "heating (the compressor runs)", standby: "standby (the compressor stands)", stopped: "stands", unknown: "not known" },
     hpStS: { heating: "heating", standby: "standby", stopped: "stands", unknown: "not known" },
     tgtSet: "set", tgtAsk: "HC asks", tgtRaw: "worked out", tgtMis: "differs from the asked one", rstTry: "restore {n}/{m}", rstFail: "does not follow (after {n} restores)", tgtShadow: "shadow – HC does not write", hpTgt: "target",
@@ -103,7 +103,7 @@ export const OV_TXT = {
 const short = (t) => String(t || "").replace(/^\s*hc(?=[\s:\-–]|$)[\s:\-–]*/i, "").trim() || String(t || "");
 const deg = (v, lang, d = 1) => (isNum(v) ? `${(Math.round(v * 10 ** d) / 10 ** d).toFixed(d).replace(".", lang === "hu" ? "," : ".")} °C` : "–");
 const fx = (v, lang, d = 1) => (isNum(v) ? (Math.round(v * 10 ** d) / 10 ** d).toFixed(d).replace(".", lang === "hu" ? "," : ".") : "–");
-// 0.71.2: a heat quantity in kWh with its MJ beside it (1 kWh = 3.6 MJ) – gas bills count in MJ, so it compares
+// a heat quantity in kWh with its MJ beside it (1 kWh = 3.6 MJ) – gas bills count in MJ, so it compares
 export const kwhMj = (v, lang, d = 1) => (isNum(v) ? `${fx(v, lang, d)} kWh (${fx(v * 3.6, lang, 0)} MJ)` : "–");
 const ent = (i, k) => ((i?.entities || {})[k] || [])[0] || null;
 
@@ -135,14 +135,14 @@ function warnings(m, T, lang) {
     for (const [k, o] of Object.entries(i.outputs || {})) {
       if (o && o.entity && ["conflict", "not_accepted", "unavailable", "error"].includes(o.status)) out.push(`${n} → ${k}: ${o.status}${o.error ? ` (${o.error})` : ""}`);
     }
-    // 0.62.0: the source watch (power / flame) in words; quiet states (nothing to watch, learning) are no warning
+    // the source watch (power / flame) in words; quiet states (nothing to watch, learning) are no warning
     const hs = i.health?.state;
     if (hs && !["ok", "good", "unknown", "learning", "unwatched"].includes(hs)) out.push(`${n} – ${T.hstLbl}: ${T.hst[hs] || hs}`);
   }
-  for (const c of m.circuits) {  // 0.64.0: the tank cannot give the circuit what it needs
+  for (const c of m.circuits) {  // the tank cannot give the circuit what it needs
     const cs = c.decision?.cap_state;
     if (["limited", "cold", "no_data"].includes(cs)) out.push(`${short(c.title)}: ${T.capSt[cs]}${isNum(num(c.decision?.shortfall)) && num(c.decision.shortfall) > 0 ? ` (−${fx(num(c.decision.shortfall), lang)} °C)` : ""}`);
-    const wt = c.decision?.details?.watch;  // 0.70.0: the chain demand → pump → flow
+    const wt = c.decision?.details?.watch;  // the chain demand → pump → flow
     if (wt?.problem) out.push(`${short(c.title)} – ${T.watchLbl}: ${T.watchSt[wt.state] || wt.state}`);
   }
   for (const h of m.hps) {
@@ -209,9 +209,9 @@ export function renderOverview(all, opts = {}) {
     const tc = det.target_check;
     src.push(row(`· ${T.flowTarget}`, tc ? `${esc(targetLine(det, T, lang))}${tc.mismatch ? ` <span class="hot">– ${esc(T.tgtMis)}${isNum(tc.mismatch_min) ? ` (${tc.mismatch_min} ${T.min})` : ""}</span>` : !tc.writing ? ` <small>(${esc(T.tgtShadow)})</small>` : ""}` : deg(d.target, lang)));
     src.push(row(`· ${T.reason}`, esc(T.hpWhy[d.reason] || d.reason || "–")));
-    // 0.79.0: the charging reason on its own line when the ON has another reason (cold-weather ON hid it)
+    // the charging reason on its own line when the ON has another reason (cold-weather ON hid it)
     if (d.heat_demand && det.heat_reason && det.heat_reason !== d.reason) src.push(row(`· ${T.chargeWhy}`, `${esc(T.hpWhy[det.heat_reason] || det.heat_reason)}${det.charge_mode === "demand" && isNum(num(det.demand_charge?.stop_at)) ? ` · ${esc(T.layerName[det.demand_charge.stop_layer] || det.demand_charge.stop_layer || "")} ${deg(num(det.demand_charge.stop_layer_temp), lang)} → ${deg(num(det.demand_charge.stop_at), lang)}` : ""}`));
-    // 0.65.0: the reserve over the need and what the rule not driving would do
+    // the reserve over the need and what the rule not driving would do
     const dc = det.demand_charge || {}, mode = det.charge_mode || "classic";
     if (isNum(num(dc.reserve_c))) src.push(row(`· ${T.reserve}`, `${fx(num(dc.reserve_c), lang)} °C${isNum(num(dc.reserve_kwh)) ? ` · ${kwhMj(num(dc.reserve_kwh), lang)}` : ""}${isNum(num(dc.hours_left)) ? ` · ~${fx(num(dc.hours_left), lang)} h` : ""}`));
     const alt = mode === "demand" ? det.classic : det.demand_charge;
@@ -228,20 +228,20 @@ export function renderOverview(all, opts = {}) {
       + row(T.stored, isNum(num(st.stored_kwh)) ? `${kwhMj(num(st.stored_kwh), lang)}${isNum(num(st.charge_layers)) ? ` · ${fx(num(st.charge_layers), lang, 0)} %` : ""}` : "–")
       + row(T.trend, tr.state ? `${esc(T[tr.state] || tr.state)} · ${fx(num(tr.c_per_h), lang)} °C/h` : "–")
       + row(T.request, d.output ? T.on : T.offv)
-      // 0.63.0: the hot water tank charged from it (shown when its entities are set)
+      // the hot water tank charged from it (shown when its entities are set)
       + (ent(b, "dhw_temp_entity") || ent(b, "dhw_pump_entity") || ent(b, "dhw_heater_entity") ? row(T.dhw, `${deg(num(ent(b, "dhw_temp_entity")?.state), lang)}${ent(b, "dhw_pump_entity") ? ` · ${T.dhwPump}: ${isOn(ent(b, "dhw_pump_entity")) ? T.runs : isOn(ent(b, "dhw_pump_entity")) === false ? T.stands : T.unknown}` : ""}${ent(b, "dhw_heater_entity") ? ` · ${T.dhwHeater}: ${isOn(ent(b, "dhw_heater_entity")) ? T.on : isOn(ent(b, "dhw_heater_entity")) === false ? T.offv : T.unknown}` : ""}`) : ""), `member:${b.entry_id}`));
   }
   // circuits
   for (const c of m.circuits) {
     const d = c.decision || {}, det = d.details || {}, oe = ent(c, "circuit_output_entity"), w = c.outputs?.target || {};
     cards.push(card(short(c.title), row(T.flowTarget, `<b class="big">${deg(d.target, lang)}</b>`)
-      // 0.64.0: the tank cap – what the circuit demands (the heat pump's need) when the mixer gets less
+      // the tank cap – what the circuit demands (the heat pump's need) when the mixer gets less
       + (isNum(num(d.demand_target)) && num(d.demand_target) !== num(d.target) ? row(T.demanded, `${deg(num(d.demand_target), lang)} · ${T.capSt[d.cap_state] || d.cap_state || ""}`) : "")
       + row(T.raw, deg(num(d.raw), lang)) + row(T.curve, deg(num(det.curve), lang))
       + row(T.plc, oe ? `${esc(oe.state)} ${esc(oe.unit || "")}` : "–")
       + row(T.written, esc(`${modeTxt(c, T)}${w.status && w.status !== "shadow" ? ` · ${T.wst[w.status] || w.status}` : ""}`))
       + row(T.lasting, d.demand ? T.yes : T.no)
-      // 0.63.0: what the PLC reports, when given: the pump and the measured flow
+      // what the PLC reports, when given: the pump and the measured flow
       + (ent(c, "circuit_pump_entity") ? row(T.pumpPlc, isOn(ent(c, "circuit_pump_entity")) ? T.runs : isOn(ent(c, "circuit_pump_entity")) === false ? T.stands : T.unknown) : "")
       + (ent(c, "circuit_flow_entity") ? row(T.flowMeas, deg(num(ent(c, "circuit_flow_entity").state), lang)) : "")
       + (det.watch && det.watch.state !== "not_watched" ? row(T.watchLbl, `${det.watch.problem ? `<span class="hot">${esc(T.watchSt[det.watch.state])}</span>` : esc(T.watchSt[det.watch.state] || det.watch.state)}${["wait_pump", "no_pump"].includes(det.watch.state) && isNum(det.watch.demand_min) ? ` <small>(${fx(det.watch.demand_min, lang, 0)}/${Math.round(det.watch.pump_s / 60)} ${T.min})</small>` : ["wait_flow", "no_flow"].includes(det.watch.state) && isNum(det.watch.pump_min) ? ` <small>(${fx(det.watch.pump_min, lang, 0)}/${Math.round(det.watch.flow_s / 60)} ${T.min})</small>` : ""}${det.watch.pump_unknown ? ` <small>· ${esc(T.pumpUnknown)}</small>` : ""}`) : "")
@@ -308,14 +308,14 @@ export function curveSvg(cfg, st = {}, opts = {}) {
   return `<svg class="hccurve" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(T.flowAxis)}">${g.join("")}</svg>`;
 }
 
-// 0.64.0: the heat pump's target over time – HC's raw target, the given-out one, what was really sent (rounded as
+// the heat pump's target over time – HC's raw target, the given-out one, what was really sent (rounded as
 // set), what the unit reports back and, when given, the water it measures. hist = hc_thermostat/hp_history result.
 const HPC = [["raw", "#9e9e9e", "4 3", { hu: "HC nyers cél", en: "HC raw target" }],
   ["target", "#43a047", "", { hu: "HC kiadott cél", en: "HC given-out target" }],
   ["sent", "#fb8c00", "", { hu: "kiküldve (kerekítve)", en: "sent (rounded)" }],
   ["reported", "#8e24aa", "2 2", { hu: "a hőszivattyú beállítása", en: "the unit's setpoint" }],
   ["water", "#1e88e5", "", { hu: "mért víz", en: "measured water" }]];
-// 0.75.0: the current COP on its own (right) axis – dimensionless, it never stretches the °C axis
+// the current COP on its own (right) axis – dimensionless, it never stretches the °C axis
 const HPC_COP = ["cop", "#00897b", "", { hu: "aktuális COP (jobb tengely)", en: "current COP (right axis)" }];
 export function hpChartSvg(hist, opts = {}) {
   const lang = opts.lang === "en" ? "en" : "hu";
@@ -375,7 +375,7 @@ export function hpChartSvg(hist, opts = {}) {
 // ---------------------------------------------------------------- the hydraulic diagram
 const ROOM_UNITS = ["air_conditioner", "electric_heater", "storage_heater"];
 
-// 0.63.0: the buffer system drawn like a plant room overview – flow (red) and return (blue) pipes with arrows, the
+// the buffer system drawn like a plant room overview – flow (red) and return (blue) pipes with arrows, the
 // circulation pump and the three-way mixing valve of each circuit, the tank's layers with its thermometers named on
 // the side, the heat pump's coil, the wood boiler, an optional hot water tank with its pump, the rooms with icons
 // (a room on two circuits once, between them), a legend and how it is controlled.
@@ -401,11 +401,11 @@ const isOn = (st) => { if (!st || st.state == null) return null; const v = Strin
   if (["on", "true", "running", "heat", "heating", "open"].includes(v)) return true;
   if (["off", "false", "idle", "closed"].includes(v)) return false; const n = parseFloat(v); return isFinite(n) ? n > 5 : null; };
 
-// 0.70.0: under the heat pump: its own target and HC's (amber when they lastingly differ while HC writes)
+// under the heat pump: its own target and HC's (amber when they lastingly differ while HC writes)
 function hpTargetSvg(hp, x, y, T, lang) {
   const det = hp.decision?.details || {}, tc = det.target_check;
   if (!tc) return "";
-  const failed = !!tc.restore?.failed;  // 0.73.0: every supervised restore failed – red
+  const failed = !!tc.restore?.failed;  // every supervised restore failed – red
   const ask = tc.writing && tc.sent != null ? tc.sent : tc.given, cls = `ssm ${failed ? "sfail" : tc.mismatch ? "sbad" : ""}`;
   const lines = [`${T.tgtSet}: ${deg(num(tc.reported), lang)}`, `${T.tgtAsk}${tc.writing ? "" : ` (${T.shadow})`}: ${deg(num(ask), lang)}`,
     ...(isNum(num(tc.raw)) ? [`${T.tgtRaw}: ${deg(num(tc.raw), lang)}`] : []),
@@ -415,7 +415,7 @@ function hpTargetSvg(hp, x, y, T, lang) {
 
 export function renderSchematic(all, opts = {}) {
   const m = collect(all);
-  // 0.61.0: a house without a buffer tank (a boiler with its rooms, air conditioners, heaters) is drawn too
+  // a house without a buffer tank (a boiler with its rooms, air conditioners, heaters) is drawn too
   if (!m.tanks.length && !m.circuits.length && !m.hps.length) return renderPlainSchematic(m, opts);
   const lang = opts.lang === "en" ? "en" : "hu", T = OV_TXT[lang];
   const g = [], defs = [];
@@ -453,7 +453,7 @@ export function renderSchematic(all, opts = {}) {
     }
   });
   if (direct.length && (tank || !circs.length)) { rows.push({ c: null, y, h: Math.max(CH, direct.length * RH), rooms: direct }); y += Math.max(CH, direct.length * RH) + 10; }
-  // 0.63.0: hot water from the tank (the tester's drawing): its own branch with the hot water pump, under the circuits
+  // hot water from the tank (the tester's drawing): its own branch with the hot water pump, under the circuits
   const dhw = !!(tank && (tc.dhw_pump_entity || tc.dhw_temp_entity || tc.dhw_heater_entity));
   if (dhw) { rows.push({ dhw: true, y, h: CH + 16, rooms: [] }); y += CH + 26; }
   const H = Math.max(y + 20, 430);
@@ -596,7 +596,7 @@ export function renderSchematic(all, opts = {}) {
   return `<svg class="hcsch" viewBox="0 0 ${W} ${LY + 114}" role="img" aria-label="${esc(T.plant)}"><defs>${defs.join("")}</defs>${g.join("")}</svg>`;
 }
 
-// 0.78.2: a room's thermostatic heads – a valve sign at the right of the room box with the head's target
+// a room's thermostatic heads – a valve sign at the right of the room box with the head's target
 function trvMark(r, right, y, lang) {
   if (!(r.heads || []).length) return "";
   const h = r.heads[0], x = right - 70, t = num(h.head_target) ?? num(h.want);
@@ -606,7 +606,7 @@ function trvMark(r, right, y, lang) {
     + `${isNum(t) ? `<text x="${x + 16}" y="${y + 31}" class="ssm">${esc(deg(t, lang))}</text>` : ""}</g>`;
 }
 
-// 0.78.2: the measured flow / return temperatures in the source's box, at the pipes' side
+// the measured flow / return temperatures in the source's box, at the pipes' side
 function pipeTemps(i, right, y, lang, T) {
   const ms = i.measures || {}, fl = num(ms.flow_temp), rt = num(ms.return_temp);
   return (isNum(fl) ? `<text x="${right}" y="${y + 24}" class="stf" text-anchor="end"><title>${esc(T.flowM)}</title>${esc(`→ ${deg(fl, lang)}`)}</text>` : "")
@@ -614,7 +614,7 @@ function pipeTemps(i, right, y, lang, T) {
 }
 
 function renderPlainSchematic(m, opts) {
-  // 0.90.1: drawn with the buffer house's elements (renderSchematic): device boxes with a flame / fan, thermometer
+  // drawn with the buffer house's elements (renderSchematic): device boxes with a flame / fan, thermometer
   // labels on the pipes, arrowed flow and return pipes into every room, room cards with icons, legend and control box
   const lang = opts.lang === "en" ? "en" : "hu", T = OV_TXT[lang];
   const g = [], defs = [];
@@ -727,7 +727,7 @@ function renderPlainSchematic(m, opts) {
   return `<svg class="hcsch" viewBox="0 0 ${W} ${LY + 114}" role="img" aria-label="${esc(T.plant)}"><defs>${defs.join("")}</defs>${g.join("")}</svg>`;
 }
 
-// 0.79.3: the hydraulic diagram in two depths (a tester's design #7, variant 2) and an info-first part panel.
+// the hydraulic diagram in two depths (a tester's design #7, variant 2) and an info-first part panel.
 // The depth is only how much the drawing and the panel tell – "user" (what happens) or "maint" (why: demand, command
 // and feedback, sensor ages, entities). It never grants anything: the panel only reads, a button opens the instance.
 // Every value carries its kind: requested, given (HC's command), measured, feedback, worked out or estimated – an

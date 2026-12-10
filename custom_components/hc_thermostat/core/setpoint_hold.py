@@ -1,4 +1,4 @@
-"""0.54.0 – the worked-out target is not the target given out: a mixing circuit (and later the heat pump) gets a new
+"""the worked-out target is not the target given out: a mixing circuit (and later the heat pump) gets a new
 flow target only now and then.
 
 The raw target may move every 30 seconds (a zone valve opening, a noisy thermometer); the given-out target changes only
@@ -103,7 +103,7 @@ class SetpointHold:
         return HoldResult(self.value, raw, reason, True, self._next())
 
     def jump(self, now: datetime, raw: float, lo: float, hi: float, reason: str = "jump") -> HoldResult:
-        """0.69.0: straight to the raw target (a new heat pump charge) – no confirmation, interval or ramp."""
+        """straight to the raw target (a new heat pump charge) – no confirmation, interval or ramp."""
         raw = max(lo, min(hi, raw))
         self._set(now, raw, lo, hi)
         return HoldResult(self.value, raw, reason, True, self._next())

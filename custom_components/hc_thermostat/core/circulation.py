@@ -1,4 +1,4 @@
-"""0.111.0: the boiler's circulation, read from its flow and return pipe temperatures (a pump that stopped, an air lock,
+"""the boiler's circulation, read from its flow and return pipe temperatures (a pump that stopped, an air lock,
 closed valves) – warnings only: nothing here switches anything.
 
 Seen on the author's on/off gas boiler (39 heating burns, 12-07..08): the flow rises 3–4 °C a minute (11–15 °C in

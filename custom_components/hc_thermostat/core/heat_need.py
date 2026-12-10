@@ -24,11 +24,11 @@ from datetime import datetime
 
 _MAX_GAP_S = 600.0
 _MIN_COVERAGE_S = 20 * 3600.0
-_MAX_WINDOW_S = 1800.0  # 0.92.0: more open-window time than this leaves the day out
+_MAX_WINDOW_S = 1800.0  # more open-window time than this leaves the day out
 _MIN_DELTA = 5.0
 _MIN_SAMPLES = 3
 _WINDOW = 14
-_FIT_WINDOW = 30  # 0.50.0: the line uses every kept day
+_FIT_WINDOW = 30  # the line uses every kept day
 _FIT_MIN_SAMPLES = 10
 _FIT_MIN_SPREAD = 4.0  # K between the mildest and the coldest day
 _FIT_MIN_R = 0.7
@@ -41,14 +41,14 @@ class HeatNeedEstimator:
         self.manual_loss = max(float(manual_loss_kw_per_k or 0.0), 0.0)  # 0 = not given
         self.manual_gains = float(manual_gains_kw or 0.0) if self.manual_loss > 0 else 0.0
         self.samples: deque[tuple[str, float, float]] = deque(maxlen=30)  # date, kWh, degree hours
-        self.since: str | None = None  # 0.50.0: learned again from this day (the house changed: insulation)
+        self.since: str | None = None  # learned again from this day (the house changed: insulation)
         self._day: str | None = None
         self._last: datetime | None = None
         self._last_energy: float | None = None
         self._kwh = 0.0
         self._degree_hours = 0.0
         self._covered_s = 0.0
-        self._window_s = 0.0  # 0.92.0 (audit HC-055): today's seconds with a window open
+        self._window_s = 0.0  # audit HC-055: today's seconds with a window open
 
     def add_sample(self, day: str, kwh: float, degree_hours: float) -> None:
         if self.since is not None and day < self.since:
@@ -57,7 +57,7 @@ class HeatNeedEstimator:
             self.samples.append((day, kwh, degree_hours))
 
     def _finish_day(self) -> None:
-        # 0.92.0 (audit HC-055): a day with a window open for more than half an hour is not the house's own loss
+        # audit HC-055: a day with a window open for more than half an hour is not the house's own loss
         aired = getattr(self, "_window_s", 0.0) > _MAX_WINDOW_S
         self._window_s = 0.0
         if self._covered_s >= _MIN_COVERAGE_S and self._kwh > 0 and self._day and not aired:
@@ -164,7 +164,7 @@ class HeatNeedEstimator:
         return target - m[1] / m[0]
 
     def reset(self, today: str) -> None:
-        """0.50.0: the house changed (insulation, new windows): forget the days, and do not seed them again from
+        """the house changed (insulation, new windows): forget the days, and do not seed them again from
         the statistics before today."""
         self.samples.clear()
         self.since = today
@@ -177,7 +177,7 @@ class HeatNeedEstimator:
     def restore(self, data: dict) -> None:
         self.since = data.get("since") or self.since
         if data.get("model") == MODEL:
-            # 0.92.0 (audit HC-056): only whole, finite days come back – a damaged one is left out, not the model
+            # audit HC-056: only whole, finite days come back – a damaged one is left out, not the model
             for s in data.get("samples") or []:
                 try:
                     day, kwh, dh = str(s[0]), float(s[1]), float(s[2])

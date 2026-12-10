@@ -1,4 +1,4 @@
-"""0.104.0 (M2c) – heat emitter profiles: what a hydraulic system (core/matrix.py SYSTEMS) means for the rooms' heat
+"""M2c: heat emitter profiles: what a hydraulic system (core/matrix.py SYSTEMS) means for the rooms' heat
 emitters, and the floor rules of an instance, in one place of the heat emitters module.
 
 - `profile(system)` – the emitters a system has (radiator, floor, fan coil, a room unit), whether it is a floor
@@ -47,7 +47,7 @@ def profile(system: str | None) -> EmitterProfile:
 
 
 def floor_limit_of(cfg) -> float:
-    """The floor limit in effect: floor_max, else by the covering and the probe (0.37.0), else 27 °C electric /
+    """The floor limit in effect: floor_max, else by the covering and the probe, else 27 °C electric /
     29 °C water."""
     return floor_limit(cfg.floor_max, cfg.floor_covering, cfg.floor_probe, cfg.floor_required)[0]
 

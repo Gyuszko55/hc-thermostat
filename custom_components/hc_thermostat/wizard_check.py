@@ -1,4 +1,4 @@
-"""0.78.2 (security review L1/L2): what the setup wizard's websocket commands take – the same as the panel's pickers
+"""security review L1/L2: what the setup wizard's websocket commands take – the same as the panel's pickers
 and the options flow's fields offer, nothing more.
 
 The panel narrows every picker to the domains that fit (a relay: switch / input_boolean, a flow target: number /
@@ -197,7 +197,7 @@ def existing_zone_ok(hass, entry_id: str, domain: str) -> bool:
     return {**entry.data, **entry.options}.get("role", "standalone") in ("standalone", "zone")
 
 
-# --- 0.95.0: the home plan (hc_thermostat/home/save) -------------------------------------------------------------
+# --- the home plan (hc_thermostat/home/save) -------------------------------------------------------------
 _AREA_ID = re.compile(r"^[A-Za-z0-9_\-]{1,100}$")
 
 
@@ -241,7 +241,7 @@ def check_home(plan) -> dict:
         for key, (lo, hi) in (("area_m2", hp.AREA_LIMITS), ("height_m", hp.HEIGHT_LIMITS)):
             if r.get(key) not in (None, ""):
                 room[key] = number(r.get(key), lo, hi, f"rooms.{k}.{key}")
-        rects = r.get("rects")  # 0.97.0: the floor plan
+        rects = r.get("rects")  # the floor plan
         if rects is not None:
             if not isinstance(rects, list) or len(rects) > hp.MAX_RECTS:
                 raise Invalid(f"rooms.{k}.rects")
@@ -255,7 +255,7 @@ def check_home(plan) -> dict:
             room["rects"] = clean_r
         clean[k] = room
     out["rooms"] = clean
-    ops = plan.get("openings")  # 0.101.0: doors and windows (core/home_plan.parse_openings cleans the values)
+    ops = plan.get("openings")  # doors and windows (core/home_plan.parse_openings cleans the values)
     if ops is not None:
         if not isinstance(ops, list) or len(ops) > hp.MAX_OPENINGS:
             raise Invalid("openings")
@@ -269,9 +269,9 @@ def check_home(plan) -> dict:
             if o.get("sill") is not None:
                 number(o.get("sill"), *hp.SILL_LIMITS, f"openings.{i}.sill")
         out["openings"] = list(ops)
-    if plan.get("wall_m") not in (None, ""):  # 0.100.0: the wall between two rooms on the plan
+    if plan.get("wall_m") not in (None, ""):  # the wall between two rooms on the plan
         out["wall_m"] = number(plan.get("wall_m"), *hp.WALL_LIMITS, "wall_m")
-    # 0.98.0: the picture (a new one comes as a data URL, at most IMAGE_MAX_B) and the markers
+    # the picture (a new one comes as a data URL, at most IMAGE_MAX_B) and the markers
     img = plan.get("image")
     if img is not None:
         if not isinstance(img, dict):

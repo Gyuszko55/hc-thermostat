@@ -1,4 +1,4 @@
-"""0.83.0: the go-live checklist – the facts from Home Assistant for core/readiness.py.
+"""the go-live checklist – the facts from Home Assistant for core/readiness.py.
 
 `async_check(hass, entry)` gathers what an instance stands on (its inputs and outputs with their states, another HC
 instance or an automation on the same output, its shadow run, the life-safety stop, the local guard, its targets)
@@ -17,8 +17,8 @@ from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
-from .core.emitter_profiles import floor_limit_of  # 0.104.0 (M2c)
-from .core.drives import drive  # 0.104.0 (M2b)
+from .core.emitter_profiles import floor_limit_of  # M2c
+from .core.drives import drive  # M2b
 from .const import (CONF_ACTUATOR, CONF_BOILER, CONF_BUFFER_BOTTOM, CONF_BUFFER_LOWER, CONF_BUFFER_TOP,
                     CONF_BUFFER_UPPER, CONF_CIRCUIT_BUFFER, CONF_CIRCUIT_OUTPUT, CONF_CONTROL, CONF_EXTERNAL,
                     CONF_FLAME, CONF_FLOOR, CONF_FLOW, CONF_HEAT_ENABLE, CONF_HP_BUFFER, CONF_HP_DEMAND_OUT,
@@ -28,7 +28,7 @@ from .const import (CONF_ACTUATOR, CONF_BOILER, CONF_BUFFER_BOTTOM, CONF_BUFFER_
 from .core.readiness import EntityFact, Facts, evaluate, render
 
 _LOGGER = logging.getLogger(__name__)
-_UNAVAILABLE = ("unavailable", "unknown")  # 0.92.0 (audit HC-033): an entity without a state yet is not ready
+_UNAVAILABLE = ("unavailable", "unknown")  # audit HC-033: an entity without a state yet is not ready
 _NO_WATCH: dict = {}
 _HP_OUTS = (CONF_HP_TARGET_OUT, CONF_HP_SWITCH, CONF_HP_DEMAND_OUT, CONF_HP_SUMMER_OUT, CONF_HP_EXERCISE_OUT)
 
@@ -168,7 +168,7 @@ def _hc_conflicts(hass, entry_id: str | None, outs: list[tuple[str, str]], conf:
         oc = {**other.data, **other.options}
         theirs = {e for _, e in outputs_of(oc)}
         found += [(e, other.title) for e in sorted(mine & theirs)]
-        if zones and oc.get(CONF_ROLE) == "central":  # 0.92.0 (audit HC-077): a zone belongs to one central boiler
+        if zones and oc.get(CONF_ROLE) == "central":  # audit HC-077: a zone belongs to one central boiler
             found += [(e, other.title) for e in sorted(zones & set(_list(oc.get(CONF_ZONES))))]
     return found
 
@@ -192,11 +192,11 @@ def _automations(hass, outs: list[tuple[str, str]]) -> list[tuple[str, list[str]
 
 
 def _settings(c, conf: dict) -> dict | None:
-    """0.85.0: the regulation settings in effect and the system's recommended values (core/readiness.setting_risks)."""
+    """the regulation settings in effect and the system's recommended values (core/readiness.setting_risks)."""
     cfg = getattr(c, "cfg", None)
     if cfg is None or not hasattr(cfg, "cycle_s"):
         return None
-    from .core.defaults import default_timing  # 0.107.0: the defaults, not the designer
+    from .core.defaults import default_timing  # the defaults, not the designer
     g = lambda k: getattr(cfg, k, None)  # noqa: E731
     return {"pwm": drive(cfg.control).pwm_cycle, "curve": drive(cfg.control).flow,
             "rec": default_timing(conf.get("system") or "", conf.get("heat_source")),

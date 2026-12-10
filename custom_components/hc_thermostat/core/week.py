@@ -1,4 +1,4 @@
-"""0.72.0 – a weekly program: for every day of the week the times the level changes at.
+"""a weekly program: for every day of the week the times the level changes at.
 
 A level is one of LEVELS (comfort / home / sleep / eco); its temperature comes from the instance's or the room's
 targets, so changing a target moves every slot of that level. Presence (away, vacation), a preset or a manual

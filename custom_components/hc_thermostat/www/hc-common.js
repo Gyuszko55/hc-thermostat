@@ -1,4 +1,4 @@
-// hc-common.js — 0.106.0 (M4b): what every HC page shares – escaping, the language, number and time formatting,
+// hc-common.js — M4b: what every HC page shares – escaping, the language, number and time formatting,
 // the websocket calls with a readable error, the reason colours. The panels load it with their own ?v= (cache).
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);

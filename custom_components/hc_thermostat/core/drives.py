@@ -1,4 +1,4 @@
-"""0.104.0 (M2b) – heat source drivers: what each way of driving a heat source can do, in one place.
+"""M2b: heat source drivers: what each way of driving a heat source can do, in one place.
 
 Until 0.103 the supervisor and the Home Assistant side asked `cfg.control in ("tpi", "pid", …)` at some forty places;
 each answer now comes from the driver of the control (`drive(cfg.control)`), so a new way of driving a source is one
@@ -35,7 +35,7 @@ class Drive:
     exact_mode: bool = False  # the managed unit's mode is written exactly (an AC: heat / cool / off)
     flow: bool = False  # a flow temperature is written (heating curve)
     may_cool: bool = False  # a reversible heat pump may cool through the floor
-    long_runs: bool = False  # 0.105.0: a heat pump's run timing (hp_min_on_s / hp_min_off_s) applies
+    long_runs: bool = False  # a heat pump's run timing (hp_min_on_s / hp_min_off_s) applies
     own_demand: bool = True  # HC has a demand / output of its own (demand sensor, heating state, measurements)
     switches: bool = True  # HC drives an output at all (the TRV-only instance sets heads only)
 

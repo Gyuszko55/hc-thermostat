@@ -43,7 +43,7 @@ def simulate(reg: dict, outdoor: float, hours: float, start_indoor: float, targe
              window_at_h: float | None = None, measure_from_h: float = 0.0) -> Result:
     cfg = HcConfig.from_mapping({**BASE, **reg, "target_home": target})
     sup, house = Supervisor(cfg), House(indoor=start_indoor, outdoor=outdoor)
-    now, last_report, shown, age = START, None, None, 0.0
+    now, shown, age = START, None, 0.0
     errs, burn_s, starts, prev, reach = [], 0.0, 0, False, None
     steps = int(hours * 3600 / STEP_S)
     for i in range(steps):

@@ -1,4 +1,4 @@
-"""0.87.0: "why heating / why not" for the central boiler, the buffer tank, the mixing circuit and the heat pump
+""""why heating / why not" for the central boiler, the buffer tank, the mixing circuit and the heat pump
 coordination – the same plain card as a room thermostat's (core/summary.py): a state word, why in everyday words,
 when it changes and, where it is certain, what to do. Only what the decision holds is told; a missing number leaves
 its line out. `names` turns a zone's entity id into its name (the coordinator gives it; absent: as it is).

@@ -22,25 +22,25 @@ from .rooms_ha import auto_humidity
 from .wizard import async_register_panels, async_remove_panels, async_setup_wizard
 
 _LOGGER = logging.getLogger(__name__)
-AUTO_HUMIDITY_DONE = "humidity_auto"  # 0.50.0
+AUTO_HUMIDITY_DONE = "humidity_auto"
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 
 async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     """The setup wizard panel ("HC setup" in the sidebar), available at any time."""
-    note_ha_start(hass)  # 0.45.0: the restart protection counts from here
-    _setup_shared(hass)  # 0.108.0 (M6a): before the wizard, which asks for the go-live checklist
+    note_ha_start(hass)  # the restart protection counts from here
+    _setup_shared(hass)  # M6a: before the wizard, which asks for the go-live checklist
     await async_setup_wizard(hass)
-    from .diag_ha import async_setup_diag  # 0.107.0 (M5): the Diagnostics tab's data
+    from .diag_ha import async_setup_diag  # M5: the Diagnostics tab's data
     async_setup_diag(hass)
     from .lite import async_register_actions
-    async_register_actions(hass)  # 0.82.0: HC Lite comfort / vacation
+    async_register_actions(hass)  # HC Lite comfort / vacation
     return True
 
 
 def _setup_shared(hass: HomeAssistant) -> None:
-    """0.108.0 (M6a): what one module needs of another, offered here (the one place that knows them all), and the
+    """M6a: what one module needs of another, offered here (the one place that knows them all), and the
     commands the setup wizard used to register for the others. Once per Home Assistant run."""
     if hass.data.get(f"{DOMAIN}_shared"):
         return
@@ -53,9 +53,9 @@ def _setup_shared(hass: HomeAssistant) -> None:
     offer(hass, "readiness_check", async_check)  # the settings: going live waits for it
     offer(hass, "static_check", static_check)  # the setup wizard: a new or changed instance
     offer(hass, "outputs_of", outputs_of)  # the settings: did a restore change the outputs
-    for cmd in (ws_info_list, ws_hp_history, ws_info, ws_ai_report_run, ws_week_set,  # 0.34–0.72: the info page
-                ws_readiness,  # 0.83.0: the go-live checklist
-                ws_advice):  # 0.89.0: advice from the last days' numbers
+    for cmd in (ws_info_list, ws_hp_history, ws_info, ws_ai_report_run, ws_week_set,  # the info page
+                ws_readiness,  # the go-live checklist
+                ws_advice):  # advice from the last days' numbers
         websocket_api.async_register_command(hass, cmd)
 
 
@@ -72,16 +72,16 @@ def _platforms(entry: ConfigEntry) -> list[str]:
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    await async_register_panels(hass)  # 0.45.0: back after the last instance was deleted
+    await async_register_panels(hass)  # back after the last instance was deleted
     if _central(entry):
-        if entry.data.get(CONF_ROLE) == "lite":  # 0.79.2: HC Lite – a Shelly script heats, HA manages it
+        if entry.data.get(CONF_ROLE) == "lite":  # HC Lite – a Shelly script heats, HA manages it
             from .lite import LiteCoordinator
             central = LiteCoordinator(hass, entry)
-            await central.async_load()  # 0.79.9: the settings revision of the last sync
+            await central.async_load()  # the settings revision of the last sync
         elif entry.data.get(CONF_ROLE) == "buffer":
             central = BufferCoordinator(hass, entry)
             await central.async_load()
-        elif entry.data.get(CONF_ROLE) in ("circuit", "hp_coord"):  # 0.54.0 / 0.55.0, shadow only
+        elif entry.data.get(CONF_ROLE) in ("circuit", "hp_coord"):  # shadow only
             central = (CircuitCoordinator if entry.data.get(CONF_ROLE) == "circuit" else HpCoordCoordinator)(hass, entry)
             await central.async_load()
 
@@ -96,21 +96,21 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         entry.runtime_data = central
         await hass.config_entries.async_forward_entry_setups(entry, _platforms(entry))
         entry.async_on_unload(entry.add_update_listener(_async_reload))
-        entry.async_on_unload(async_track_renames(hass, entry))  # 0.51.1: a renamed entity is followed
+        entry.async_on_unload(async_track_renames(hass, entry))  # a renamed entity is followed
         return True
     _auto_humidity(hass, entry)
     coordinator = HcCoordinator(hass, entry)
     await coordinator.async_load()
     await coordinator.async_backfill()
     await coordinator.async_backfill_rooms()
-    await coordinator.async_refresh_climate()  # 0.51.0: the energy rating's year of outdoor means
+    await coordinator.async_refresh_climate()  # the energy rating's year of outdoor means
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
     entry.async_on_unload(coordinator.async_track_target_source())
-    entry.async_on_unload(coordinator.async_track_runs())  # 0.79.5: heating runs counted on the relay's switch-on
-    entry.async_on_unload(coordinator.async_track_managed())  # 0.42.0: two-way with the managed thermostat
-    entry.async_on_unload(coordinator.async_track_room_presence())  # 0.43.0: room presence sources
-    # 0.71.0: the house's AI analysis – kept over a restart, made daily when an AI Task entity is given
+    entry.async_on_unload(coordinator.async_track_runs())  # heating runs counted on the relay's switch-on
+    entry.async_on_unload(coordinator.async_track_managed())  # two-way with the managed thermostat
+    entry.async_on_unload(coordinator.async_track_room_presence())  # room presence sources
+    # the house's AI analysis – kept over a restart, made daily when an AI Task entity is given
     from .ai_report import AiReporter
     coordinator.ai = AiReporter(hass, entry)
     await coordinator.ai.async_load()
@@ -125,10 +125,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         entry.async_on_unload(async_track_time_change(hass, _daily, hour=hour, minute=minute, second=second))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_async_reload))
-    entry.async_on_unload(async_track_renames(hass, entry))  # 0.51.1: a renamed entity is followed
-    # 0.51.1: the instance's Repairs entry goes with it (a reload builds it again when the problem is still there)
+    entry.async_on_unload(async_track_renames(hass, entry))  # a renamed entity is followed
+    # the instance's Repairs entry goes with it (a reload builds it again when the problem is still there)
     entry.async_on_unload(lambda: ir.async_delete_issue(hass, DOMAIN, f"sensor_problem_{entry.entry_id}"))
-    entry.async_on_unload(lambda: ir.async_delete_issue(hass, DOMAIN, f"source_problem_{entry.entry_id}"))  # 0.66.0
+    entry.async_on_unload(lambda: ir.async_delete_issue(hass, DOMAIN, f"source_problem_{entry.entry_id}"))
 
     async def _save(_event) -> None:
         await coordinator.async_save()
@@ -138,7 +138,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 
 def _auto_humidity(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """0.50.0: once per instance, the humidity sensors of the rooms' thermometers go into the settings (the user can
+    """once per instance, the humidity sensors of the rooms' thermometers go into the settings (the user can
     untick them in the rooms form; they are not added back)."""
     if entry.options.get(AUTO_HUMIDITY_DONE):
         return
@@ -159,15 +159,15 @@ async def _async_reload(hass: HomeAssistant, entry: ConfigEntry) -> None:
 
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """The instance is deleted: its store goes. TRV heads and the managed thermostat keep the last target HC wrote
-    (nothing is written back – README "Removing an instance"). 0.45.0: the last instance takes the panels with it."""
+    (nothing is written back – README "Removing an instance"). The last instance takes the panels with it."""
     await Store(hass, 1, f"{DOMAIN}.{entry.entry_id}").async_remove()
-    await Store(hass, 1, f"{DOMAIN}.{entry.entry_id}.history").async_remove()  # 0.88.0: the settings history
+    await Store(hass, 1, f"{DOMAIN}.{entry.entry_id}.history").async_remove()  # the settings history
     if not [e for e in hass.config_entries.async_entries(DOMAIN) if e.entry_id != entry.entry_id]:
         async_remove_panels(hass)
 
 
 def _release(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """0.92.0 (audit HC-003 / 009 / 083): an unloaded instance (removed, reloaded) no longer watches its safety inputs
+    """audit HC-003 / 009 / 083: an unloaded instance (removed, reloaded) no longer watches its safety inputs
     for the shared life-safety latch, and its own Repairs entries go with it – a reload builds them again when the
     problem is still there."""
     hub = hass.data.get(f"{DOMAIN}_safety")

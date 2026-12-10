@@ -10,9 +10,9 @@ from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
-from .core.emitter_profiles import floor_limit_of  # 0.104.0 (M2c)
-from .core.drives import drive  # 0.104.0 (M2b)
-from .plain import SUMMARY_KEYS, _summary_attrs  # 0.87.0
+from .core.emitter_profiles import floor_limit_of  # M2c
+from .core.drives import drive  # M2b
+from .plain import SUMMARY_KEYS, _summary_attrs
 from .const import CONF_ROLE, CONF_VALVE_FEEDBACK, DOMAIN, PRESETS
 from .core.room_model import ROOM_PRESETS, slugify
 from .core.curve import flow_request, zone_flow_limit
@@ -22,7 +22,7 @@ from .entity import HcEntity
 
 
 async def async_setup_entry(hass, entry, async_add_entities) -> None:
-    if entry.data.get("role") == "lite":  # 0.79.2
+    if entry.data.get("role") == "lite":
         from .lite import async_setup_climate
         await async_setup_climate(hass, entry, async_add_entities)
         return
@@ -30,9 +30,9 @@ async def async_setup_entry(hass, entry, async_add_entities) -> None:
     rooms = []
     if rooms_supported(coordinator.conf) and coordinator.other_rooms():
         host_device = _host_device_id(hass, entry)
-        # 0.53.0: a measured-only room (no heater of this instance) gets no climate
+        # a measured-only room (no heater of this instance) gets no climate
         rooms = [HcRoomClimate(coordinator, spec, host_device) for spec in coordinator.other_rooms() if spec.heated]
-    # 0.92.0 (audit HC-084): every room this instance knows keeps its device (a measured-only room's thermometer group and
+    # audit HC-084: every room this instance knows keeps its device (a measured-only room's thermometer group and
     # mould risk live on it); only the climates of the rooms that are no longer heated go
     known = {room_unique_id(entry.entry_id, s.key) for s in coordinator.other_rooms()} \
         if rooms_supported(coordinator.conf) else set()
@@ -41,8 +41,8 @@ async def async_setup_entry(hass, entry, async_add_entities) -> None:
 
 
 def rooms_supported(conf: dict) -> bool:
-    """Rooms with their own climate (0.43.0): a single zone (standalone) with TPI / PID, like the TRV rooms before."""
-    d = drive(conf.get("control", "tpi"))  # 0.81.0: TRV heads only too; 0.104.0: by the driver
+    """Rooms with their own climate: a single zone (standalone) with TPI / PID, like the TRV rooms before."""
+    d = drive(conf.get("control", "tpi"))  # TRV heads only too; by the driver
     return conf.get(CONF_ROLE, "standalone") == "standalone" and (d.pwm_cycle or not d.switches)
 
 
@@ -64,11 +64,11 @@ def _via(host_device: str | None, entry_id: str) -> dict:
 
 
 def via_for(hass, entry) -> dict:
-    """0.71.4: the room device's parent for every platform (sensors and groups too, not only the climate)."""
+    """the room device's parent for every platform (sensors and groups too, not only the climate)."""
     return _via(_host_device_id(hass, entry), entry.entry_id)
 
 
-# 0.71.4: Home Assistant 2026.11 serves the climate temperatures as native_* (the old names warn, and stop in 2027.11);
+# Home Assistant 2026.11 serves the climate temperatures as native_* (the old names warn, and stop in 2027.11);
 # 2026.10 knows only the old names. The class bodies below pick the names this Home Assistant knows.
 NATIVE_TEMPS = hasattr(ClimateEntity, "native_current_temperature")
 
@@ -104,7 +104,7 @@ def _remove_old_rooms(hass, entry, keep: set[str], devices: set[str] | None = No
 
 
 def _room_summary(st: dict, trv: bool, hass) -> dict:
-    """0.87.0: a TRV room's plain summary as attributes (as the decision sensor's); a watched room has none."""
+    """a TRV room's plain summary as attributes (as the decision sensor's); a watched room has none."""
     if not trv or not st or st.get("reason") == "unheated":
         return {}
     try:
@@ -119,7 +119,7 @@ def _room_summary(st: dict, trv: bool, hass) -> dict:
 
 class HcClimate(HcEntity, ClimateEntity):
 
-    async def async_lite_comfort(self) -> None:  # 0.92.0 (audit HC-092): a Lite action on a non-Lite thermostat
+    async def async_lite_comfort(self) -> None:  # audit HC-092: a Lite action on a non-Lite thermostat
         from homeassistant.exceptions import ServiceValidationError
         raise ServiceValidationError(f"{self.entity_id} is not an HC Lite thermostat")
 
@@ -127,7 +127,7 @@ class HcClimate(HcEntity, ClimateEntity):
         from homeassistant.exceptions import ServiceValidationError
         raise ServiceValidationError(f"{self.entity_id} is not an HC Lite thermostat")
     _attr_name = None
-    _unrecorded_attributes = frozenset(SUMMARY_KEYS)  # 0.87.0
+    _unrecorded_attributes = frozenset(SUMMARY_KEYS)
     if NATIVE_TEMPS:
         _attr_native_temperature_unit = UnitOfTemperature.CELSIUS
     else:
@@ -170,7 +170,7 @@ class HcClimate(HcEntity, ClimateEntity):
             return HVACAction.IDLE  # the valve is only exercised: a central boiler must not start for it
         if data.external is not None and data.external.hvac == "cool":
             return HVACAction.COOLING
-        if (data.details or {}).get("mode") == "cool":  # floor cooling (0.29.0)
+        if (data.details or {}).get("mode") == "cool":  # floor cooling
             return HVACAction.COOLING if data.output else HVACAction.IDLE
         return HVACAction.HEATING if data.output else HVACAction.IDLE
 
@@ -197,8 +197,8 @@ class HcClimate(HcEntity, ClimateEntity):
             "valve_exercising": data.reason == Reason.VALVE_EXERCISE,  # read by a central boiler (pump exercise)
             "valve_exercise_next": (n.isoformat() if (n := sup.exercise.next_run(dt_util.now())) else None),
             "control_type": self.coordinator.cfg.control,
-            "trv_heads": self.coordinator.all_heads() or None,  # 0.42.0: cards open HC info by a head
-            "room_climates": self._room_climates() or None,  # 0.43.0: the rooms of this boiler (their HC climates)
+            "trv_heads": self.coordinator.all_heads() or None,  # cards open HC info by a head
+            "room_climates": self._room_climates() or None,  # the rooms of this boiler (their HC climates)
             "leading_room": (lead.name if (lead := self.coordinator.leading_spec()) is not None else None),
             "flow_request": self._flow_request(),  # read by a central modulating boiler
             "flow_limit": zone_flow_limit(self.coordinator.conf, self.coordinator.cfg),  # ... its cap for this zone
@@ -214,7 +214,7 @@ class HcClimate(HcEntity, ClimateEntity):
             **controller_attributes(self.coordinator.cfg, sup, data.demand, dt_util.now()),
             **self._floor_attributes(),
             **self._managed_attributes(),
-            **_summary_attrs(self.coordinator),  # 0.87.0: "why heating / why not" (the dial card shows it)
+            **_summary_attrs(self.coordinator),  # "why heating / why not" (the dial card shows it)
         }
 
     def _room_climates(self) -> list[str]:
@@ -236,10 +236,10 @@ class HcClimate(HcEntity, ClimateEntity):
                 "managed_off": info["managed_off"]}
 
     def _floor_attributes(self) -> dict:
-        """The floor limit in effect (0.37.0); floor tempering (0.35.0): whether it heats for the floor now, the floor
+        """The floor limit in effect; floor tempering: whether it heats for the floor now, the floor
         target."""
         cfg, data = self.coordinator.cfg, self.coordinator.data
-        out = {"floor_limit": floor_limit_of(cfg)} if cfg.floor_system and floor_limit_of(cfg) > 0 else {}  # 0.37.0: in effect
+        out = {"floor_limit": floor_limit_of(cfg)} if cfg.floor_system and floor_limit_of(cfg) > 0 else {}  # in effect
         if cfg.floor_temper:
             out.update(floor_tempering=data.reason == Reason.FLOOR_TEMPER,
                        floor_target=(data.details or {}).get("floor_target"))
@@ -281,7 +281,7 @@ def heat_type(conf: dict) -> str:
         return "electric"
     if system.startswith("floor"):
         return "floor"
-    if source == "district_heating" or not drive(conf.get("control")).switches:  # 0.81.1: no boiler of its own
+    if source == "district_heating" or not drive(conf.get("control")).switches:  # no boiler of its own
         return "radiator"
     return "gas_boiler"
 
@@ -307,10 +307,10 @@ _NO_TARGET = {
 
 
 class HcRoomClimate(CoordinatorEntity, ClimateEntity):
-    """0.43.0: one room of the boiler. A TRV room regulates by its heads (its own target, presence, a manual target
+    """one room of the boiler. A TRV room regulates by its heads (its own target, presence, a manual target
     until the next change); a room without a TRV shows the house target and cannot be set (only the boiler reaches it)."""
 
-    async def async_lite_comfort(self) -> None:  # 0.92.0 (audit HC-092): a Lite action on a non-Lite thermostat
+    async def async_lite_comfort(self) -> None:  # audit HC-092: a Lite action on a non-Lite thermostat
         from homeassistant.exceptions import ServiceValidationError
         raise ServiceValidationError(f"{self.entity_id} is not an HC Lite thermostat")
 
@@ -321,7 +321,7 @@ class HcRoomClimate(CoordinatorEntity, ClimateEntity):
     _attr_has_entity_name = True
     _attr_name = None
     _attr_translation_key = "room"
-    _unrecorded_attributes = frozenset(SUMMARY_KEYS)  # 0.87.0
+    _unrecorded_attributes = frozenset(SUMMARY_KEYS)
     if NATIVE_TEMPS:
         _attr_native_temperature_unit = UnitOfTemperature.CELSIUS
     else:
@@ -428,7 +428,7 @@ class HcRoomClimate(CoordinatorEntity, ClimateEntity):
             "calibration": {h: v.get("calibration") for h, v in (st.get("heads") or {}).items()} or None,
             "control_type": c.cfg.control,
             "demand": 0,
-            **_room_summary(st, bool(self._trv), c.hass),  # 0.87.0: a TRV room's own plain summary
+            **_room_summary(st, bool(self._trv), c.hass),  # a TRV room's own plain summary
         }
         if host is None:
             out.pop("host_entity")
@@ -442,7 +442,7 @@ class HcRoomClimate(CoordinatorEntity, ClimateEntity):
             return None
 
     def _reject(self) -> None:
-        # 0.45.0: translated by Home Assistant into the user's language (the text here is the fallback)
+        # translated by Home Assistant into the user's language (the text here is the fallback)
         lang = "hu" if str(self.hass.config.language or "").startswith("hu") else "en"
         place = {"room": self._name, "host": self.coordinator.config_entry.title}
         raise ServiceValidationError(_NO_TARGET[lang].format(**place), translation_domain=DOMAIN,

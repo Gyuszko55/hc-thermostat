@@ -1,9 +1,9 @@
-"""Buffer tank instance (0.33.0): charges the tank by its temperatures, optionally led by the zones' demand.
+"""Buffer tank instance: charges the tank by its temperatures, optionally led by the zones' demand.
 
 The zones are ordinary HC instances that switch their circuit pumps / valves from the tank; this instance only reads
 whether any of them asks for heat (hvac_action "heating") and switches the heat source of the tank.
 
-0.54.0: up to four tank thermometers (top, upper, lower, bottom) with their volume shares, the tank volume and an
+up to four tank thermometers (top, upper, lower, bottom) with their volume shares, the tank volume and an
 optional existing charge percentage: stored heat, charge, the trend, and what each linked mixing circuit can still use
 (core/stratified.py) – information only, the charging above still goes by the top and the bottom.
 """
@@ -18,7 +18,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
 
-from .calls import call_service  # 0.93.1: a time limit on every output write
+from .calls import call_service  # a time limit on every output write
 from .const import (CONF_BOILER, CONF_BUFFER_BOTTOM, CONF_BUFFER_CHARGE, CONF_BUFFER_LOWER, CONF_BUFFER_TOP,
                     CONF_BUFFER_UPPER, CONF_MODE, CONF_ZONES, DOMAIN, MODE_ACTIVE, MODE_SHADOW)
 from .core.buffer import BufferCharger, BufferConfig, BufferDecision, fresh
@@ -37,15 +37,15 @@ def _temp(hass, entity_id: str | None, now: datetime, max_age_s: float) -> float
     state = hass.states.get(entity_id) if entity_id else None
     if state is None:
         return None  # no sensor (the bottom one is optional) or not loaded yet
-    value = state_value_c(state)  # 0.45.0: a tank thermometer in °F is read in °C
+    value = state_value_c(state)  # a tank thermometer in °F is read in °C
     if value is None or not -20.0 <= value <= 110.0:
-        return None  # 0.92.1 (audit HC-178): water in a tank is neither -40 nor 150 °C – a broken reading is no reading
+        return None  # audit HC-178: water in a tank is neither -40 nor 150 °C – a broken reading is no reading
     reported = getattr(state, "last_reported", None) or state.last_updated
     return fresh(value, (now - reported).total_seconds(), max_age_s)
 
 
 def _percent(hass, entity_id: str | None, now: datetime, max_age_s: float) -> float | None:
-    """An existing charge percentage of the tank (0.54.0), taken over unchanged; None when missing or stale."""
+    """An existing charge percentage of the tank, taken over unchanged; None when missing or stale."""
     state = hass.states.get(entity_id) if entity_id else None
     if state is None:
         return None
@@ -60,12 +60,12 @@ def _percent(hass, entity_id: str | None, now: datetime, max_age_s: float) -> fl
 
 
 def asking_zones(hass, zone_ids: list[str], live: bool = False) -> tuple:
-    """0.92.1 (audit HC-109): a live tank does not charge for a zone in shadow mode – that zone only says what it
+    """audit HC-109: a live tank does not charge for a zone in shadow mode – that zone only says what it
     would do; its own valve or pump is not switched."""
     out = []
     for entity_id in zone_ids:
         state = hass.states.get(entity_id)
-        # 0.92.1 (audit HC-174): an unknown / unavailable zone asks for nothing, whatever its last attributes said
+        # audit HC-174: an unknown / unavailable zone asks for nothing, whatever its last attributes said
         if state is not None and state.state not in ("off", "unknown", "unavailable") \
                 and state.attributes.get("hvac_action") == "heating" \
                 and not (live and state.attributes.get("hc_mode") == "shadow"):
@@ -82,13 +82,13 @@ class BufferCoordinator(DataUpdateCoordinator[BufferDecision]):
         known = BufferConfig.__dataclass_fields__
         self.buffer = BufferCharger(BufferConfig(**{k: v for k, v in data.items() if k in known and v is not None}))
         self._store = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}")
-        self.stock: Stock | None = None  # 0.54.0: the stratified tank
+        self.stock: Stock | None = None  # the stratified tank
         self.trend: dict = {}
         self._trend = StockTrend()
-        self.failsafe = StepFailsafe(hass, entry)  # 0.78.2: security review H2
+        self.failsafe = StepFailsafe(hass, entry)  # security review H2
 
     def plain_summary(self, language: str | None = None) -> dict | None:
-        """0.87.0: "why heating / why not" in a few plain lines (core/summary_roles.py)."""
+        """"why heating / why not" in a few plain lines (core/summary_roles.py)."""
         from .plain import role_plain
         return role_plain(self, "buffer", language)
 
@@ -113,7 +113,7 @@ class BufferCoordinator(DataUpdateCoordinator[BufferDecision]):
                                         _temp(self.hass, self.conf.get(CONF_BUFFER_BOTTOM), now, max_age),
                                         asking_zones(self.hass, zones, live=self.mode == MODE_ACTIVE), zones_given=bool(zones))
         except Exception:
-            # 0.78.2: a step that fails again and again must not leave the heat source charging (its
+            # a step that fails again and again must not leave the heat source charging (its
             # buffer_max_charge_s lives inside the failing step) – from the FAILSAFE_AFTER-th failure in a row it is
             # switched off; the charger's own state follows, so a working step starts from "off"
             if not self.failsafe.failed():
@@ -124,19 +124,19 @@ class BufferCoordinator(DataUpdateCoordinator[BufferDecision]):
             self.failsafe.ok()
         stop, by = stop_held(self.hass, now)
         if stop:
-            # 0.78.2 (security review M3): the house's life-safety stop – no charging, also in shadow
+            # security review M3: the house's life-safety stop – no charging, also in shadow
             self.buffer._switch(now, False)
             decision = BufferDecision(now, False, "safety_stop", decision.top, decision.bottom, decision.asking,
                                       {**(decision.details or {}), "safety_stop": by})
         self._update_stock(now, max_age)
         if decision.output != was or self.buffer.timed_out != getattr(self, "_saved_timed_out", None):
-            await self.async_save()  # 0.92.1 (audit HC-175): a timeout flag that changed alone is saved too
+            await self.async_save()  # audit HC-175: a timeout flag that changed alone is saved too
             self._saved_timed_out = self.buffer.timed_out
         self._switch_error = None
         if self.mode == MODE_ACTIVE or stop:
             await self._switch(decision.output)
         sync_source_problem(self.hass, self.config_entry, self.conf.get(CONF_BOILER), self._switch_error, self)
-        sync_stop_unconfirmed(self.hass, self.config_entry, stop, self.conf.get(CONF_BOILER), self)  # 0.92.1
+        sync_stop_unconfirmed(self.hass, self.config_entry, stop, self.conf.get(CONF_BOILER), self)
         return decision
 
     def layer_entities(self) -> dict[str, str]:
@@ -145,7 +145,7 @@ class BufferCoordinator(DataUpdateCoordinator[BufferDecision]):
         return {n: self.conf[k] for n, k in keys.items() if self.conf.get(k)}
 
     def _update_stock(self, now: datetime, max_age: float) -> None:
-        """0.54.0: the stratified tank – information only, never switches anything."""
+        """the stratified tank – information only, never switches anything."""
         try:
             ents = self.layer_entities()
             readings = {n: _temp(self.hass, e, now, max_age) for n, e in ents.items()}
@@ -155,7 +155,7 @@ class BufferCoordinator(DataUpdateCoordinator[BufferDecision]):
             _LOGGER.exception("Could not work out the buffer's stock")
 
     def circuits(self) -> list:
-        """The loaded mixing circuit instances linked to this tank (0.54.0)."""
+        """The loaded mixing circuit instances linked to this tank."""
         out = []
         for e in self.hass.config_entries.async_entries(DOMAIN):
             c = getattr(e, "runtime_data", None)
@@ -167,7 +167,7 @@ class BufferCoordinator(DataUpdateCoordinator[BufferDecision]):
         source = self.conf.get(CONF_BOILER)
         state = self.hass.states.get(source) if source else None
         if source and state is None:
-            # 0.78.2 (security review): a heat source entity that is gone is said once (it was silent)
+            # security review: a heat source entity that is gone is said once (it was silent)
             if not getattr(self, "_missing_said", False):
                 self._missing_said = True
                 _LOGGER.error("%s: the heat source's entity %s does not exist – HC cannot switch it", self.config_entry.title, source)

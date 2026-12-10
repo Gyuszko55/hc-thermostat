@@ -1,10 +1,10 @@
-"""Heat pump coordination instance (0.55.0, shadow only): what a heat pump charging a buffer tank should get – the
+"""Heat pump coordination instance (shadow only): what a heat pump charging a buffer tank should get – the
 ON/OFF request, the heat demand and a rarely changing flow target with the manual offset (core/hp_coord.py).
 
 It reads the linked buffer instance (its stratified stock and trend, its mixing circuits and their given-out targets),
 the outdoor thermometer, and optionally whether the heat pump runs now and a wood boiler signal.
 
-0.56.0: in a supervised trial or in active mode it writes – the flow target (number / input_number / climate), then the
+in a supervised trial or in active mode it writes – the flow target (number / input_number / climate), then the
 ON/OFF request (switch / input_boolean / climate hvac mode), and an optional heat demand signal – each output
 through output_writer.py (one writer, conflict detection, grace after a start, keep-alive, pause switch). The unit's
 own frost protection and the PLC's safety stay in charge.
@@ -28,7 +28,7 @@ from .circuit_coordinator import read_outdoor
 from .const import (CONF_SAFETY, CONF_HM_FLOW, CONF_HM_IN, CONF_HM_OUT, CONF_HP_POWER, CONF_HP_ENERGY, CONF_HM_COMPRESSOR, CONF_HP_TARGET_ROUND, CONF_HP_WATER_TEMP, CONF_HP_BUFFER, CONF_HP_DEMAND_OUT, CONF_HP_EXERCISE_OUT, CONF_HP_SUMMER_OUT, CONF_HP_RUNNING, CONF_HP_SWITCH, CONF_HP_TARGET_OUT, CONF_OUTDOOR,
                     CONF_WOOD, CONF_WOOD_TEMP, CONF_WRITE_CONFIRM, CONF_WRITE_KEEPALIVE, CONF_WRITE_RESTORE, CONF_WRITE_RESTORE_TRIES, CONF_ZONES, DOMAIN, WRITE_CONFIRM_DEFAULT)
 from .core.heat_meter import HeatMeter, HeatMeterConfig, HmSample
-from .core.hp_phases import PhaseMeter, PhSample  # 0.90.0
+from .core.hp_phases import PhaseMeter, PhSample
 from .safety_hub import hub_of, stop_held
 from .core.hp_coord import CircuitNeed, HeatPumpCoordinator, HpConfig, HpDecision, HpInputs
 from .core.wood import WoodConfig, WoodDetector
@@ -38,20 +38,20 @@ from .output_writer import OutputWriter, WriteControl
 
 _LOGGER = logging.getLogger(__name__)
 _INTERVAL = timedelta(seconds=30)
-_ASK_FRESH_S = 90  # 0.57.0: a zone asked this recently = it asks now (the circuits run every 30 s)
+_ASK_FRESH_S = 90  # a zone asked this recently = it asks now (the circuits run every 30 s)
 _SAVE_EVERY = timedelta(minutes=10)
 RUNNING_W = 100.0  # a power reading above this means the heat pump runs
-# 0.57.1: a number means "runs" only with a unit HC understands; anything else is "not known" (None), so a kW, A or Hz
+# a number means "runs" only with a unit HC understands; anything else is "not known" (None), so a kW, A or Hz
 # reading is no longer taken as watts (which made the heat pump's own heat look like wood)
 RUNNING_ABOVE = {"W": RUNNING_W, "kW": 0.1, "mW": RUNNING_W * 1000, "A": 0.5, "mA": 500.0, "Hz": 0.0, "rpm": 0.0,
                  "%": 0.0}
-# 0.59.0: a measured number (power, current…) that says "runs" but has not been reported for this long is not trusted:
+# a measured number (power, current…) that says "runs" but has not been reported for this long is not trusted:
 # a meter that stopped reporting at 1.5 kW must not keep the heat pump "running" (and wood looking impossible).
 # A stale low reading stays "does not run" – a quiet meter at idle is normal.
 RUNNING_MAX_AGE_S = 900.0
-TARGET_TOL_C = 0.4  # 0.70.0: the unit's reported target may differ this much from the sent one (its own rounding)
-TARGET_MISMATCH_S = 600.0  # 0.70.0: a larger difference lasting this long is a mismatch
-STANDBY_W = 10.0  # 0.70.0: a power reading above this (and below the compressor's threshold): switched on, standing
+TARGET_TOL_C = 0.4  # the unit's reported target may differ this much from the sent one (its own rounding)
+TARGET_MISMATCH_S = 600.0  # a larger difference lasting this long is a mismatch
+STANDBY_W = 10.0  # a power reading above this (and below the compressor's threshold): switched on, standing
 
 
 def reading_age_s(state, now: datetime | None = None) -> float | None:
@@ -67,12 +67,12 @@ def reading_age_s(state, now: datetime | None = None) -> float | None:
 
 def run_state(hass, entity_id: str | None, now: datetime | None = None, running_w: float | None = None,
               standby_w: float | None = None) -> tuple[str, float | None]:
-    """0.70.0: what the heat pump does – ("heating" | "standby" | "stopped" | "unknown", the power reading in W or None).
+    """what the heat pump does – ("heating" | "standby" | "stopped" | "unknown", the power reading in W or None).
     heating: the compressor runs (above `hp_running_w`); standby: switched on but the compressor stands – a power reading
     between `hp_standby_w` and `hp_running_w` (frost protection, circulation, electronics), a climate on but idle, or a
     "standby" state; stopped: off / at about zero; unknown: no reading, or a "runs" reading not reported for
     RUNNING_MAX_AGE_S (a meter that went quiet must not keep the compressor running). A quiet low reading stays what it
-    was (as since 0.59.0: a meter at idle is often silent) – its age is shown next to it."""
+    was (as since a meter at idle is often silent) – its age is shown next to it."""
     state = hass.states.get(entity_id) if entity_id else None
     if state is None or state.state in ("unavailable", "unknown"):
         return "unknown", None
@@ -82,7 +82,7 @@ def run_state(hass, entity_id: str | None, now: datetime | None = None, running_
         updated = getattr(state, "last_updated", None)
         if action in ("heating", "preheating", "defrosting") and now is not None and updated is not None \
                 and (now - updated).total_seconds() > 3600:
-            return "unknown", None  # 0.92.1 (audit HC-180): a "heating" not refreshed for an hour is not believed
+            return "unknown", None  # audit HC-180: a "heating" not refreshed for an hour is not believed
         if action in ("heating", "preheating", "defrosting"):
             return "heating", None
         if state.state == "off" or action == "off":
@@ -103,7 +103,7 @@ def run_state(hass, entity_id: str | None, now: datetime | None = None, running_
     unit = str(state.attributes.get("unit_of_measurement") or "").strip()
     above = RUNNING_ABOVE.get(unit)
     to_w = {"W": 1.0, "kW": 1000.0, "mW": 0.001}.get(unit)
-    if running_w is not None and to_w is not None:  # 0.69.0: the compressor's own power threshold
+    if running_w is not None and to_w is not None:  # the compressor's own power threshold
         above = running_w / to_w
     if above is None:
         return "unknown", None
@@ -117,13 +117,13 @@ def run_state(hass, entity_id: str | None, now: datetime | None = None, running_
     if result == "heating":
         age = reading_age_s(state, now)
         if age is not None and age > RUNNING_MAX_AGE_S:
-            return "unknown", watts  # 0.59.0: an old "runs" reading – not known
+            return "unknown", watts  # an old "runs" reading – not known
     return result, watts
 
 
 RUN_BOOL = {"heating": True, "standby": False, "stopped": False, "unknown": None}
 
-# 0.75.0: the heat meter's readings
+# the heat meter's readings
 POWER_TO_W = {"W": 1.0, "kW": 1000.0, "mW": 0.001}
 FLOW_TO_LMIN = {"": 1.0, "L/min": 1.0, "l/min": 1.0, "L/h": 1 / 60, "l/h": 1 / 60, "m³/h": 1000 / 60, "m3/h": 1000 / 60,
                 "gal/min": 3.785411784}
@@ -148,7 +148,7 @@ def power_unit(hass, entity_id: str | None) -> bool:
 
 
 def read_energy_kwh(hass, entity_id: str | None) -> float | None:
-    """0.90.0: an electricity counter in kWh (Wh / MWh converted). A counter reports only when it grows, so it is not
+    """an electricity counter in kWh (Wh / MWh converted). A counter reports only when it grows, so it is not
     judged by its age – only unavailable or not a number is None."""
     state = hass.states.get(entity_id) if entity_id else None
     if state is None or state.state in ("unavailable", "unknown", ""):
@@ -159,7 +159,7 @@ def read_energy_kwh(hass, entity_id: str | None) -> float | None:
         return None
     unit = str(state.attributes.get("unit_of_measurement") or "kWh").strip()
     if not math.isfinite(value):
-        return None  # 0.92.1 (audit HC-185)
+        return None  # audit HC-185
     return value / 1000 if unit == "Wh" else value * 1000 if unit == "MWh" else value
 
 
@@ -172,7 +172,7 @@ def read_power_w(hass, entity_id: str | None, now: datetime, max_age_s: float) -
         value = float(state.state)
     except (TypeError, ValueError):
         return None
-    return None if to_w is None or not math.isfinite(value) else value * to_w  # 0.92.1 (HC-185): no inf
+    return None if to_w is None or not math.isfinite(value) else value * to_w  # HC-185: no inf
 
 
 def read_compressor_active(hass, entity_id: str | None, now: datetime, max_age_s: float) -> bool | None:
@@ -196,7 +196,7 @@ def read_flow_lmin(hass, entity_id: str | None, now: datetime, max_age_s: float)
         value = float(state.state)
     except (TypeError, ValueError):
         return None
-    return None if to is None or not math.isfinite(value) else value * to  # 0.92.1 (HC-185): no inf
+    return None if to is None or not math.isfinite(value) else value * to  # HC-185: no inf
 
 
 def read_temp_c(hass, entity_id: str | None, now: datetime, max_age_s: float) -> float | None:
@@ -211,7 +211,7 @@ def on_state(hass, entity_id: str | None, now: datetime | None = None, running_w
 
 
 def _layers(stock) -> tuple:
-    """0.65.0: the tank's layers for the demand-based charging: (name, °C, litres, measured), top first."""
+    """the tank's layers for the demand-based charging: (name, °C, litres, measured), top first."""
     if stock is None:
         return ()
     vol = getattr(stock, "volume_l", None) or 0
@@ -224,41 +224,41 @@ class HpCoordCoordinator(DataUpdateCoordinator[HpDecision]):
         super().__init__(hass, _LOGGER, config_entry=entry, name=f"{DOMAIN}_hp_coord", update_interval=_INTERVAL)
         data = {**entry.data, **entry.options}
         self.conf = data
-        self.write = WriteControl(hass, entry, data)  # 0.56.0
+        self.write = WriteControl(hass, entry, data)
         self.mode = self.write.mode
         keep = float(data.get(CONF_WRITE_KEEPALIVE) or 0)
         confirm = data.get(CONF_WRITE_CONFIRM)
         confirm = float(WRITE_CONFIRM_DEFAULT if confirm is None else confirm)
-        # 0.73.0: supervised restore of a lasting conflict (off by default)
+        # supervised restore of a lasting conflict (off by default)
         rs = {"restore_s": 60.0 * float(data.get(CONF_WRITE_RESTORE) or 0),
               "restore_tries": int(data.get(CONF_WRITE_RESTORE_TRIES) or 3)}
         self.out_target = OutputWriter(hass, data.get(CONF_HP_TARGET_OUT), keepalive_s=keep, confirm_s=confirm,
-                                       round_mode=str(data.get(CONF_HP_TARGET_ROUND) or "device"), **rs)  # 0.64.0
+                                       round_mode=str(data.get(CONF_HP_TARGET_ROUND) or "device"), **rs)
         self.out_switch = OutputWriter(hass, data.get(CONF_HP_SWITCH), onoff=True, keepalive_s=keep, confirm_s=confirm, **rs)
         self.out_demand = OutputWriter(hass, data.get(CONF_HP_DEMAND_OUT), onoff=True, keepalive_s=keep, confirm_s=confirm, **rs)
         self.out_summer = OutputWriter(hass, data.get(CONF_HP_SUMMER_OUT), onoff=True, keepalive_s=keep, confirm_s=confirm, **rs)
         self.out_exercise = OutputWriter(hass, data.get(CONF_HP_EXERCISE_OUT), onoff=True, keepalive_s=keep, confirm_s=confirm, **rs)
         self._started = dt_util.now()
         self.hp = HeatPumpCoordinator(HpConfig.from_conf(data))
-        self.wood = WoodDetector(WoodConfig.from_conf(data))  # 0.61.0: wood from the boiler's thermometer
+        self.wood = WoodDetector(WoodConfig.from_conf(data))  # wood from the boiler's thermometer
         self.wood_temp: float | None = None
-        self._mismatch_since: datetime | None = None  # 0.70.0
+        self._mismatch_since: datetime | None = None
         self.offset: float | None = None  # the number entity's value (restored by it)
         self._store = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}")
         self._last_save = dt_util.now()
-        # 0.75.0: the water-side heat meter – only with all three readings given (nothing changes without them)
+        # the water-side heat meter – only with all three readings given (nothing changes without them)
         self.heat_meter = HeatMeter(HeatMeterConfig.from_conf(data)) \
             if all(data.get(k) for k in (CONF_HM_OUT, CONF_HM_IN, CONF_HM_FLOW)) else None
-        # 0.90.0: the operating phases, the frost loss, the SPF and the tank balance (with the heat meter)
+        # the operating phases, the frost loss, the SPF and the tank balance (with the heat meter)
         self.phases = PhaseMeter(self.heat_meter.cfg.hm_max_gap_s) if self.heat_meter is not None else None
-        # 0.77.0: the life-safety latch: the heat pump gets no ON and no heat demand while it holds
+        # the life-safety latch: the heat pump gets no ON and no heat demand while it holds
         hub = hub_of(hass)
         hub.watch(entry.entry_id, list(data.get(CONF_SAFETY) or []))
         self.safety = hub if data.get(CONF_SAFETY) else None
-        self.failsafe = StepFailsafe(hass, entry)  # 0.78.2: security review H2
+        self.failsafe = StepFailsafe(hass, entry)  # security review H2
 
     def plain_summary(self, language: str | None = None) -> dict | None:
-        """0.87.0: "why heating / why not" in a few plain lines (core/summary_roles.py)."""
+        """"why heating / why not" in a few plain lines (core/summary_roles.py)."""
         from .plain import role_plain
         return role_plain(self, "hp_coord", language)
 
@@ -267,7 +267,7 @@ class HpCoordCoordinator(DataUpdateCoordinator[HpDecision]):
         return not self.write.writing(dt_util.now())
 
     def power_entity(self) -> str | None:
-        """0.75.0: the electric power for the COP – an own power sensor, else the "runs" signal when it is a power."""
+        """the electric power for the COP – an own power sensor, else the "runs" signal when it is a power."""
         own = self.conf.get(CONF_HP_POWER)
         if own:
             return own
@@ -275,7 +275,7 @@ class HpCoordCoordinator(DataUpdateCoordinator[HpDecision]):
         return run if power_unit(self.hass, run) else None
 
     def heat_step(self, now: datetime) -> dict | None:
-        """0.75.0: one heat meter reading (every 30 s with the coordination)."""
+        """one heat meter reading (every 30 s with the coordination)."""
         hm = self.heat_meter
         if hm is None:
             return None
@@ -298,7 +298,7 @@ class HpCoordCoordinator(DataUpdateCoordinator[HpDecision]):
         hz = read_compressor_active(self.hass, compressor, now, age) if compressor else None
         hm.step(HmSample(now, t_out, t_in, flow, p_w, self.hp.cfg.hp_running_w, busy, power is not None,
                          compressor_active=hz, compressor_source=bool(compressor)))
-        if getattr(self, "phases", None) is not None:  # 0.90.0
+        if getattr(self, "phases", None) is not None:
             buf = self.buffer_coordinator()
             stock = getattr(buf, "stock", None)
             self.phases.step(PhSample(now, flow, t_out, t_in, p_w, busy, hz, self.hp.cfg.hp_running_w,
@@ -314,13 +314,13 @@ class HpCoordCoordinator(DataUpdateCoordinator[HpDecision]):
         out = {**hm.info, "power_entity": self.power_entity(),
                "compressor_entity": self.conf.get(CONF_HM_COMPRESSOR), "scope": hm.cfg.hm_power_scope,
                "resolution": hm.cfg.hm_resolution}
-        if getattr(self, "phases", None) is not None:  # 0.90.0
+        if getattr(self, "phases", None) is not None:
             out["phases"] = self.phases.info(hm.info.get("cop_today"), hm.info.get("cop_total"))
             out["energy_entity"] = self.conf.get(CONF_HP_ENERGY)
         return out
 
     def water_temp(self) -> float | None:
-        """0.64.0: the heat pump's own water thermometer (shown on the chart next to the targets)."""
+        """the heat pump's own water thermometer (shown on the chart next to the targets)."""
         eid = self.conf.get(CONF_HP_WATER_TEMP)
         state = self.hass.states.get(eid) if eid else None
         if state is None or state.state in ("unavailable", "unknown"):
@@ -338,9 +338,9 @@ class HpCoordCoordinator(DataUpdateCoordinator[HpDecision]):
         data = await self._store.async_load() or {}
         self.hp.restore(data, dt_util.now())
         if self.heat_meter is not None:
-            self.heat_meter.restore(data.get("heat_meter"))  # 0.75.0
+            self.heat_meter.restore(data.get("heat_meter"))
         if getattr(self, "phases", None) is not None:
-            self.phases.restore(data.get("hp_phases"))  # 0.90.0
+            self.phases.restore(data.get("hp_phases"))
 
     async def async_save(self) -> None:
         now = dt_util.now()
@@ -370,13 +370,13 @@ class HpCoordCoordinator(DataUpdateCoordinator[HpDecision]):
                 if d is not None:
                     asked = [t for t in cc.circuit.last_ask.values() if (now - t).total_seconds() <= _ASK_FRESH_S]
                     circuits.append(CircuitNeed(e.title, d.demand,
-                                                    # 0.64.0: the demanded target, never the tank-capped one
+                                                    # the demanded target, never the tank-capped one
                                                     d.demand_target if d.demand_target is not None else d.target,
                                                     cc.circuit.cfg.circuit_margin, bool(asked)))
             if not circuits:  # no circuit linked: the buffer's own zones say whether heat is wanted
                 zones_asking = bool(asking_zones(self.hass, list(buf.conf.get(CONF_ZONES) or []), live=self.mode != "shadow"))
         run = run_state(self.hass, self.conf.get(CONF_HP_RUNNING), now, self.hp.cfg.hp_running_w,
-                        self.hp.cfg.hp_standby_w)  # 0.70.0
+                        self.hp.cfg.hp_standby_w)
         return HpInputs(outdoor=read_outdoor(self.hass, self.conf.get(CONF_OUTDOOR), now),
                         top=stock.top if stock is not None else None,
                         charge=stock.charge if stock is not None else None,
@@ -390,7 +390,7 @@ class HpCoordCoordinator(DataUpdateCoordinator[HpDecision]):
                         layers=_layers(stock))
 
     def _wood_signal(self, now: datetime) -> bool | None:
-        """The wood signal: a direct contact first; else (0.61.0) the wood boiler's thermometer by two thresholds."""
+        """The wood signal: a direct contact first; else the wood boiler's thermometer by two thresholds."""
         if self.conf.get(CONF_WOOD):
             return on_state(self.hass, self.conf.get(CONF_WOOD), now)
         eid = self.conf.get(CONF_WOOD_TEMP)
@@ -406,7 +406,7 @@ class HpCoordCoordinator(DataUpdateCoordinator[HpDecision]):
         return self.wood.step(now, temp)
 
     def wood_info(self, now: datetime) -> dict:
-        """0.61.0: where the wood signal comes from, for the info panel."""
+        """where the wood signal comes from, for the info panel."""
         by = "signal" if self.conf.get(CONF_WOOD) else "temp" if self.conf.get(CONF_WOOD_TEMP) else None
         out = {"by": by}
         if by == "temp":
@@ -416,7 +416,7 @@ class HpCoordCoordinator(DataUpdateCoordinator[HpDecision]):
         return out
 
     def _running_age(self, now: datetime) -> float | None:
-        """0.59.0: how old the "runs" reading is (shown next to it)."""
+        """how old the "runs" reading is (shown next to it)."""
         eid = self.conf.get(CONF_HP_RUNNING)
         state = self.hass.states.get(eid) if eid else None
         if state is None:
@@ -427,12 +427,12 @@ class HpCoordCoordinator(DataUpdateCoordinator[HpDecision]):
     async def _async_update_data(self) -> HpDecision:
         now = dt_util.now()
         was = (self.hp.enable, self.hp.heating, self.hp.cold_latched, self.hp.summer)
-        # 0.78.2 (security review H1): the latch is read before the step, so a failing step cannot hide it
+        # security review H1: the latch is read before the step, so a failing step cannot hide it
         stop = self._safety_held(now)
         try:
             decision = self.hp.step(now, self.inputs(now))
         except Exception:
-            # 0.78.2: a step that fails again and again must not leave the heat pump on – from the FAILSAFE_AFTER-th
+            # a step that fails again and again must not leave the heat pump on – from the FAILSAFE_AFTER-th
             # failure in a row: no ON, no heat demand, no exercise, the lowest flow target; summer mode stays as it
             # was. A held safety stop does not wait for that: its decision follows below from the first failure.
             if not self.failsafe.failed() and not stop:
@@ -444,8 +444,8 @@ class HpCoordCoordinator(DataUpdateCoordinator[HpDecision]):
         else:
             self.failsafe.ok()
         if stop:
-            # 0.77.0: no ON, no heat demand, no exercise, the lowest target – the wired chain does the real stop
-            # 0.92.1 (audit HC-127): its own enable goes off too – after the acknowledgement it starts again only on a
+            # no ON, no heat demand, no exercise, the lowest target – the wired chain does the real stop
+            # audit HC-127: its own enable goes off too – after the acknowledgement it starts again only on a
             # fresh demand and after its minimum off time
             if self.hp.enable:
                 self.hp.enable, self.hp.last_change = False, now
@@ -454,17 +454,17 @@ class HpCoordCoordinator(DataUpdateCoordinator[HpDecision]):
                                target=self.hp.cfg.hp_flow_min,
                                details={**decision.details, "safety_stop": list(self._safety_by)})
         day = self.heat_meter.day if self.heat_meter is not None else None
-        heat = self.heat_step(now)  # 0.75.0
+        heat = self.heat_step(now)
         if heat is not None:
             decision.details["heat_meter"] = heat
-        # 0.92.0 (audit HC-046): the outputs first, the state saved after them – a save never delays a stop
+        # audit HC-046: the outputs first, the state saved after them – a save never delays a stop
         save = was != (self.hp.enable, self.hp.heating, self.hp.cold_latched, self.hp.summer) \
             or decision.details.get("target_changed") or now - self._last_save >= _SAVE_EVERY \
             or (heat is not None and day != self.heat_meter.day)
         await self.write.tick(now)
         writing, up = self.write.writing(now), (now - self._started).total_seconds()
         # the target first, so an ON finds the right water asked for; then ON / OFF, then the demand signal
-        # 0.78.2 (security review H1): the safety stop's OFF, no demand, no exercise and lowest target are forced –
+        # security review H1: the safety stop's OFF, no demand, no exercise and lowest target are forced –
         # shadow, an ended trial, paused writing, the grace after a start and a conflict do not hold them back
         for out, value, forced in ((self.out_target, decision.target, stop), (self.out_switch, decision.enable, stop),
                                    (self.out_demand, decision.heat_demand, stop),
@@ -478,13 +478,13 @@ class HpCoordCoordinator(DataUpdateCoordinator[HpDecision]):
         return decision
 
     def _safety_held(self, now: datetime) -> bool:
-        """0.78.2: the life-safety latch holds (checking it may fail too – then what the latch last knew)."""
-        # 0.78.2 (M3): its own latch, else the shared one
+        """the life-safety latch holds (checking it may fail too – then what the latch last knew)."""
+        # M3: its own latch, else the shared one
         held, self._safety_by = stop_held(self.hass, now, self.safety)
         return held
 
     def _target_check(self, now: datetime, d: HpDecision, writing: bool) -> None:
-        """0.70.0 (a tester's request): does the heat pump use the target HC asks for? The worked-out (raw), the
+        """a tester's request: does the heat pump use the target HC asks for? The worked-out (raw), the
         given-out and the really sent target next to what the unit reports back. While HC writes, a difference above
         TARGET_TOL_C lasting TARGET_MISMATCH_S is a mismatch (shown in amber on the diagram); in shadow the unit's own
         target is only shown – HC asks nothing then."""
@@ -504,7 +504,7 @@ class HpCoordCoordinator(DataUpdateCoordinator[HpDecision]):
                                      "diff": diff, "writing": writing, "mismatch": lasting,
                                      "mismatch_min": round((now - self._mismatch_since).total_seconds() / 60)
                                      if self._mismatch_since else None,
-                                     # 0.73.0: the supervised restore of the target (None: off)
+                                     # the supervised restore of the target (None: off)
                                      "restore": {"status": self.out_target.status, "count": g.restore_count,
                                                  "tries": g.restore_tries, "failed": g.failed}
                                      if g is not None and g.restore_after_s > 0 else None}

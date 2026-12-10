@@ -1,4 +1,4 @@
-"""0.67.0 – the night window of the schedule, with an optional weekend night.
+"""the night window of the schedule, with an optional weekend night.
 
 A night belongs to the morning it ends on: the nights ending on Saturday and Sunday morning (Friday and Saturday
 evening's) use the weekend times when both are given, every other night the weekday times. Without weekend times

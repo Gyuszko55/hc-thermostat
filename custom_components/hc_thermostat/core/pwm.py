@@ -16,7 +16,7 @@ class Pwm:
         self.last_change: datetime | None = None
         self.cycle_start: datetime | None = None
         self._deferred = False  # refused by the load limit: the cycle starts again when the room is granted
-        # useful seconds a cycle wanted but did not get (0.47.0: with a valve delay; 0.48.1: for every relay, and also
+        # useful seconds a cycle wanted but did not get (with a valve delay; for every relay, and also
         # what a shortened run left over) – carried into the next cycles, so small demands add up to a real run
         self.carry_s = 0.0
         self._small = 0.0  # useful seconds too few for the minimum run (carried whole)
@@ -24,7 +24,7 @@ class Pwm:
         self._delay = max(0.0, cfg.valve_delay_s)  # the delay of this cycle: none when the relay stays on into it
 
     def _on_time(self, demand: float) -> float:
-        """The run of this cycle in seconds. 0.48.1 (an outside review, measured): a full cycle only when the useful
+        """The run of this cycle in seconds. an outside review, measured: a full cycle only when the useful
         demand itself reaches it – before, the valve delay was added first and a 40 % demand already ran without a
         break (15-minute cycle, 10-minute delay: 17 % or 97 %, nothing between). A run cut by the minimum off time
         leaves its missing useful seconds to the carry."""
@@ -33,7 +33,7 @@ class Pwm:
         if useful > 0:
             useful = min(cfg.cycle_s, useful + self.carry_s)  # small demands of earlier cycles add up
         full_at = cfg.cycle_s - cfg.min_off_s
-        # 0.92.0 (own finding, audit HC-064): a minimum run longer than the cycle let nothing run, not even at 100 %
+        # own finding, audit HC-064: a minimum run longer than the cycle let nothing run, not even at 100 %
         # demand; it now counts as one cycle (the run itself still lasts the minimum – step() holds it)
         if useful < min(cfg.min_on_s, cfg.cycle_s):
             on = 0.0
@@ -60,10 +60,10 @@ class Pwm:
 
     def step(self, now: datetime, demand: float,
              allow_on: Callable[[bool], bool] | None = None) -> tuple[bool, str | None]:
-        """allow_on(renew): a shared load limit (0.28.0) – asked before switching on, and by a zone that stays on
+        """allow_on(renew): a shared load limit – asked before switching on, and by a zone that stays on
         into a new cycle (renew=True); refused, the cycle starts again later and the relay stays (or goes) off."""
         cfg = self._cfg
-        # 0.78.2 (M5): a clock that jumped back – a switch time in the future would hold the relay ON, a cycle start
+        # M5: a clock that jumped back – a switch time in the future would hold the relay ON, a cycle start
         # in the future would ask for ON with any demand
         self.last_change = rebase(now, self.last_change, self.output, cfg.min_on_s)
         if self.cycle_start is not None and self.cycle_start > now:
@@ -76,7 +76,7 @@ class Pwm:
         if cfg.pwm_midcycle_start and not want and not self.output and not new_cycle and not self._deferred \
                 and self._on_time(demand) > 0 \
                 and not self._burned_this_cycle() and self._off_long_enough(now):
-            # 0.44.2: a demand that grows past the minimum run only mid-cycle (the cycle began below it) used to wait
+            # a demand that grows past the minimum run only mid-cycle (the cycle began below it) used to wait
             # for the next cycle – up to a whole cycle (30 min) with the room under its target. Start a cycle now.
             self.cycle_start, want = now, True
         if allow_on is not None and want and self.output and new_cycle and not allow_on(True):
@@ -94,7 +94,7 @@ class Pwm:
             self.cycle_start, self._deferred = now, True  # the on-time starts when the room is granted: staggered
             return False, "load_limit"
         if want and (self._deferred or not self._burned_this_cycle()):
-            # 0.44.5 (as Versatile Thermostat #2194): a start delayed by the minimum off time used to lose the delay
+            # as Versatile Thermostat #2194: a start delayed by the minimum off time used to lose the delay
             # from its run (40 %, 30-min cycle: 8 instead of 12 min). The cycle begins when the burner really starts.
             self.cycle_start = now
         self._deferred = False
@@ -129,7 +129,7 @@ class Pwm:
         self.cycle_start = parse_dt(data.get("cycle_start"))
         try:
             c = float(data.get("carry_s") or 0.0)
-            # 0.92.1 (audit HC-193): within one cycle, a damaged value none
+            # audit HC-193: within one cycle, a damaged value none
             self.carry_s = max(0.0, min(float(self._cfg.cycle_s), c)) if c == c and abs(c) != float("inf") else 0.0
         except (TypeError, ValueError):
             self.carry_s = 0.0

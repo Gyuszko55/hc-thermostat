@@ -1,5 +1,5 @@
-"""Floor heating helpers: the floor temperature limit by covering and probe position (0.37.0), and the floor
-tempering offset (0.35.0).
+"""Floor heating helpers: the floor temperature limit by covering and probe position, and the floor
+tempering offset.
 
 The limits below are starting points, not a design: EN 1264 allows 29 °C at the floor surface in occupied zones;
 wood and laminate makers ask for about 27 °C at the surface. A probe deeper in the screed (between the pipes, or

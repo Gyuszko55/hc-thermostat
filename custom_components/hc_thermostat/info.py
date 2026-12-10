@@ -1,4 +1,4 @@
-"""Info panel (0.34.0): everything one HC instance knows, read only – for the "HC info" sidebar panel.
+"""Info panel: everything one HC instance knows, read only – for the "HC info" sidebar panel.
 
 `hc_thermostat/info_list` lists the instances; `hc_thermostat/info` returns one instance's data: what it is (source,
 system, control, role), the decision with its text, the inputs it decided on (with their age), the devices it reads
@@ -18,13 +18,13 @@ from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.util import dt as dt_util
 
-from .providers import ask  # 0.106.0 (M4a)
-from .core.emitter_profiles import floor_limit_from, floor_limit_of, temper_offset_of  # 0.104.0 (M2c)
-from .core.drives import drive  # 0.104.0 (M2b)
+from .providers import ask  # M4a
+from .core.emitter_profiles import floor_limit_from, floor_limit_of, temper_offset_of  # M2c
+from .core.drives import drive  # M2b
 from .const import DOMAIN, PRESETS
-from .core.defaults import timing_advice  # 0.106.0: the timing rules live in the defaults
+from .core.defaults import timing_advice  # the timing rules live in the defaults
 from .core.messages import explain
-from .core import week  # 0.72.0
+from .core import week
 from .units import finite, state_value_c
 
 
@@ -73,32 +73,32 @@ def _entities(hass, conf: dict) -> dict:
     return out
 
 
-_SECRET_KEYS = ("guard_token", "guard_password")  # 0.78.2
+_SECRET_KEYS = ("guard_token", "guard_password")
 
 
 def _instance(hass, entry) -> dict:
     c = entry.runtime_data
-    # 0.78.2: the guard's token and the device password never leave Home Assistant (the panel shows only "set")
+    # the guard's token and the device password never leave Home Assistant (the panel shows only "set")
     conf = {k: ("********" if k in _SECRET_KEYS and v else v) for k, v in dict(c.conf).items()}
     role = conf.get("role", "standalone")
     base = {"entry_id": entry.entry_id, "title": entry.title, "role": role, "mode": c.mode,
             "heat_source": conf.get("heat_source"), "system": conf.get("system"), "control": conf.get("control"),
             "entities": _entities(hass, conf), "conf": jsonable(conf),
-            # 0.87.0: "why heating / why not" for every role (the room thermostat sets its own below)
+            # "why heating / why not" for every role (the room thermostat sets its own below)
             "summary_hu": _plain(c, "hu"), "summary_en": _plain(c, "en")}
-    if role == "circuit":  # 0.54.0, shadow only
+    if role == "circuit":  # shadow only
         return {**base, "mode": c.write.mode, "write": jsonable(c.write.info(c.data.now)) if c.data else {},
                 "outputs": {"target": jsonable(c.out.info())}, "decision": jsonable(c.data), "zones": jsonable(c.zones),
                 "config": jsonable(c.circuit.cfg), "buffer": jsonable(c.usable),
                 "state": jsonable(c.circuit.state(c.data.now)) if c.data else {}}
-    if role == "hp_coord":  # 0.55.0, shadow only
+    if role == "hp_coord":  # shadow only
         return {**base, "mode": c.write.mode, "write": jsonable(c.write.info(c.data.now)) if c.data else {},
                 "outputs": jsonable(c.outputs()), "decision": jsonable(c.data), "config": jsonable(c.hp.cfg),
                 "inputs": jsonable(c.inputs(c.data.now)) if c.data else None, "offset": c.offset,
                 "wood": jsonable(c.wood_info(c.data.now)) if c.data and hasattr(c, "wood_info") else None,
                 "state": jsonable(c.hp.state(c.data.now)) if c.data else {},
-                "water": c.water_temp() if hasattr(c, "water_temp") else None,  # 0.64.0
-                "heat": jsonable(c.heat_info()) if hasattr(c, "heat_info") else None}  # 0.75.0
+                "water": c.water_temp() if hasattr(c, "water_temp") else None,
+                "heat": jsonable(c.heat_info()) if hasattr(c, "heat_info") else None}
     if role in ("central", "buffer"):
         d = c.data
         extra = {"decision": jsonable(d)}
@@ -112,10 +112,10 @@ def _instance(hass, entry) -> dict:
         else:
             extra["config"] = jsonable(c.buffer.cfg)
             extra["state"] = c.buffer.state()
-            extra["stock"] = jsonable(c.stock)  # 0.54.0: the stratified tank
+            extra["stock"] = jsonable(c.stock)  # the stratified tank
             extra["trend"] = jsonable(c.trend)
             extra["circuits"] = [{"entry_id": e.entry_id, "title": e.title, "target": cc.data.target if cc.data else None,
-                                  "demand_target": cc.data.demand_target if cc.data else None,  # 0.64.0
+                                  "demand_target": cc.data.demand_target if cc.data else None,
                                   "cap_state": cc.data.cap_state if cc.data else None,
                                   **jsonable(cc.usable or {})} for e, cc in c.circuits()]
         return {**base, **extra}
@@ -127,7 +127,7 @@ def _instance(hass, entry) -> dict:
         "decision": jsonable(d),
         "text_hu": explain(d, "hu", c.room_wording) if d else None,
         "text_en": explain(d, "en", c.room_wording) if d else None,
-        # 0.84.0: "why heating / why not" in plain words, above the technical details
+        # "why heating / why not" in plain words, above the technical details
         "summary_hu": _plain(c, "hu"), "summary_en": _plain(c, "en"),
         "inputs": jsonable(getattr(c, "last_inputs", None)),
         "config": jsonable(c.cfg),
@@ -137,11 +137,11 @@ def _instance(hass, entry) -> dict:
                                                                  "target_vacation", "target_comfort", "target_eco",
                                                                  "target_cool", "frost_temp")},
                     "night": [c.cfg.night_start, c.cfg.night_end],
-                    # 0.72.0: the weekly program (stored form) and its levels' temperatures
+                    # the weekly program (stored form) and its levels' temperatures
                     "week": week.to_raw(sup.week), "week_level": week.level_at(sup.week, dt_util.now()) if sup.week else None,
                     "levels": {lv: sup.level_target(lv) for lv in week.LEVELS}},
         "state": jsonable(sup.state()),
-        "switch_log": list(c.switch_log.items)[-100:] if hasattr(c, "switch_log") else [],  # 0.79.0
+        "switch_log": list(c.switch_log.items)[-100:] if hasattr(c, "switch_log") else [],
         "live": {"season_on": sup.season_on, "fault": sup.fault, "boost_forecast": None,
                  "floor_temper_on": sup.temper_on if c.cfg.floor_temper else None,
                  "floor_limit": {"value": floor_limit_of(c.cfg), "from": floor_limit_from(c.cfg),
@@ -149,13 +149,13 @@ def _instance(hass, entry) -> dict:
                  "learned": {"afterheat": jsonable(sup.learner.afterheat(d.outdoor)) if d else None,
                              "minutes_per_degree": jsonable(sup.learner.minutes_per_degree(d.outdoor)) if d else None,
                              "tpi_coef_int": jsonable(sup.learner.tpi_coef_int), "tpi_offset": jsonable(sup.learner.tpi_offset)},
-                 # 0.69.0: how the room answers its runs (measured, shown only) and a timing suggestion
+                 # how the room answers its runs (measured, shown only) and a timing suggestion
                  "response": jsonable(sup.response.info()),
                  "timing": jsonable(timing_advice("floor_single" if c.cfg.floor_system else None, c.cfg.cycle_s,
                                                   c.cfg.valve_delay_s, c.cfg.min_on_s)
                                     if drive(c.cfg.control).pwm_cycle else None),
                  "loss_kw_per_k": jsonable(sup.heat_need.loss_kw_per_k),
-                 # 0.50.0: the house model
+                 # the house model
                  "house": {"loss_w_k": jsonable(None if sup.heat_need.loss_kw_per_k is None
                                                 else round(sup.heat_need.loss_kw_per_k * 1000, 1)),
                            "gains_kw": round(sup.heat_need.gains_kw, 2), "source": sup.heat_need.source,
@@ -165,23 +165,23 @@ def _instance(hass, entry) -> dict:
                            "rating": jsonable(c.energy_rating()) if hasattr(c, "energy_rating") else None},
                  "load": jsonable(sup.load.details(d.now)) if sup.load is not None and d else None},
         "health": {"state": c.health.state, **jsonable(c.health.attributes())} if getattr(c, "health", None) else None,
-        # 0.112.1: the witness thermometers of the reading (state, difference, each one's learned offset)
+        # the witness thermometers of the reading (state, difference, each one's learned offset)
         "drift": (jsonable(c.drift.attributes()) if getattr(c, "drift", None) is not None
                   and c.drift.state != "unwatched" else None),
         "climate": (clim := _climate(hass, entry)),
-        "circuits": _circuits_of(hass, (clim or {}).get("entity_id")),  # 0.59.0: the mixing circuits this zone is in
+        "circuits": _circuits_of(hass, (clim or {}).get("entity_id")),  # the mixing circuits this zone is in
         "cost": jsonable(c.cost),
         "rooms": {"advice": jsonable(c.room_advice), "asking": list(c.asking_rooms), "trv": jsonable(c.trv_info)},
-        "room_list": _room_list(hass, entry),  # 0.43.0: every room of this boiler with its state
+        "room_list": _room_list(hass, entry),  # every room of this boiler with its state
         "zone": jsonable(c.zone),
         "sensor_problems": jsonable(getattr(c, "sensor_problems", None)),
         "actual": c.actual,
-        "managed": jsonable(c.managed_info()) if hasattr(c, "managed_info") else None,  # 0.42.0
+        "managed": jsonable(c.managed_info()) if hasattr(c, "managed_info") else None,
         "log": jsonable(list(c.log)[-60:]),
-        # 0.48.0: the measurements and their problems (core/measures.py)
+        # the measurements and their problems (core/measures.py)
         "measures": jsonable({k: v for k, v in (getattr(c, "measures", None) or {}).items() if k != "rooms"}),
         "measure_problems": list(getattr(c, "measure_problems", None) or []),
-        **_house(hass, entry, conf),  # 0.44.0: what the house drawing needs (areas, sun, today's heat energy)
+        **_house(hass, entry, conf),  # what the house drawing needs (areas, sun, today's heat energy)
     }
 
 
@@ -193,7 +193,7 @@ def _plain(c, lang: str) -> dict | None:
 
 
 def _room_plain(st: dict, trv: bool, hass=None) -> dict:
-    """0.84.0: a TRV room's plain summary in both languages (a watched room follows the house's)."""
+    """a TRV room's plain summary in both languages (a watched room follows the house's)."""
     if not trv or not st or st.get("reason") == "unheated":
         return {}
     from .core.summary import summarize_room
@@ -206,7 +206,7 @@ def _room_plain(st: dict, trv: bool, hass=None) -> dict:
 
 
 def _circuits_of(hass, entity_id: str | None) -> list[dict]:
-    """0.59.0: the mixing circuits that list this zone (a bathroom can be in a radiator and a floor circuit): their
+    """the mixing circuits that list this zone (a bathroom can be in a radiator and a floor circuit): their
     given-out flow targets are what the zone's water gets – not the zone's own flow request."""
     out: list[dict] = []
     if not entity_id:
@@ -245,14 +245,14 @@ def _room_list(hass, entry) -> list[dict]:
                              "demand_allowed": s.demand, "entity_id": ids.get(s.key), "heated": s.heated,
                              "own": {"home": s.target_home, "night": s.target_night, "away": s.target_away,
                                      "night_start": s.night_start, "night_end": s.night_end,
-                                     "comfort": s.target_comfort, "eco": s.target_eco,  # 0.72.0
+                                     "comfort": s.target_comfort, "eco": s.target_eco,
                                      "week": week.to_raw(s.week)} if s.mode == "own" else None,
                              "names": {e: _name(hass, e) for e in [*s.sensors, *s.trvs, *s.presence, *s.windows,
                                                                    *s.radiators, *s.humidity]}}))
     return out
 
 
-# --- 0.44.0: the house drawing ------------------------------------------------------------------------------------
+# --- the house drawing ------------------------------------------------------------------------------------
 TODAY_TTL_S = 300.0  # today's heat energy is read from the recorder at most every 5 minutes per entity
 _today_cache: dict[str, dict] = {}  # entity_id -> {"value", "unit", "source", "day", "at", "busy"}
 
@@ -279,7 +279,7 @@ def _house(hass, entry, conf: dict) -> dict:
     for key, conf_key in (("flow", "coil_temp_entity"), ("return", "return_temp_entity")):
         eid = conf.get(conf_key)
         st = hass.states.get(eid) if isinstance(eid, str) else None
-        value = state_value_c(st) if st is not None else None  # 0.45.0: in °C
+        value = state_value_c(st) if st is not None else None  # in °C
         pipes[key] = round(value, 2) if value is not None else None
     out["pipes"] = pipes if any(v is not None for v in pipes.values()) else None
     return out
@@ -418,7 +418,7 @@ def _room_entities(hass, entry) -> dict[str, str]:
 
 
 def room_of_entity(hass, entity_id: str) -> str | None:
-    """0.43.0: the room key of a room climate (its unique id is <entry_id>_room_<key>)."""
+    """the room key of a room climate (its unique id is <entry_id>_room_<key>)."""
     from homeassistant.helpers import entity_registry as er
     try:
         e = er.async_get(hass).async_get(entity_id)
@@ -449,7 +449,7 @@ def entry_of_entity(hass, entity_id: str) -> str | None:
 
 
 def entry_of_trv(entries, entity_id: str) -> str | None:
-    """0.42.0: the instance a TRV head belongs to (its `room_trvs`; 0.43.0: its rooms) – the dial card shows a TRV
+    """the instance a TRV head belongs to (its `room_trvs`; its rooms) – the dial card shows a TRV
     room by its head."""
     for e in entries:
         heads = _heads(e)
@@ -487,12 +487,12 @@ def _trvs(hass, entry) -> list[dict]:
 
 
 def _loaded(hass) -> list:
-    # 0.79.2: an HC Lite instance (a Shelly script heats) has no HC decision data – the panels leave it out
+    # an HC Lite instance (a Shelly script heats) has no HC decision data – the panels leave it out
     return [e for e in hass.config_entries.async_entries(DOMAIN) if getattr(e, "runtime_data", None) is not None
             and e.data.get("role") != "lite"]
 
 
-# --- 0.53.0: one house, several heat sources -----------------------------------------------------------------------
+# --- one house, several heat sources -----------------------------------------------------------------------
 def _area(hass, entity_id) -> str | None:
     if not isinstance(entity_id, str) or "." not in entity_id:
         return None
@@ -504,7 +504,7 @@ def _area(hass, entity_id) -> str | None:
 
 
 def house_links(hass) -> dict:
-    """entry id -> core.house.Link of every loaded instance (0.106.0: worked out by the designer, system_ha.py –
+    """entry id -> core.house.Link of every loaded instance (worked out by the designer, system_ha.py –
     asked through the providers, so the display does not import it); {} while it is not offered."""
     fn = ask(hass, "house_links")
     try:
@@ -523,14 +523,14 @@ def _house_brief(links: dict, entry_id: str) -> dict:
     return {"house": None, "house_members": list(link.members)}
 
 
-@websocket_api.require_admin  # 0.45.0: the HC info panel is admins only, so is its data
+@websocket_api.require_admin  # the HC info panel is admins only, so is its data
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/info_list"})
 @callback
 def ws_info_list(hass: HomeAssistant, connection, msg) -> None:
-    links = house_links(hass)  # 0.53.0: which instances the panel shows as one house
+    links = house_links(hass)  # which instances the panel shows as one house
     connection.send_result(msg["id"], [
         {"entry_id": e.entry_id, "title": e.title, "role": e.data.get("role", "standalone"),
-         "heat_source": {**e.data, **e.options}.get("heat_source"),  # 0.110.1: a System tab edit is in the options
+         "heat_source": {**e.data, **e.options}.get("heat_source"),  # a System tab edit is in the options
          "system": {**e.data, **e.options}.get("system"),
          "control": {**e.data, **e.options}.get("control"), "mode": {**e.data, **e.options}.get("mode"),
          "trvs": _trvs(hass, e), "rooms": _rooms_brief(hass, e), **_house_brief(links, e.entry_id)}
@@ -538,7 +538,7 @@ def ws_info_list(hass: HomeAssistant, connection, msg) -> None:
 
 
 def _rooms_brief(hass, entry) -> list[dict]:
-    """0.43.0: the rooms under their host in the picker (the leading room is the host itself)."""
+    """the rooms under their host in the picker (the leading room is the host itself)."""
     c = entry.runtime_data
     if not hasattr(c, "room_specs"):
         return []
@@ -546,12 +546,12 @@ def _rooms_brief(hass, entry) -> list[dict]:
         ids = _room_entities(hass, entry)
         from .climate import room_title
         return [{"key": s.key, "name": room_title(hass, s), "trv": bool(s.trvs), "entity_id": ids.get(s.key)}
-                for s in c.other_rooms() if s.heated]  # 0.53.0: a measured-only room has no thermostat to pick
+                for s in c.other_rooms() if s.heated]  # a measured-only room has no thermostat to pick
     except Exception:
         return []
 
 
-@websocket_api.require_admin  # 0.45.0: the HC info panel is admins only, so is its data
+@websocket_api.require_admin  # the HC info panel is admins only, so is its data
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/info", vol.Optional("entry_id"): str,
                                   vol.Optional("entity_id"): str, vol.Optional("room"): str})
 @callback
@@ -559,7 +559,7 @@ def ws_info(hass: HomeAssistant, connection, msg) -> None:
     entity_id, via_trv, via_room = msg.get("entity_id"), None, msg.get("room")
     entry_id = msg.get("entry_id") or (entry_of_entity(hass, entity_id) if entity_id else None)
     if entry_id is not None and entity_id and not via_room:
-        via_room = room_of_entity(hass, entity_id)  # 0.43.0: a room climate: its host, with the room
+        via_room = room_of_entity(hass, entity_id)  # a room climate: its host, with the room
     if entry_id is None and entity_id and (entry_id := entry_of_trv(_loaded(hass), entity_id)):
         via_trv = entity_id  # a TRV head: its host instance
     entry = next((e for e in _loaded(hass) if e.entry_id == entry_id), None)
@@ -567,13 +567,13 @@ def ws_info(hass: HomeAssistant, connection, msg) -> None:
         connection.send_error(msg["id"], "not_found", "no such HC instance")
         return
     result = _instance(hass, entry)
-    result.update(_house_brief(house_links(hass), entry.entry_id))  # 0.53.0
-    if not result.get("house"):  # 0.96.0: the host draws the house – the saved home plan gives its layout
-        home = ask(hass, "home_plan")  # 0.106.0: offered by the designer (home_ha.py)
+    result.update(_house_brief(house_links(hass), entry.entry_id))
+    if not result.get("house"):  # the host draws the house – the saved home plan gives its layout
+        home = ask(hass, "home_plan")  # offered by the designer (home_ha.py)
         if home is not None and (plan := home(hass, entry.entry_id)):
             result["home_plan"] = plan
             readings = ask(hass, "home_readings")
-            try:  # 0.97.0: the plan's own room thermometers, read now
+            try:  # the plan's own room thermometers, read now
                 result["home_readings"] = readings(hass, plan) if readings is not None else {}
             except Exception:
                 result["home_readings"] = {}
@@ -583,7 +583,7 @@ def ws_info(hass: HomeAssistant, connection, msg) -> None:
             result["via_room"] = key
     if via_room:
         result["via_room"] = via_room
-    ai = getattr(entry.runtime_data, "ai", None)  # 0.71.0: the house's AI analysis (the leading instance keeps it)
+    ai = getattr(entry.runtime_data, "ai", None)  # the house's AI analysis (the leading instance keeps it)
     if ai is not None:
         result["ai_report"] = jsonable({**(ai.report or {}), "configured": bool(ai.ai_entity), "running": ai.running})
     connection.send_result(msg["id"], result)
@@ -593,7 +593,7 @@ def ws_info(hass: HomeAssistant, connection, msg) -> None:
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/ai_report_run", vol.Required("entry_id"): str})
 @websocket_api.async_response
 async def ws_ai_report_run(hass: HomeAssistant, connection, msg) -> None:
-    """0.71.0: make the house's AI analysis now (the panel's button)."""
+    """make the house's AI analysis now (the panel's button)."""
     entry = next((e for e in _loaded(hass) if e.entry_id == msg["entry_id"]), None)
     ai = getattr(getattr(entry, "runtime_data", None), "ai", None)
     if ai is None:
@@ -601,16 +601,16 @@ async def ws_ai_report_run(hass: HomeAssistant, connection, msg) -> None:
         return
     from homeassistant.exceptions import HomeAssistantError
     try:
-        report = await ai.async_run(manual=True)  # 0.78.2: rate limited
+        report = await ai.async_run(manual=True)  # rate limited
     except HomeAssistantError as err:
-        if not getattr(err, "rate_limited", False):  # 0.106.0: the refusal is marked, not imported
+        if not getattr(err, "rate_limited", False):  # the refusal is marked, not imported
             raise
         connection.send_error(msg["id"], "rate_limited", str(err))
         return
     connection.send_result(msg["id"], jsonable({**report, "configured": bool(ai.ai_entity), "running": False}))
 
 
-# --- 0.72.0: the weekly program, edited on the panel -------------------------------------------------------------------
+# --- the weekly program, edited on the panel -------------------------------------------------------------------
 LEVEL_KEYS = {"comfort": "target_comfort", "home": "target_home", "sleep": "target_night", "eco": "target_eco"}
 
 
@@ -663,7 +663,7 @@ def week_options(options: dict, conf: dict, room: str | None, program, targets: 
                                   vol.Optional("targets"): vol.Any(dict, None)})
 @websocket_api.async_response
 async def ws_week_set(hass: HomeAssistant, connection, msg) -> None:
-    """0.72.0: save a weekly program (the instance's or a room's); the instance reloads with it."""
+    """save a weekly program (the instance's or a room's); the instance reloads with it."""
     entry = next((e for e in _loaded(hass) if e.entry_id == msg["entry_id"]), None)
     c = getattr(entry, "runtime_data", None)
     sup = getattr(c, "supervisor", None)
@@ -683,7 +683,7 @@ async def ws_week_set(hass: HomeAssistant, connection, msg) -> None:
     connection.send_result(msg["id"], {"saved": True})
 
 
-# --- 0.64.0: the heat pump target chart ---------------------------------------------------------------------------------
+# --- the heat pump target chart ---------------------------------------------------------------------------------
 HP_HISTORY_MAX_H = 72
 
 
@@ -716,7 +716,7 @@ def hp_series(states: dict, ids: dict) -> dict:
             "sent": pts(ids.get("target"), lambda st: _num_or_none(st.attributes.get("sent"))) if ids.get("target") else [],
             "reported": pts(rep, pick_rep) if rep else [],
             "water": pts(ids.get("water"), state_v) if ids.get("water") else [],
-            # 0.75.0: the current COP (unavailable = None: the line breaks there)
+            # the current COP (unavailable = None: the line breaks there)
             "cop": pts(ids.get("cop"), state_v) if ids.get("cop") else []}
 
 

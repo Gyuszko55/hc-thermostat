@@ -19,7 +19,7 @@ from typing import Any
 
 from hc_core import inputs as in_
 from hc_core import states as st_
-from hc_core.settings_schema import build_config, follow  # 0.1.8: the integration's own settings builder
+from hc_core.settings_schema import build_config, follow  # the integration's own settings builder
 from hc_core.model import Decision, HcConfig, Inputs, Reading
 from hc_core.plausibility import Plausibility
 from hc_core.room_model import CONF_LEADING, CONF_ROOM_LIST, general_windows, parse_rooms
@@ -105,14 +105,14 @@ class Engine:
         self.last_extra = data.get("last_extra")
 
     def follow_learned(self, learner_state: dict[str, Any]) -> bool:
-        """0.1.4: take the integration's learner state (learned values and their running windows) as it is."""
+        """take the integration's learner state (learned values and their running windows) as it is."""
         if not isinstance(learner_state, dict) or not isinstance(learner_state.get("learned"), dict):
             return False
         self.sup.learner.restore(learner_state)
         return True
 
     def follow_regulator(self, regulator_state: dict[str, Any]) -> bool:
-        """0.1.5: take the integration's regulator state (the PID integral). The integral only adds up, so once the
+        """take the integration's regulator state (the PID integral). The integral only adds up, so once the
         two sides drifted apart (for a while they ran different core versions) the gap stayed for good: hcd asked
         2-3 points more for the same room and its burn minutes ran 30 % above the integration's."""
         if not isinstance(regulator_state, dict):
@@ -127,7 +127,7 @@ class Engine:
         return True
 
     def follow_settings(self, theirs: dict[str, Any], keep=()) -> list[str]:
-        """0.1.8: take the integration's decision settings (its entry's data + options) – a target, a night window, a
+        """take the integration's decision settings (its entry's data + options) – a target, a night window, a
         timing changed in Home Assistant reaches hcd by itself. The supervisor is rebuilt with its state kept (as the
         integration reloads an instance). Returns the keys that changed."""
         if not isinstance(theirs, dict):

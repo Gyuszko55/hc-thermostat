@@ -1,4 +1,4 @@
-"""0.106.0 (M4c): the attribute contract – the attribute keys of every HC entity in a running Home Assistant. Other
+"""M4c: the attribute contract – the attribute keys of every HC entity in a running Home Assistant. Other
 cards (the dial card, the dashboards' own cards) read these; a version must not lose one.
 
     python tools/attr_contract.py snap FILE    # write {entity_id: [keys]} (HA_URL, HA_TOKEN)

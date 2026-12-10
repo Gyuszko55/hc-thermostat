@@ -1,4 +1,4 @@
-"""0.42.0: "HC supervision paused" – one switch per instance with external or AC control.
+""""HC supervision paused" – one switch per instance with external or AC control.
 
 While on, HC writes nothing to the managed thermostat (its decision is still computed and logged); switched off, it
 takes over the thermostat's current target as a manual target. Relay controls get no such switch: a paused relay
@@ -18,7 +18,7 @@ from .entity import HcEntity
 
 
 async def async_setup_entry(hass, entry, async_add_entities) -> None:
-    if entry.data.get(CONF_ROLE) in ("circuit", "hp_coord"):  # 0.56.0
+    if entry.data.get(CONF_ROLE) in ("circuit", "hp_coord"):
         async_add_entities([HcWritePaused(entry.runtime_data)])
         return
     if entry.data.get(CONF_ROLE) in ("central", "buffer"):
@@ -33,7 +33,7 @@ class HcSupervisionPaused(HcEntity, SwitchEntity, RestoreEntity):
 
     def __init__(self, coordinator) -> None:
         super().__init__(coordinator, "supervision_paused")
-        # 0.45.0: an instance named "… HC" gets "… HC supervision paused", not "… HC HC supervision paused"; the
+        # an instance named "… HC" gets "… HC supervision paused", not "… HC HC supervision paused"; the
         # unique_id (and so the entity_id already in the registry) stays the same
         if title_has_hc(coordinator.config_entry.title):
             self._attr_translation_key = "supervision_paused_plain"
@@ -48,7 +48,7 @@ class HcSupervisionPaused(HcEntity, SwitchEntity, RestoreEntity):
 
     @callback
     def async_entity_id_changed(self, old_entity_id: str) -> None:
-        """0.51.1 (HA 2026.11): a renamed entity id is changed in place – nothing here is keyed on it (the restore
+        """HA 2026.11: a renamed entity id is changed in place – nothing here is keyed on it (the restore
         above only reads the last state), so the switch opts in instead of being removed and added again."""
 
     @property
@@ -70,7 +70,7 @@ def title_has_hc(title: str | None) -> bool:
 
 
 class HcWritePaused(HcEntity, SwitchEntity, RestoreEntity):
-    """0.56.0: while on, a mixing circuit / heat pump coordination writes nothing (it keeps working out and showing);
+    """while on, a mixing circuit / heat pump coordination writes nothing (it keeps working out and showing);
     off again, the next update writes what differs. Kept over restarts."""
 
     _attr_icon = "mdi:pause-octagon-outline"

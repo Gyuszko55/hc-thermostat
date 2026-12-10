@@ -9,7 +9,6 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
 
-import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "custom_components"))
 hpc = importlib.import_module("hc_thermostat.core.hp_coord")

@@ -1,4 +1,4 @@
-"""0.48.0: measurements – optional readings of the heat source and the rooms, and what HC works out of them.
+"""measurements – optional readings of the heat source and the rooms, and what HC works out of them.
 
 Everything here is information: none of it changes a heating decision (the hot water signal of a combi boiler, which
 pauses the fault watch like a heat pump's, is read by the coordinator as before). A reading that crosses its limit
@@ -77,7 +77,7 @@ def dew_point(temp: float | None, humidity: float | None) -> float | None:
 
 
 def fault_active(state: str | None, ok_values: tuple[str, ...] = ()) -> bool:
-    """0.48.1: "00", "F.00", "0x00", "E-0" are no fault either (only zeros after a letter prefix), and the values
+    """"00", "F.00", "0x00", "E-0" are no fault either (only zeros after a letter prefix), and the values
     the options give as "no fault"."""
     if state is None:
         return False
@@ -98,7 +98,7 @@ class Limits:
     fuel_min: float = DEFAULTS["fuel_min"]
     starts_per_hour_max: float = DEFAULTS["starts_per_hour_max"]
     radiator_cold_min: float = DEFAULTS["radiator_cold_min"]
-    fault_ok: tuple[str, ...] = ()  # 0.48.1: the source's own "no fault" values
+    fault_ok: tuple[str, ...] = ()  # the source's own "no fault" values
 
     @classmethod
     def from_conf(cls, conf: dict) -> "Limits":
@@ -113,7 +113,7 @@ class Limits:
 
 
 class SwitchLog:
-    """0.79.0: every change of the commanded output with what it was decided on – the indoor and target temperature,
+    """every change of the commanded output with what it was decided on – the indoor and target temperature,
     the demand, the PWM cycle (length, position, carried seconds), the catch-up mode and the reason. A tester's request:
     telling a PWM edge from a catch-up edge without reading graphs. The last `keep` changes, kept across restarts."""
 
@@ -170,7 +170,7 @@ class RunCounter:
         self.recent: deque[datetime] = deque(maxlen=400)  # start times (the last hour and, 0.79.0, the last 24 h count)
 
     def update(self, now: datetime, on: bool | None, count_starts: bool = True) -> None:
-        """Run time from the heating signal; starts too unless they are counted by `start` (0.79.5)."""
+        """Run time from the heating signal; starts too unless they are counted by `start`."""
         if on is None:
             self.on, self.since = None, None
             return
@@ -184,7 +184,7 @@ class RunCounter:
         self._trim(now)
 
     def start(self, now: datetime) -> None:
-        """0.79.5: one heating run, counted when the relay switches on (an event, so no short one is missed)."""
+        """one heating run, counted when the relay switches on (an event, so no short one is missed)."""
         self.days.setdefault(now.date().isoformat(), {"starts": 0, "on_s": 0.0})["starts"] += 1
         self.recent.append(now)
         self._trim(now)
@@ -198,7 +198,7 @@ class RunCounter:
         return sum(1 for t in self.recent if now - t <= timedelta(hours=1))
 
     def starts_24h(self, now: datetime) -> int:
-        """0.79.0: starts in the last 24 hours (rolling, not since midnight) – a tester's request for comparing settings."""
+        """starts in the last 24 hours (rolling, not since midnight) – a tester's request for comparing settings."""
         return sum(1 for t in self.recent if now - t <= timedelta(hours=24))
 
     def summary(self, now: datetime) -> dict:
@@ -289,7 +289,7 @@ def _psat(temp: float) -> float:
 
 
 def surface(temp: float | None, rh: float | None, outdoor: float | None, frsi: float) -> dict | None:
-    """0.50.0: the coldest surface of the room (a thermal bridge: a corner, a lintel behind a wardrobe). Its
+    """the coldest surface of the room (a thermal bridge: a corner, a lintel behind a wardrobe). Its
     temperature by the temperature factor fRsi (EN ISO 13788: 0 = as cold as outside, 1 = as warm as the room),
     the relative humidity the room's vapour gives there, and the highest room humidity that keeps it under 80 %."""
     if temp is None or rh is None or outdoor is None or not 0 < rh <= 100 or not 0 < frsi <= 1 or outdoor >= temp:
@@ -303,13 +303,13 @@ def surface(temp: float | None, rh: float | None, outdoor: float | None, frsi: f
 class Humidity:
     """Hourly humidity samples of one room (the last day): the mould risk.
 
-    0.50.0: with the outdoor temperature the risk is judged at the coldest surface (see `surface`): high after
+    with the outdoor temperature the risk is judged at the coldest surface (see `surface`): high after
     `_HIGH_HOURS` hours of 80 % there in the last day (or 90 % now), moderate after any such hour or 70 % now. Without
     it, by the room's own humidity as before (70 % / 60 %)."""
 
     def __init__(self) -> None:
         self.hours: dict[str, float] = {}  # "YYYY-MM-DDTHH" -> highest relative humidity of that hour
-        self.surface: dict[str, float] = {}  # 0.50.0: the same hour's highest humidity at the coldest surface
+        self.surface: dict[str, float] = {}  # the same hour's highest humidity at the coldest surface
 
     def update(self, now: datetime, rh: float | None, surface_rh: float | None = None) -> None:
         if rh is None or not 0 < rh <= 100:
@@ -357,7 +357,7 @@ class Humidity:
 class RadiatorWatch:
     """A radiator that stays cold while its room needs heat and the heat source runs.
 
-    0.48.1 (outside review): the minutes of heating are added up – a PWM burn of 5–12 minutes never reached the
+    outside review: the minutes of heating are added up – a PWM burn of 5–12 minutes never reached the
     20-minute limit when every pause started the count again. It starts again only when the radiator got warm or the
     room needs no more heat. "Warm": above the room by 40 % of the flow's lead over it when the flow is measured
     (at least 3 °C), else 5 °C and 30 °C – a heat pump's lukewarm water 3 °C and 25 °C."""

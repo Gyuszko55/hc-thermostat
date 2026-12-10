@@ -1,4 +1,4 @@
-"""0.51.1 (as Better Thermostat 2.0): follow a renamed entity.
+"""as Better Thermostat 2.0: follow a renamed entity.
 
 The settings hold entity ids (thermometers, windows, heads, relays, meters …). When one of them is renamed in the
 entity registry, the old id is replaced in the entry's data and options – the update listener reloads the instance

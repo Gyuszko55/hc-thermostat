@@ -1,4 +1,4 @@
-"""0.76.0: the local guard – a small program next to the relay (guard/shelly/hc_guard.js on a Shelly Gen3 / Gen4, or
+"""the local guard – a small program next to the relay (guard/shelly/hc_guard.js on a Shelly Gen3 / Gen4, or
 the same protocol from ESPHome or a PLC) that switches the relay only while HC renews a short lease.
 
 HC sends {"cmd": "on" | "off", "ttl", "seq", "fb": fallback values} with every changed command and at least every
@@ -13,7 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime
 
-MODES = ("normal", "grace", "fallback", "nosensor", "handback", "safety")  # 0.77.0 safety: the chain is open
+MODES = ("normal", "grace", "fallback", "nosensor", "handback", "safety")  # safety: the chain is open
 TAKEN_OVER = ("fallback", "nosensor")  # the guard regulates on its own
 UNREACHABLE_AFTER_S = 600.0  # no answer for this long: a problem (the lease surely ran out)
 
@@ -47,7 +47,7 @@ class GuardLink:
 
     @staticmethod
     def _cmd(on: bool, safety: bool = False) -> str:
-        """0.78.2 (M1): "safety" – HC's life-safety stop: off at once on the guard, latched there until "on"/"off"."""
+        """M1: "safety" – HC's life-safety stop: off at once on the guard, latched there until "on"/"off"."""
         return "safety" if safety else ("on" if on else "off")
 
     def due(self, now: datetime, on: bool, safety: bool = False) -> bool:

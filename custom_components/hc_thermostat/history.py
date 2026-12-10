@@ -1,4 +1,4 @@
-"""0.88.0: the settings saved before each change, so an earlier one can be restored from the options menu.
+"""the settings saved before each change, so an earlier one can be restored from the options menu.
 
 One store per instance (`hc_thermostat.<entry_id>.history`), the last `KEEP` saves, newest first. Each item keeps the
 options as they were before the save, when, and which settings the save changed. Restoring goes through the same

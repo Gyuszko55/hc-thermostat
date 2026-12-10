@@ -1,4 +1,4 @@
-"""0.71.0 – the numbers of a day for the AI analysis of a house. Worked out by HC from the recorder, before any AI
+"""the numbers of a day for the AI analysis of a house. Worked out by HC from the recorder, before any AI
 sees them (the AI only explains them and suggests; it never sets anything).
 
 Input everywhere: a list of (time, value) pairs sorted by time, the value holding until the next pair (a step
@@ -129,7 +129,7 @@ def energy_and_cost(heating_h: float | None, power_kw: float, measured_fuel: flo
         if kwh is None and heating_h and power_kw > 0:
             kwh, how = round(heating_h * power_kw, 2), "estimated"
         if kwh is not None:
-            out.update(electric_kwh=kwh, electric_mj=round(kwh * 3.6), how=how)  # 0.71.2: MJ too (1 kWh = 3.6 MJ)
+            out.update(electric_kwh=kwh, electric_mj=round(kwh * 3.6), how=how)  # MJ too (1 kWh = 3.6 MJ)
             if price:
                 out["cost"] = round(kwh * price, 0)
         return out

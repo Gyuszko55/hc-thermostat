@@ -1,4 +1,4 @@
-"""0.53.0 – one house, several heat sources: which HC instances the info panel draws as one house.
+"""one house, several heat sources: which HC instances the info panel draws as one house.
 
 Every HC instance runs on its own (its own source, thermometer and decisions); this only says which ones belong to the
 same building, so the info panel shows one house with every room and every source in it instead of a one-room house
@@ -13,7 +13,7 @@ Rules, in this order:
    it is that instance's leading room: two instances led from the same room are alternatives (a shadow trial of the
    same boiler), not two parts of one house.
 5. A central boiler / a buffer tank belongs to the house most of its zones belong to.
-6. (0.62.0) The plant joins by its pipes: a buffer tank without zones goes where most of the mixing circuits and heat
+6. The plant joins by its pipes: a buffer tank without zones goes where most of the mixing circuits and heat
    pump coordinations it feeds are; a mixing circuit / a heat pump coordination still alone goes to its tank's house.
    So a buffer system (wood boiler + heat pump + tank + circuits + zones) is one house without naming it nine times.
 
@@ -38,7 +38,7 @@ class Facts:
     leading_area: str | None = None
     zone_area: str | None = None  # the separate zone (terrace behind a door) the instance draws
     zone_entries: tuple[str, ...] = ()  # central / buffer: the entry ids of its zones
-    feeds_from: tuple[str, ...] = ()  # 0.62.0: circuit / heat pump coordination: the entry id of its tank
+    feeds_from: tuple[str, ...] = ()  # circuit / heat pump coordination: the entry id of its tank
 
     @property
     def room_areas(self) -> set[str]:
@@ -118,7 +118,7 @@ def houses(facts: list[Facts]) -> dict[str, Link]:
                     votes[h] = votes.get(h, 0) + 1
         if votes:
             parent[f.entry_id] = (max(votes, key=lambda h: (votes[h], -order[h])), "zones")
-    # 6. the plant by its pipes (0.62.0); twice, so tank -> circuit -> tank chains settle either way
+    # 6. the plant by its pipes; twice, so tank -> circuit -> tank chains settle either way
     for _ in range(2):
         for f in facts:
             if f.link != AUTO or f.entry_id in parent:

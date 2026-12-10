@@ -15,7 +15,6 @@ hc_intent = importlib.import_module("hc_thermostat.intent")
 climate = importlib.import_module("hc_thermostat.climate")
 sensor = importlib.import_module("hc_thermostat.sensor")
 from hc_thermostat.core.buffer import BufferDecision  # noqa: E402
-from hc_thermostat.core.model import Decision, Reason  # noqa: E402
 
 NOW = datetime(2026, 11, 28, 14, 0)
 

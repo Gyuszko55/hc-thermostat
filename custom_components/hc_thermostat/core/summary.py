@@ -1,4 +1,4 @@
-"""0.84.0: "why heating / why not" – the decision in a few plain lines, above the technical details.
+""""why heating / why not" – the decision in a few plain lines, above the technical details.
 
 A state word (heating, not heating, paused, waiting, fault, off, cooling), why in everyday words, where the target
 comes from, when it changes next and – only where it is certain – what the user can do. Only what the decision and
@@ -276,7 +276,7 @@ def summarize(d: Decision, ctx: dict | None = None, language: str = "en", room: 
 
 
 def as_markdown(summary: dict) -> str:
-    """0.86.0: for a config flow page – the state word bold, the lines as a list."""
+    """for a config flow page – the state word bold, the lines as a list."""
     head = ([f"*{summary['note']}*"] if summary.get("note") else []) + [f"**{summary['headline']}**"]
     return "\n\n".join(head) + "\n" + "\n".join(f"- {x}" for x in summary["lines"])
 
@@ -287,7 +287,7 @@ def as_text(summary: dict) -> str:
     return " ".join(parts)
 
 
-# --- a TRV room (0.84.0): its own target and valve heads ----------------------------------------------------------
+# --- a TRV room: its own target and valve heads ----------------------------------------------------------
 ROOM_WHY = {
     "hu": {"follow": "a ház célját követi", "home": "saját otthoni cél", "night": "saját éjszakai cél",
            "household_away": "senki sincs otthon", "household_vacation": "szabadságon vagytok",
@@ -302,7 +302,7 @@ ROOM_WHY = {
 }
 
 
-STARTING_S = 300  # 0.87.1: so long after Home Assistant started a missing room reading is "not yet", not a fault
+STARTING_S = 300  # so long after Home Assistant started a missing room reading is "not yet", not a fault
 
 
 def summarize_room(room: dict, language: str = "en", starting: bool = False) -> dict:

@@ -1,11 +1,11 @@
-"""Mixing circuit instance (0.54.0, shadow only): the flow target of a radiator or floor circuit fed from a buffer tank.
+"""Mixing circuit instance (shadow only): the flow target of a radiator or floor circuit fed from a buffer tank.
 
 It reads its zones (ordinary HC zone instances – they keep switching their own valves) and the outdoor thermometer
 every 30 seconds, works out the raw flow target, and gives out a target that changes only now and then
 (core/circuit.py, core/setpoint_hold.py). With a buffer instance linked it also shows what the tank can still give
 this circuit.
 
-0.56.0: in a supervised trial or in active mode the given-out target is written to the output (a PLC number /
+in a supervised trial or in active mode the given-out target is written to the output (a PLC number /
 input_number, or a climate's target) – only the setpoint: the PLC keeps driving its mixer, pump and safety limits
 (output_writer.py: one writer, conflict detection, grace after a start, keep-alive, pause switch).
 """
@@ -36,7 +36,7 @@ _LOGGER = logging.getLogger(__name__)
 _INTERVAL = timedelta(seconds=30)
 _SAVE_EVERY = timedelta(minutes=10)
 OUTDOOR_MAX_AGE_S = 3 * 3600.0  # an outdoor reading older than this is lost (a dead sensor keeps its value)
-FLOW_MAX_AGE_S = 3600.0  # 0.70.0: the circuit's flow thermometer for the watch
+FLOW_MAX_AGE_S = 3600.0  # the circuit's flow thermometer for the watch
 WATCH_WORDS = {"hu": {"no_pump": "a szivattyú nem indult el a hőigényre",
                       "no_flow": "a szivattyú fut, de az előremenő hőmérséklet nem változik"},
                "en": {"no_pump": "the pump did not start on the heat demand",
@@ -44,7 +44,7 @@ WATCH_WORDS = {"hu": {"no_pump": "a szivattyú nem indult el a hőigényre",
 
 
 def pump_state(hass, entity_id: str | None) -> bool | None:
-    """0.70.0: the circuit's pump (PLC) runs – on / off, or a number above zero (power, speed); None: not known."""
+    """the circuit's pump (PLC) runs – on / off, or a number above zero (power, speed); None: not known."""
     state = hass.states.get(entity_id) if entity_id else None
     if state is None or state.state in ("unavailable", "unknown"):
         return None
@@ -63,7 +63,7 @@ def _num(value) -> float | None:
         v = float(value)
     except (TypeError, ValueError):
         return None
-    return v if math.isfinite(v) else None  # 0.92.1 (audit HC-186): a NaN / inf zone reading is no reading
+    return v if math.isfinite(v) else None  # audit HC-186: a NaN / inf zone reading is no reading
 
 
 def read_circuit_zones(hass, zone_ids: list[str]) -> list[ZoneReading]:
@@ -97,7 +97,7 @@ class CircuitCoordinator(DataUpdateCoordinator[CircuitDecision]):
         super().__init__(hass, _LOGGER, config_entry=entry, name=f"{DOMAIN}_circuit", update_interval=_INTERVAL)
         data = {**entry.data, **entry.options}
         self.conf = data
-        self.write = WriteControl(hass, entry, data)  # 0.56.0
+        self.write = WriteControl(hass, entry, data)
         self.mode = self.write.mode
         confirm = data.get(CONF_WRITE_CONFIRM)
         self.out = OutputWriter(hass, data.get(CONF_CIRCUIT_OUTPUT), keepalive_s=float(data.get(CONF_WRITE_KEEPALIVE) or 0),
@@ -109,14 +109,14 @@ class CircuitCoordinator(DataUpdateCoordinator[CircuitDecision]):
         self._cap_state = "off"
         cfg = self.circuit.cfg
         self.watch = CircuitWatch(cfg.circuit_watch_pump_s, cfg.circuit_watch_flow_s, cfg.circuit_watch_flow_c,
-                                  bool(cfg.circuit_watch))  # 0.70.0
+                                  bool(cfg.circuit_watch))
         self._watch_shown: str | None = None
         self._store = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}")
         self._last_save = dt_util.now()
-        self.failsafe = StepFailsafe(hass, entry)  # 0.78.2: security review H2
+        self.failsafe = StepFailsafe(hass, entry)  # security review H2
 
     def plain_summary(self, language: str | None = None) -> dict | None:
-        """0.87.0: "why heating / why not" in a few plain lines (core/summary_roles.py)."""
+        """"why heating / why not" in a few plain lines (core/summary_roles.py)."""
         from .plain import role_plain
         return role_plain(self, "circuit", language)
 
@@ -143,16 +143,16 @@ class CircuitCoordinator(DataUpdateCoordinator[CircuitDecision]):
         now = dt_util.now()
         self.zones = read_circuit_zones(self.hass, list(self.conf.get(CONF_ZONES) or []))
         buf = self.buffer_coordinator()
-        # 0.64.0: the tank's top (a fresh reading, else None) caps the target given to the mixer
+        # the tank's top (a fresh reading, else None) caps the target given to the mixer
         top = getattr(getattr(buf, "data", None), "top", None) if buf is not None else None
         cfg = self.circuit.cfg
         try:
             decision = self.circuit.step(now, self.zones, read_outdoor(self.hass, self.conf.get(CONF_OUTDOOR), now),
-                                         # 0.92.1 (audit HC-168): linked by the settings – a tank not loaded yet
+                                         # audit HC-168: linked by the settings – a tank not loaded yet
                                          # is "no data", not "no tank"
                                          tank_top=top, tank_linked=bool(self.conf.get(CONF_CIRCUIT_BUFFER)))
         except Exception:
-            # 0.78.2: a step that fails again and again must not leave the mixer at a high flow target – from the
+            # a step that fails again and again must not leave the mixer at a high flow target – from the
             # FAILSAFE_AFTER-th failure in a row the circuit's lowest flow (circuit_flow_min) is given out
             if not self.failsafe.failed():
                 raise
@@ -162,13 +162,13 @@ class CircuitCoordinator(DataUpdateCoordinator[CircuitDecision]):
             self.failsafe.ok()
         stop, by = stop_held(self.hass, now)
         if stop:
-            # 0.78.2 (security review M3): the house's life-safety stop – the lowest flow, forced (also in shadow)
+            # security review M3: the house's life-safety stop – the lowest flow, forced (also in shadow)
             decision = CircuitDecision(now, cfg.circuit_flow_min, decision.raw, "safety_stop", False,
                                        details={**(decision.details or {}), "safety_stop": by})
         # what the tank can give the demanded (uncapped) target
         self.usable = buf.stock.usable(decision.demand_target, cfg.circuit_dt, cfg.circuit_margin) \
             if buf is not None and decision.demand_target is not None else {}
-        # 0.92.0 (audit HC-046): the output first, the state saved after it – a save never delays a stop
+        # audit HC-046: the output first, the state saved after it – a save never delays a stop
         save = decision.details.get("changed") or decision.cap_state != self._cap_state \
             or now - self._last_save >= _SAVE_EVERY
         self._cap_state = decision.cap_state
@@ -181,7 +181,7 @@ class CircuitCoordinator(DataUpdateCoordinator[CircuitDecision]):
             await self.async_save()
         return decision
 
-    # --- 0.70.0: watching demand → pump → flow ---------------------------------------------------------------
+    # --- watching demand → pump → flow ---------------------------------------------------------------
     def _step_watch(self, now: datetime, decision: CircuitDecision) -> None:
         pump_id, flow_id = self.conf.get(CONF_CIRCUIT_PUMP), self.conf.get(CONF_CIRCUIT_FLOW)
         flow = read_outdoor(self.hass, flow_id, now) if flow_id else None  # the same plausibility (−50…60 °C)

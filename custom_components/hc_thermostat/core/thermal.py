@@ -1,4 +1,4 @@
-"""0.50.0: the thermal inertia of the house – its time constant τ – and what it predicts.
+"""the thermal inertia of the house – its time constant τ – and what it predicts.
 
 Without heat the room approaches its equilibrium exponentially:
 
@@ -126,7 +126,7 @@ class TauEstimator:
     def restore(self, data: dict) -> None:
         for s in data.get("samples") or []:
             if isinstance(s, (list, tuple)) and len(s) == 2:
-                try:  # 0.92.0 (audit HC-056): only finite values in the learned range come back
+                try:  # audit HC-056: only finite values in the learned range come back
                     v = float(s[1])
                 except (TypeError, ValueError):
                     continue

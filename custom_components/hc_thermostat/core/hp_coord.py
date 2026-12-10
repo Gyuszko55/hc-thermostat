@@ -1,4 +1,4 @@
-"""0.55.0 – a heat pump charging a buffer tank (through its coil or directly), coordinated with the circuits fed from
+"""a heat pump charging a buffer tank (through its coil or directly), coordinated with the circuits fed from
 the tank and with another source (a wood boiler) charging the same tank. Shadow only: HC works out and shows three
 separate things and writes none of them yet (that comes in 0.56.0, after a supervised trial):
 
@@ -22,7 +22,7 @@ Order of priority (the reference design's priority list):
    `hp_idle_hours` (24 h) with no circuit demand and no heat demand – unless the cold-weather ON holds. Without
    `hp_standby` the request is already OFF whenever there is no demand, so there is nothing for this stop to do.
    "No demand" means neither: no lasting circuit / zone demand and no heat demand of the tank (charging included).
-   With the automatic summer mode on (0.57.0, see below) summer mode takes its place.
+   With the automatic summer mode on (see below) summer mode takes its place.
 5. Low water, rare changes: the target is the circuits' need plus the coil reserve and the manual offset, within the
    limits (after the offset), given out through the same hold as the circuits (core/setpoint_hold.py).
 
@@ -35,7 +35,7 @@ Heat demand in detail (all thresholds settable; percentages only when the tank h
   a low charge alone then starts nothing, and with no demand a heating stops on the temperatures alone;
 - `hp_min_on_s` / `hp_min_off_s` hold the enable request (not the cold-weather ON and not a fail-safe ON).
 
-0.65.0 – demand-based charging (`hp_charge_mode` = `demand`; `classic`, the rules above, by default). The tester's
+demand-based charging (`hp_charge_mode` = `demand`; `classic`, the rules above, by default). The tester's
 live system (1000 l stratified tank, 10 kW heat pump on the lower coil) showed the classic start too late: with the
 top at 37 °C and the need at 34.5 °C nothing started, though the tank was nearly spent below and the coil's heat takes
 long to reach the top. In demand mode the percentages are only information; the start and the stop go by the need:
@@ -46,7 +46,7 @@ long to reach the top. In demand mode the percentages are only information; the 
   is at least T_need + `hp_stop_margin` (3 °C) – a usable reserve in the upper part, not only a warm top; that stop
   temperature is never above the flow target asked of the heat pump − `hp_coil_dt` (3 °C), so HC never waits for a
   tank the coil cannot reach (and never below T_need);
-- 0.68.0: it also starts when the tank cools steadily (the tank mean by at least 0.2 °C/h) and at that pace the top
+- it also starts when the tank cools steadily (the tank mean by at least 0.2 °C/h) and at that pace the top
   reaches T_need within `hp_lead_min` (60 minutes; 0 = off) – the time the coil's heat needs to reach the top;
 - with no lasting demand a running charge stops and nothing starts (a low percentage alone starts nothing);
 - frost, wood first, the cold-weather ON, the long no-demand stop, summer mode and the min on / off stay as they are;
@@ -94,7 +94,7 @@ class HpConfig:
     hp_hyst: float = 3.0  # °C above the need before a heating stops
     hp_charge_on: float = 0.0  # % – start at or below (0 = not used)
     hp_charge_off: float = 0.0  # % – stop only at or above (0 = not used)
-    hp_charge_needs_demand: bool = False  # 0.59.0: the charge % starts / keeps a heating only with a room demand
+    hp_charge_needs_demand: bool = False  # the charge % starts / keeps a heating only with a room demand
     hp_min_on_s: float = 1800.0
     hp_min_off_s: float = 900.0
     hp_standby: bool = False  # keep the unit ON with no demand (its target at the lowest)
@@ -105,32 +105,32 @@ class HpConfig:
     hp_cold_release_above: float = 7.0
     hp_cold_release_s: float = 3600.0
     hp_wood_rise: float = 2.0  # °C/h of the tank mean
-    hp_wood_first: bool = True  # 0.56.1: wood also stops a low-charge start and a running heating
-    hp_auto_summer: bool = False  # 0.57.0: summer mode after a long time with no room demand
+    hp_wood_first: bool = True  # wood also stops a low-charge start and a running heating
+    hp_auto_summer: bool = False  # summer mode after a long time with no room demand
     hp_summer_after_h: float = 24.0
     hp_winter_after_s: float = 1800.0  # back to winter: the circuits' demand lasted this long (0 = at once)
-    hp_exercise: bool = False  # 0.57.0: an "exercise due" signal in summer mode, for the PLC
+    hp_exercise: bool = False  # an "exercise due" signal in summer mode, for the PLC
     hp_exercise_weekday: int = 0  # 0 = Monday
     hp_exercise_hour: int = 10
     hp_exercise_min: float = 10.0
-    hp_charge_mode: str = "classic"  # 0.65.0: classic | demand (which rule drives; both are shown)
-    hp_start_margin: float = 3.0  # 0.65.0 demand: start when the top < need + this
-    hp_start_kwh: float = 0.0  # 0.65.0 demand: start when the usable reserve above the need < this kWh (0 = not used)
-    hp_stop_layer: str = "lower"  # 0.65.0 demand: the layer that must reach need + hp_stop_margin
-    hp_stop_margin: float = 3.0  # 0.65.0 demand
-    hp_coil_dt: float = 3.0  # 0.65.0 demand: the tank stays this much under the heat pump's flow target
-    hp_lead_min: float = 60.0  # 0.68.0 demand: start when the reserve runs out within this (from the trend; 0 = off)
+    hp_charge_mode: str = "classic"  # classic | demand (which rule drives; both are shown)
+    hp_start_margin: float = 3.0  # demand: start when the top < need + this
+    hp_start_kwh: float = 0.0  # demand: start when the usable reserve above the need < this kWh (0 = not used)
+    hp_stop_layer: str = "lower"  # demand: the layer that must reach need + hp_stop_margin
+    hp_stop_margin: float = 3.0  # demand
+    hp_coil_dt: float = 3.0  # demand: the tank stays this much under the heat pump's flow target
+    hp_lead_min: float = 60.0  # demand: start when the reserve runs out within this (from the trend; 0 = off)
     hp_deadband: float = 2.0
     hp_confirm_s: float = 600.0
     hp_min_interval_s: float = 2700.0
     hp_max_rise: float = 3.0
     hp_urgent: float = 6.0
-    # 0.69.0 (a tester: 44.5 °C worked out, 39 °C given, the unit stopped its compressor on its own target with the tank
+    # (a tester: 44.5 °C worked out, 39 °C given, the unit stopped its compressor on its own target with the tank
     # not charged): a new charge gives the full target at once, and so does a running charge whose compressor stopped
     # below it – the hold's confirmation, interval and ramp then only smooth the changes within a charge
     hp_charge_jump: bool = True
-    hp_running_w: float = 100.0  # 0.69.0: a power reading above this (W) means the compressor runs (was fixed 100 W)
-    hp_standby_w: float = 10.0  # 0.70.0: between this and hp_running_w: switched on, the compressor stands (standby)
+    hp_running_w: float = 100.0  # a power reading above this (W) means the compressor runs (was fixed 100 W)
+    hp_standby_w: float = 10.0  # between this and hp_running_w: switched on, the compressor stands (standby)
 
     @classmethod
     def from_conf(cls, conf: dict) -> "HpConfig":
@@ -147,7 +147,7 @@ class CircuitNeed:
     demand: bool  # a lasting demand
     target: float | None  # its given-out flow target
     margin: float = 2.0
-    asking: bool | None = None  # 0.57.0: a zone asks right now (None: as `demand`)
+    asking: bool | None = None  # a zone asks right now (None: as `demand`)
 
 
 @dataclass(frozen=True)
@@ -161,11 +161,11 @@ class HpInputs:
     frost_top: float = 8.0  # the buffer's frost limit
     wood_signal: bool | None = None  # a wood boiler / flue signal (None: none given)
     hp_running: bool | None = None  # the heat pump runs now (None: not known)
-    hp_state: str | None = None  # 0.70.0: heating | standby | stopped | unknown (None: no signal given)
-    hp_power_w: float | None = None  # 0.70.0: the power reading behind it (W)
-    hp_running_age_s: float | None = None  # 0.59.0: seconds since that reading was reported
+    hp_state: str | None = None  # heating | standby | stopped | unknown (None: no signal given)
+    hp_power_w: float | None = None  # the power reading behind it (W)
+    hp_running_age_s: float | None = None  # seconds since that reading was reported
     offset: float | None = None  # the manual offset now (the number entity)
-    layers: tuple = ()  # 0.65.0: (name, °C or None, litres or None, measured) top first
+    layers: tuple = ()  # (name, °C or None, litres or None, measured) top first
 
 
 @dataclass(frozen=True)
@@ -181,21 +181,21 @@ class HpDecision:
     wood: str = "none"  # none | possible | likely | certain
     cold_on: bool = False
     details: dict = field(default_factory=dict)
-    summer: bool = False  # 0.57.0
-    exercise: bool = False  # 0.57.0: exercise due (summer mode only)
+    summer: bool = False
+    exercise: bool = False  # exercise due (summer mode only)
 
 
-ZONE_HOLD_S = 1800.0  # 0.57.1: as a circuit's `circuit_hold_s`
+ZONE_HOLD_S = 1800.0  # as a circuit's `circuit_hold_s`
 
 REASONS = ["fail_safe_on", "no_outdoor", "no_buffer", "cold_on", "frost", "low_charge", "heat_needed", "heating",
            "charging", "wood", "summer", "idle_off", "standby", "off", "min_on", "min_off",
-           # 0.65.0 demand-based charging
+           # demand-based charging
            "reserve_low", "reserve_low_kwh", "charging_reserve", "reserve_ok", "reserve_full", "no_demand",
-           "reserve_runs_out",  # 0.68.0
-           "safety_stop",  # 0.77.0
-           "failsafe"]  # 0.78.2: the step failed FAILSAFE_AFTER times in a row (security review H2)
+           "reserve_runs_out",
+           "safety_stop",
+           "failsafe"]  # the step failed FAILSAFE_AFTER times in a row (security review H2)
 CHARGE_MODES = ("classic", "demand")
-TREND_MIN_C_H = 0.2  # 0.68.0: a slower cooling (°C/h of the tank mean) is no trend to time the start by
+TREND_MIN_C_H = 0.2  # a slower cooling (°C/h of the tank mean) is no trend to time the start by
 STOP_LAYERS = ("top", "upper", "lower", "bottom")
 WH_PER_L_K = 1.163
 
@@ -206,16 +206,16 @@ class HeatPumpCoordinator:
         self.hold = SetpointHold(self.cfg.hold())
         self.enable = False
         self.heating = False  # the heat demand (A), with its own hysteresis
-        self.alt_heating = False  # 0.65.0: the latch of the rule not driving (shown for comparison)
+        self.alt_heating = False  # the latch of the rule not driving (shown for comparison)
         self.last_change: datetime | None = None  # of the enable request
         self.cold_latched = False
         self.warm_since: datetime | None = None  # outdoor above the release limit since
         self.last_demand: datetime | None = None  # a circuit demand or a heat demand last seen
-        self.summer = False  # 0.57.0
+        self.summer = False
         self.summer_since: datetime | None = None
         self.last_room: datetime | None = None  # a circuit / zone demand last seen (not the tank's)
         self.ask_since: datetime | None = None  # the circuits' demand without a break since
-        self.zones_last_ask: datetime | None = None  # 0.57.1: the buffer's own zones last asked (no circuit linked)
+        self.zones_last_ask: datetime | None = None  # the buffer's own zones last asked (no circuit linked)
 
     # --- parts ------------------------------------------------------------------------------------------------
     def _cold(self, now: datetime, outdoor: float | None) -> bool:
@@ -247,7 +247,7 @@ class HeatPumpCoordinator:
         return "possible" if i.hp_running is None else "none"  # warming while the heat pump runs: its own heat
 
     def _season(self, now: datetime, lasting: bool, asking: bool) -> str | None:
-        """0.57.0: summer / winter from the house's own demand; returns what changed (or None)."""
+        """summer / winter from the house's own demand; returns what changed (or None)."""
         cfg = self.cfg
         if lasting or self.last_room is None:
             self.last_room = now
@@ -271,7 +271,7 @@ class HeatPumpCoordinator:
         cfg = self.cfg
         if not (cfg.hp_exercise and self.summer):
             return False
-        # 0.92.1 (audit HC-182): a run that starts late on its day goes on past midnight for its whole length
+        # audit HC-182: a run that starts late on its day goes on past midnight for its whole length
         for back in (0, 1):
             day = now - timedelta(days=back)
             start = day.replace(hour=int(cfg.hp_exercise_hour) % 24, minute=0, second=0, microsecond=0)
@@ -289,13 +289,13 @@ class HeatPumpCoordinator:
         cfg = self.cfg
         heating = self.heating if heating is None else heating
         frost = i.top is not None and i.top <= i.frost_top
-        # 0.59.0: with `hp_charge_needs_demand` the charge percentage only counts while a room / circuit asks for heat
+        # with `hp_charge_needs_demand` the charge percentage only counts while a room / circuit asks for heat
         by_charge = demand or not cfg.hp_charge_needs_demand
         low = by_charge and cfg.hp_charge_on > 0 and i.charge is not None and i.charge <= cfg.hp_charge_on
         if frost:
             return True, "frost"
         if cfg.hp_wood_first and wood in ("certain", "likely"):
-            # 0.56.1: wood first – before a low charge and also over a heating that already runs; frost (above),
+            # wood first – before a low charge and also over a heating that already runs; frost (above),
             # the cold-weather ON and a fail-safe ON (the enable request, in step) still stand
             return False, "wood"
         if low:
@@ -313,7 +313,7 @@ class HeatPumpCoordinator:
         return False, "off"
 
     def reserve(self, i: HpInputs, need: float | None, flow: float | None) -> dict:
-        """0.65.0: the tank's reserve over the need, and the demand rule's start / stop points (information too)."""
+        """the tank's reserve over the need, and the demand rule's start / stop points (information too)."""
         cfg = self.cfg
         out: dict = {"need": need}
         if need is None or i.top is None:
@@ -342,12 +342,12 @@ class HeatPumpCoordinator:
         if i.trend_c_h is not None and i.trend_c_h < -0.05:
             out["hours_left"] = round(max(i.top - need, 0.0) / -i.trend_c_h, 2)
         if self.cfg.hp_lead_min > 0:
-            out["lead_min"] = self.cfg.hp_lead_min  # 0.68.0: the start by the trend
+            out["lead_min"] = self.cfg.hp_lead_min  # the start by the trend
         return out
 
     def _heat_demand(self, i: HpInputs, need: float | None, wood: str, demand: bool, heating: bool,
                      res: dict) -> tuple[bool, str]:
-        """0.65.0: the demand-based charging rule (see the module text)."""
+        """the demand-based charging rule (see the module text)."""
         cfg = self.cfg
         if i.top is not None and i.top <= i.frost_top:
             return True, "frost"
@@ -365,7 +365,7 @@ class HeatPumpCoordinator:
             return True, "reserve_low"
         if cfg.hp_start_kwh > 0 and res.get("reserve_kwh") is not None and res["reserve_kwh"] < cfg.hp_start_kwh:
             return True, "reserve_low_kwh"
-        # 0.68.0: the tank cools steadily (at least TREND_MIN_C_H) and at this pace the top reaches the need within the
+        # the tank cools steadily (at least TREND_MIN_C_H) and at this pace the top reaches the need within the
         # heat pump's lead time – start now, so the coil's heat is up there in time
         if (cfg.hp_lead_min > 0 and i.trend_c_h is not None and i.trend_c_h <= -TREND_MIN_C_H
                 and res.get("hours_left") is not None and res["hours_left"] * 60 <= cfg.hp_lead_min):
@@ -376,7 +376,7 @@ class HeatPumpCoordinator:
         """Min on / off of the enable request; `force` (cold ON, fail-safe) ignores them."""
         if want == self.enable:
             return None
-        self.last_change = rebase(now, self.last_change, self.enable, self.cfg.hp_min_on_s)  # 0.78.2 (M5)
+        self.last_change = rebase(now, self.last_change, self.enable, self.cfg.hp_min_on_s)  # M5
         since = (now - self.last_change).total_seconds() if self.last_change else None
         if not force and since is not None:
             if self.enable and since < self.cfg.hp_min_on_s:
@@ -393,14 +393,14 @@ class HeatPumpCoordinator:
         cold = self._cold(now, i.outdoor)
         wood = self._wood(i)
         need = self._need(i)
-        # 0.79.1: where the correction in use comes from – the settings form's value, or the number entity set apart
+        # where the correction in use comes from – the settings form's value, or the number entity set apart
         # from it (it wins until the form is saved again); shown next to the offset so the two are never confused
         details: dict = {"offset": offset, "offset_form": cfg.hp_offset,
                          "offset_source": "entity" if i.offset is not None and i.offset != cfg.hp_offset else "form",
                          "top": i.top, "charge": i.charge, "trend_c_h": i.trend_c_h,
                          "hp_running": i.hp_running, "hp_running_age_s": i.hp_running_age_s,
                          "hp_state": i.hp_state, "hp_power_w": i.hp_power_w}
-        # 0.57.1: the buffer's own zones (no circuit linked) get the circuits' hold too: a TPI pause does not end their
+        # the buffer's own zones (no circuit linked) get the circuits' hold too: a TPI pause does not end their
         # demand, so the summer mode can end on a lasting demand
         if i.zones_asking:
             self.zones_last_ask = now
@@ -408,7 +408,7 @@ class HeatPumpCoordinator:
         demand_now = any(c.demand for c in i.circuits) or zones_lasting
         asking = any(c.demand if c.asking is None else c.asking for c in i.circuits) or i.zones_asking
         season = self._season(now, demand_now, asking)
-        # 0.65.0: both charging rules, each with its own latch; `hp_charge_mode` says which one drives
+        # both charging rules, each with its own latch; `hp_charge_mode` says which one drives
         mode = cfg.hp_charge_mode if cfg.hp_charge_mode in CHARGE_MODES else "classic"
         if mode == "demand" and not i.circuits:
             mode = "classic"  # a tank with only its own zones: no circuit need to charge by
@@ -432,9 +432,9 @@ class HeatPumpCoordinator:
                 heat, why, self.alt_heating = c_heat, c_why, d_heat
             if (self.cfg.hp_charge_needs_demand and not demand_now and self.cfg.hp_charge_on > 0 and i.charge is not None
                     and i.charge <= self.cfg.hp_charge_on):
-                details["low_charge_waits"] = True  # 0.59.0: a low charge, but no room asks – no start for it
+                details["low_charge_waits"] = True  # a low charge, but no room asks – no start for it
         if self.summer and why != "frost":
-            heat, why = False, "summer"  # 0.57.0: no heating for the tank in summer mode; the frost limit still heats
+            heat, why = False, "summer"  # no heating for the tank in summer mode; the frost limit still heats
         was_heating, self.heating = self.heating, heat
         details.update(summer_since=self.summer_since.isoformat() if self.summer_since else None,
                        room_idle_hours=round((now - self.last_room).total_seconds() / 3600, 2) if self.last_room else None,
@@ -462,9 +462,9 @@ class HeatPumpCoordinator:
             details["idle_overridden"] = idle  # the long no-demand stop would apply, the cold-weather ON wins
         elif heat:
             want, reason = True, why
-            details["heat_reason"] = why  # 0.79.0: always there while it charges (not only under the cold-weather ON)
+            details["heat_reason"] = why  # always there while it charges (not only under the cold-weather ON)
         elif self.summer:
-            want, reason = False, "summer"  # 0.57.0: it replaces standby and the 24 h stop
+            want, reason = False, "summer"  # it replaces standby and the 24 h stop
         elif cfg.hp_standby:
             idle = cfg.hp_idle_off and idle_h is not None and idle_h >= cfg.hp_idle_hours
             want, reason = (False, "idle_off") if idle else (True, "standby")

@@ -1,4 +1,4 @@
-"""0.112.0: a room thermometer that drifted – the reading HC decides by, checked against witness thermometers in the
+"""a room thermometer that drifted – the reading HC decides by, checked against witness thermometers in the
 same room (warnings only: the heating still follows the reading).
 
 A thermometer that goes wrong in a believable way (a battery running down, a sensor moved next to a radiator or

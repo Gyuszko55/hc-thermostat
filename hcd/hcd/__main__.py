@@ -46,7 +46,7 @@ async def supervisor_mqtt(session: aiohttp.ClientSession) -> dict:
 
 async def serve(config_path: str, web_host: str | None = None, web_allow: str | None = None) -> None:
     cfg = load(config_path)
-    if web_host:  # 0.1.3: the add-on listens for its ingress, and lets in only the Supervisor's proxy
+    if web_host:  # the add-on listens for its ingress, and lets in only the Supervisor's proxy
         cfg.web_host = web_host
     if web_allow:
         cfg.web_allow = [a.strip() for a in web_allow.split(",") if a.strip()]
@@ -76,10 +76,10 @@ async def serve(config_path: str, web_host: str | None = None, web_allow: str | 
         z2m = Z2mFeed(cfg, table) if "z2m" in cfg.kinds() else None
         tasks = [asyncio.create_task(z2m.run())] if z2m else []
         learned = {"at": None, "ok": None, "error": None, "regulator": None}
-        settings = {"at": None, "ok": None, "error": None, "changed": [], "changed_at": None}  # 0.1.8
+        settings = {"at": None, "ok": None, "error": None, "changed": [], "changed_at": None}
 
         async def follow_learned() -> None:
-            """0.1.4: the integration's learner state, from its entry's diagnostics; 0.1.5: its regulator state too."""
+            """the integration's learner state, from its entry's diagnostics; its regulator state too."""
             try:
                 async with session.get(f"{cfg.ha_url}/api/diagnostics/config_entry/{cfg.learned_from}",
                                        headers={"Authorization": f"Bearer {cfg.ha_token}"},
@@ -87,7 +87,7 @@ async def serve(config_path: str, web_host: str | None = None, web_allow: str | 
                     r.raise_for_status()
                     diag = await r.json()
                 sup = (((diag.get("data") or {}).get("info") or {}).get("state") or {})
-                if cfg.follow_settings:  # 0.1.8: the decision settings first – a rebuilt supervisor, then the learned
+                if cfg.follow_settings:  # the decision settings first – a rebuilt supervisor, then the learned
                     dd = diag.get("data") or {}
                     changed = engine.follow_settings({**(dd.get("data") or {}), **(dd.get("options") or {})},
                                                      cfg.settings_keep)
@@ -115,7 +115,7 @@ async def serve(config_path: str, web_host: str | None = None, web_allow: str | 
                 "learned_from": ({"entry": cfg.learned_from, "every_s": cfg.learned_every_s, **learned}
                                  if cfg.learned_from else None),
                 "settings_from": ({"entry": cfg.learned_from, "keep": list(cfg.settings_keep), **settings}
-                                  if cfg.learned_from and cfg.follow_settings else None),  # 0.1.8
+                                  if cfg.learned_from and cfg.follow_settings else None),
                 "decision": None if d is None else {
                     "reason": d.reason.value, "output": d.output, "demand": round(d.demand * 100), "target": d.target,
                     "indoor": d.indoor, "outdoor": d.outdoor, "text_hu": explain(d, "hu"), "text_en": explain(d, "en"),
@@ -136,7 +136,7 @@ async def serve(config_path: str, web_host: str | None = None, web_allow: str | 
 
         runner = web.AppRunner(make_app(status, disagreements, cfg.web_allow))
         await runner.setup()
-        await web.TCPSite(runner, cfg.web_host, cfg.web_port).start()  # 0.1.3: 127.0.0.1 unless told otherwise
+        await web.TCPSite(runner, cfg.web_host, cfg.web_port).start()  # 127.0.0.1 unless told otherwise
         _LOGGER.info("hcd %s (hc-core %s) – %s, shadow, page on %s:%d%s", __version__, hc_core.__version__,
                       cfg.name, cfg.web_host, cfg.web_port, f" (only {', '.join(cfg.web_allow)})" if cfg.web_allow else "")
 

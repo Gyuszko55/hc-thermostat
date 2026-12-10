@@ -1,4 +1,4 @@
-"""0.110.0 (M6c) – a new HC instance from the drawing: what the drawing offers to add, and a draft of the instance for
+"""M6c: a new HC instance from the drawing: what the drawing offers to add, and a draft of the instance for
 the setup wizard (decision A of 2026-12-09: the wizard is filled from the drawing – no second form). Pure: no Home
 Assistant; system_ha.py adds the thermometer of the room and hands the draft to the panel.
 

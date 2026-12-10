@@ -1,4 +1,4 @@
-// hc-views.js — 0.106.0 (M4b): the HC panel's own tabs – Rooms, System, Diagnostics. They read the state API
+// hc-views.js — M4b: the HC panel's own tabs – Rooms, System, Diagnostics. They read the state API
 // (hc_thermostat/view, live through hc_thermostat/view/subscribe), the system model and the go-live checklist.
 
 const V = new URL(import.meta.url).search;
@@ -117,7 +117,7 @@ class HcRoomsView extends ViewBase {
   }
 }
 
-// --- Diagnostics (0.107.0, M5: state, inputs, events, hcd, go-live checklist – per instance, opened on demand) -------
+// --- Diagnostics (M5: state, inputs, events, hcd, go-live checklist – per instance, opened on demand) -------
 const DTXT = {
   hu: { state: "Állapot", inputs: "Bemenetek", events: "Eseménynapló (24 óra)", hcd: "hcd-összevetés", health: "Kazán-egészség",
     safety: "Életvédelmi retesz", tripped: "MEGÁLLÍTVA", clear: "rendben", value: "Érték", age: "Kora", problem: "Gond",
@@ -226,7 +226,7 @@ class HcSystemTab extends HTMLElement {
       .card { background: var(--card-background-color); border-radius: 12px; padding: 12px 16px; border: 1px solid var(--divider-color); }
       .crumb { display:none; } h1 { font-size: 20px; font-weight: 500; margin: 4px 0; } .muted { color: var(--secondary-text-color); }</style>
       <div class="wrap">${this._sv.html()}</div>`;
-    this._sv.bind(this.shadowRoot);  // 0.109.0 (M6b): the editor's buttons
+    this._sv.bind(this.shadowRoot);  // M6b: the editor's buttons
   }
 }
 

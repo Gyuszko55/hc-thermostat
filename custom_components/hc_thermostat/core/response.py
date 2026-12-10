@@ -1,4 +1,4 @@
-"""0.69.0: how a room answers its heating, measured from the ordinary runs (no overshoot on purpose).
+"""how a room answers its heating, measured from the ordinary runs (no overshoot on purpose).
 
 A tester's first night on a buffer house: hour-long PWM cycles give clean heating / pause stretches by themselves.
 From each clean run (at least MIN_RUN_S, a steady target, regulating) this keeps a running average of:

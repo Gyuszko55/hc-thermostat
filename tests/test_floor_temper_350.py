@@ -6,7 +6,7 @@ from core.floor import temper_offset
 from core.emitter_profiles import temper_offset_of  # 0.104.0 (M2c)
 from core.matrix import default_timing, floor_system, source_defaults
 from core.messages import explain
-from core.model import HcConfig, Inputs, Presence, Reading, Reason
+from core.model import HcConfig, Inputs, Reading, Reason
 from core.supervisor import Supervisor
 
 T0 = datetime(2026, 11, 10, 12, 0, tzinfo=timezone.utc)

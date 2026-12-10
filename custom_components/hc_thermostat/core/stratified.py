@@ -1,4 +1,4 @@
-"""0.54.0 – a stratified buffer tank: up to four thermometers at different heights, what the tank holds and what a
+"""a stratified buffer tank: up to four thermometers at different heights, what the tank holds and what a
 circuit can still use of it. Information only – it switches nothing.
 
 The tank is split into layers, one per thermometer (top, upper, lower, bottom), each with its share of the volume
@@ -27,7 +27,7 @@ LAYERS = ("top", "upper", "lower", "bottom")
 TREND_WINDOW_S = 1800.0
 TREND_MIN_SPAN_S = 600.0
 TREND_BAND_C_H = 0.5  # °C/h of the mean temperature: within this the tank is steady
-TREND_BAND_KWH_H = 0.1  # 0.92.1: below this the stored heat is steady
+TREND_BAND_KWH_H = 0.1  # below this the stored heat is steady
 
 
 @dataclass(frozen=True)
@@ -68,7 +68,7 @@ class Stock:
             kwh = round(sum(self.volume_l * l.share * KWH_PER_L_K * (l.temp - ret) for l in reach), 2)
         return {"flow": flow, "need": round(need, 1), "return": round(ret, 1), "satisfied": self.top >= need,
                 "usable_kwh": kwh, "reach": len(reach),
-                # 0.92.1 (audit HC-167): whether a layer of it was taken from its neighbour
+                # audit HC-167: whether a layer of it was taken from its neighbour
                 "estimated": bool(self.estimated)}
 
 
@@ -115,7 +115,7 @@ def stock(readings: dict[str, float | None], given: list[str], conf: dict, exter
         charge_layers = round(100 * sum(l.share * max(0.0, min(1.0, (l.temp - base) / (full - base))) for l in known)
                               / sum(l.share for l in known), 1)
     if external is not None:
-        charge, method = round(max(0.0, min(100.0, float(external))), 1), "external"  # 0.92.1 (HC-179): 0–100
+        charge, method = round(max(0.0, min(100.0, float(external))), 1), "external"  # HC-179: 0–100
     elif charge_layers is not None:
         charge, method = charge_layers, "layers"
     else:
@@ -147,7 +147,7 @@ class StockTrend:
         c_h = (m1 - m0) * 3600 / span
         kwh_h = (e1 - e0) * 3600 / span if e0 is not None and e1 is not None else None
         if kwh_h is not None:
-            # 0.92.1 (audit HC-165): with a volume the stored heat says it – a cold bottom warming while the top cools
+            # audit HC-165: with a volume the stored heat says it – a cold bottom warming while the top cools
             # raises the mean but empties the tank
             state = "charging" if kwh_h > TREND_BAND_KWH_H else "emptying" if kwh_h < -TREND_BAND_KWH_H else "steady"
         else:

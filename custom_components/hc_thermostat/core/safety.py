@@ -1,4 +1,4 @@
-"""0.77.0: the life-safety stop – smoke, fire, gas, CO, water. The real stop is wired: certified detectors with their own
+"""the life-safety stop – smoke, fire, gas, CO, water. The real stop is wired: certified detectors with their own
 sirens, their normally closed contacts in series (a safety chain) holding a latching relay that keeps the gas valve
 open, the heating's contactor on and the water valve open. HC only reads that chain (and, as a second signal, other
 detectors): any alarm latches a stop of every instance that watches it – above every other reason, frost protection
@@ -15,10 +15,10 @@ from datetime import datetime
 
 ALARM_STATES = ("on", "open", "detected", "wet", "triggered")
 UNKNOWN_STATES = ("unavailable", "unknown", None)
-# 0.92.1 (audit HC-131): the states that mean "quiet"; anything else (an odd state of a custom integration) is no
+# audit HC-131: the states that mean "quiet"; anything else (an odd state of a custom integration) is no
 # reading – it does not trip, but it keeps the acknowledgement back and is reported, as an unavailable input
 CLEAR_STATES = ("off", "closed", "clear", "dry", "idle", "not_detected", "safe", "ok")
-UNKNOWN_REPORT_S = 600.0  # 0.78.2: an input without a reading this long is a Repairs entry
+UNKNOWN_REPORT_S = 600.0  # an input without a reading this long is a Repairs entry
 
 
 class SafetyLatch:
@@ -30,7 +30,7 @@ class SafetyLatch:
         self.cleared_by: str | None = None
         self.alarms: list[str] = []  # in alarm now
         self.unknown: list[str] = []  # no reading now
-        self.unknown_since: dict[str, datetime] = {}  # 0.78.2: since when each has had no reading
+        self.unknown_since: dict[str, datetime] = {}  # since when each has had no reading
 
     def check(self, now: datetime, states: dict[str, str | None]) -> bool:
         """Reads every watched input; trips (and stays tripped) on any alarm. Returns whether the stop holds."""
@@ -46,7 +46,7 @@ class SafetyLatch:
         return self.tripped
 
     def lost(self, now: datetime) -> list[str]:
-        """0.78.2 (security review): the inputs without a reading for UNKNOWN_REPORT_S – they would not trip."""
+        """security review: the inputs without a reading for UNKNOWN_REPORT_S – they would not trip."""
         return sorted(e for e, t in self.unknown_since.items() if (now - t).total_seconds() >= UNKNOWN_REPORT_S)
 
     def acknowledge(self, now: datetime, who: str | None = None) -> bool:
@@ -70,7 +70,7 @@ class SafetyLatch:
     def restore(self, data: dict | None) -> None:
         if not data:
             return
-        if not isinstance(data, dict):  # 0.92.1 (audit HC-126): a record of another shape is a broken one – safe side
+        if not isinstance(data, dict):  # audit HC-126: a record of another shape is a broken one – safe side
             self.tripped = True
             return
         try:

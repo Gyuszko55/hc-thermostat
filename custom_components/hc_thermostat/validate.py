@@ -1,4 +1,4 @@
-"""0.92.0 (audit HC-029 / 030 / 064 / 076 / 087): the cross-field rules of a configuration, in one place for the config
+"""audit HC-029 / 030 / 064 / 076 / 087: the cross-field rules of a configuration, in one place for the config
 flow, the options flow and the setup wizard – each field alone may be in range while the combination cannot work."""
 
 from __future__ import annotations

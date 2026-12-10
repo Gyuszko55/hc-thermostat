@@ -1,4 +1,4 @@
-"""Load limit for several electric zones (0.28.0): the relays of one Home Assistant share a power budget.
+"""Load limit for several electric zones: the relays of one Home Assistant share a power budget.
 
 Every electric instance with `load_limit_kw` > 0 states its own heater power (`boiler_power_kw`). Before its
 relay switches on, it asks the LoadManager (one per Home Assistant) for room under the limit:

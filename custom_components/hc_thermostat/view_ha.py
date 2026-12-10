@@ -1,4 +1,4 @@
-"""0.106.0 (M4a) – one state API for the HC panel: every loaded instance with its house, its decision in plain
+"""M4a: one state API for the HC panel: every loaded instance with its house, its decision in plain
 words, its own thermostat and its rooms (current and target temperature) – what the Home, Rooms and Diagnostics
 tabs show – and a subscription that tells the panel when an instance decided again, so it does not poll.
 
@@ -120,7 +120,7 @@ def ws_view_subscribe(hass: HomeAssistant, connection, msg) -> None:
 def async_setup_view(hass: HomeAssistant) -> None:
     from .info import _instance
     from .providers import offer
-    offer(hass, "instance_info", _instance)  # 0.107.0: for the downloadable diagnostics, without an import
+    offer(hass, "instance_info", _instance)  # for the downloadable diagnostics, without an import
     offer(hass, "jsonable", jsonable)
     websocket_api.async_register_command(hass, ws_view)
     websocket_api.async_register_command(hass, ws_view_subscribe)

@@ -1,4 +1,4 @@
-"""0.46.0: a room's groups – HC's own entities for a room with more than one thermometer, presence source or window.
+"""a room's groups – HC's own entities for a room with more than one thermometer, presence source or window.
 
 - temperature: the mean of the room's fresh thermometers (a silent one is left out), as HC regulates by it;
 - presence: on while any source says someone is in the room (a room tracker naming the room, a motion sensor on);
@@ -86,7 +86,7 @@ class _RoomGroup(CoordinatorEntity):
         else:  # the room's device, as its climate makes it (whichever platform comes first)
             self._attr_device_info = DeviceInfo(
                 identifiers={(DOMAIN, room_unique_id(entry.entry_id, spec.key))}, name=f"{title} HC",
-                manufacturer="HC Thermostat", model="HC room", **via_for(coordinator.hass, entry))  # 0.71.4
+                manufacturer="HC Thermostat", model="HC room", **via_for(coordinator.hass, entry))
         self._attr_icon = {"temperature": "mdi:thermometer-lines", "presence": "mdi:account-group",
                            "window": "mdi:window-open-variant"}[kind]
 

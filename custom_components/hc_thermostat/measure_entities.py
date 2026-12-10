@@ -1,4 +1,4 @@
-"""0.48.0: the sensors of the measurements (core/measures.py) – only the values HC works out itself.
+"""the sensors of the measurements (core/measures.py) – only the values HC works out itself.
 
 Starts and run time today (the season in the attributes), COP (today; the week and the season in the attributes),
 ΔT (flow − return), and the mould risk of a room with a humidity sensor (on the room's device; the house's, when the
@@ -14,7 +14,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .core.drives import drive  # 0.104.0 (M2b)
+from .core.drives import drive  # M2b
 from .const import (CONF_ACTUATOR, CONF_FLAME, CONF_FLOW_TEMP, CONF_HEAT_ENERGY, CONF_HEAT_OUTPUT, CONF_HUMIDITY,
                     CONF_REFERENCE, CONF_RETURN, DOMAIN)
 from .core.room_model import slugify
@@ -43,7 +43,7 @@ def measure_sensors(hass, entry, c) -> list:
         specs, leading = [], None
     if isinstance(c.conf.get("rooms"), list) and c.conf.get("rooms"):
         from .rooms_ha import humidity_owner
-        # 0.50.0: a room whose sensors an earlier instance has too shows its risk there only
+        # a room whose sensors an earlier instance has too shows its risk there only
         risks = [RoomMouldRisk(c, s, s.key == leading) for s in specs
                  if s.humidity and humidity_owner(hass, entry.entry_id, s.humidity) is None]
     if c.conf.get(CONF_HUMIDITY) and not risks:
@@ -82,7 +82,7 @@ class HcStartsToday(HcEntity, SensorEntity):
         out = {k: runs[k] for k in ("starts_24h", "starts_week", "starts_season", "starts_last_hour", "season_from") if k in runs}
         sw = _m(self.coordinator).get("switches_24h")
         if sw is not None:
-            out["commanded_on_24h"] = sw  # 0.79.0: the commanded ON switches in the last 24 h (the log)
+            out["commanded_on_24h"] = sw  # the commanded ON switches in the last 24 h (the log)
         return out
 
 
@@ -190,7 +190,7 @@ class RoomMouldRisk(CoordinatorEntity, SensorEntity):
         else:
             self._attr_device_info = DeviceInfo(
                 identifiers={(DOMAIN, room_unique_id(entry.entry_id, spec.key))}, name=f"{title} HC",
-                manufacturer="HC Thermostat", model="HC room", **via_for(hass, entry))  # 0.71.4
+                manufacturer="HC Thermostat", model="HC room", **via_for(hass, entry))
 
     @property
     def native_value(self):
@@ -203,5 +203,5 @@ class RoomMouldRisk(CoordinatorEntity, SensorEntity):
 
 
 def _surface_attrs(h: dict) -> dict:
-    """0.50.0: the coldest surface – its temperature and humidity, and the highest room humidity without mould."""
+    """the coldest surface – its temperature and humidity, and the highest room humidity without mould."""
     return {k: h.get(k) for k in ("surface_temp", "surface_rh", "rh_limit", "frsi")}

@@ -1,4 +1,4 @@
-"""0.56.0 – writing a target out (a mixing circuit's flow target to the PLC, the heat pump's ON/OFF and flow target):
+"""writing a target out (a mixing circuit's flow target to the PLC, the heat pump's ON/OFF and flow target):
 when HC writes, and when it does not.
 
 One writer per target: HC writes only when the value there differs from what it wants (or a keep-alive is due). If
@@ -11,19 +11,19 @@ No write:
 - in the first `GRACE_S` after a start (the inputs settle; no stale or half-restored value goes out);
 - when the output is unavailable or HC has no value.
 
-0.56.1 – confirmation wait (`confirm_s`, 60 s by default): a slow device (a cloud device such as Tuya) may report the
+confirmation wait (`confirm_s`, 60 s by default): a slow device (a cloud device such as Tuya) may report the
 written value late, or first echo the old one. Until the value there is HC's own or `confirm_s` passed, HC neither
 writes again nor calls a change foreign ("confirming"). A value that never comes back as HC's (no echo, refused,
 rounded) is written again – at most `max_retries` times in a row for the same value; then "not_accepted": HC stops
 writing that value and says so, until the value HC wants changes. Once the device confirmed, a later change is
 someone else's as before (after `FOREIGN_AFTER_S`).
 
-0.57.1 – the device restarted: when the output was unavailable and comes back with another value (a PLC or heat pump
+the device restarted: when the output was unavailable and comes back with another value (a PLC or heat pump
 starting with its default), that is not a second writer: HC forgets the old confirmation and conflict and writes its
 value again. A device that restarts without ever showing unavailable in Home Assistant cannot be told from another
 writer – that stays a conflict.
 
-0.73.0 – supervised restore (a tester's request: a Tuya heat pump came back from off / auto with 12 °C, and HC – as
+supervised restore (a tester's request: a Tuya heat pump came back from off / auto with 12 °C, and HC – as
 designed – stopped writing it as a "conflict"): optional (`restore_after_s` > 0, off by default). A conflict or a
 value the device did not accept that lasts `restore_after_s` is written again – HC's value as it is now, so the safety
 bans, frost protection and the wood priority still come first –, at most `restore_tries` times, `restore_after_s`
@@ -50,8 +50,8 @@ FOREIGN_AFTER_S = 5.0  # a change this long after HC's own write is someone else
 class OutputGuard:
     tolerance: float = 0.25  # °C (0 for an on/off output)
     keepalive_s: float = 0.0  # re-send the same value this often (a PLC with a timeout); 0 = off
-    confirm_s: float = 60.0  # 0.56.1: wait this long for the device to confirm a write
-    max_retries: int = 3  # 0.56.1: unconfirmed re-writes of the same value before "not_accepted"
+    confirm_s: float = 60.0  # wait this long for the device to confirm a write
+    max_retries: int = 3  # unconfirmed re-writes of the same value before "not_accepted"
     last_value: float | None = None
     last_at: datetime | None = None
     confirmed: bool = False  # the device reported HC's last written value
@@ -59,9 +59,9 @@ class OutputGuard:
     conflict: bool = False
     conflict_value: float | None = None
     writes: int = 0
-    dropped: bool = False  # 0.57.1: the output was unavailable since the last decision with a value
-    restore_after_s: float = 0.0  # 0.73.0: write a lasting conflict again after this long (0 = off, as before)
-    restore_tries: int = 3  # 0.73.0: at most this many restores, then "failed"
+    dropped: bool = False  # the output was unavailable since the last decision with a value
+    restore_after_s: float = 0.0  # write a lasting conflict again after this long (0 = off, as before)
+    restore_tries: int = 3  # at most this many restores, then "failed"
     restore_count: int = 0
     restore_at: datetime | None = None  # the last restore (or the start of the problem before the first one)
     problem_since: datetime | None = None
@@ -74,7 +74,7 @@ class OutputGuard:
         self.failed, self.failed_want = False, None
 
     def _problem(self, now: datetime, want: float, status: str) -> tuple[bool, str]:
-        """0.73.0: a conflict / an unaccepted value – restore it when that is on and due, else report it."""
+        """a conflict / an unaccepted value – restore it when that is on and due, else report it."""
         if self.restore_after_s <= 0:
             return False, status
         self.ok_since = None
@@ -112,7 +112,7 @@ class OutputGuard:
         if uptime_s < GRACE_S:
             return False, "grace"
         tol = self.tolerance
-        if self.failed:  # 0.73.0: given up – until HC wants another value or the device shows HC's again
+        if self.failed:  # given up – until HC wants another value or the device shows HC's again
             if (self.failed_want is not None and abs(want - self.failed_want) > tol) or abs(current - want) <= tol:
                 self._reset_restore()
                 self.conflict, self.conflict_value, self.unconfirmed = False, None, 0
@@ -186,11 +186,11 @@ def effective(mode: str, trial_start: datetime | None, trial_hours: float, now: 
     return False, None
 
 
-ROUND_MODES = ("device", "half_up", "whole_up")  # 0.64.0: how a flow target is rounded before it is written
+ROUND_MODES = ("device", "half_up", "whole_up")  # how a flow target is rounded before it is written
 
 
 def round_target(value: float, step: float, mode: str = "device") -> float:
-    """0.64.0: a flow target on the output's grid. `device`: the entity's own step, to the nearest (as before);
+    """a flow target on the output's grid. `device`: the entity's own step, to the nearest (as before);
     `half_up` / `whole_up`: up to 0.5 / 1 (a unit that mishandles decimals gets 36.1 → 37; HC keeps its decimals)."""
     if mode == "whole_up":
         step = max(float(step or 0), 1.0)
@@ -204,7 +204,7 @@ def round_target(value: float, step: float, mode: str = "device") -> float:
 
 
 def snap_number(attrs: dict, value: float) -> float:
-    """0.93.1 (review): a number setpoint as the entity can hold it – on its own step (to the nearest), within its
+    """review: a number setpoint as the entity can hold it – on its own step (to the nearest), within its
     min / max. HC compares and writes this, so a device on whole degrees is not rewritten every step for 45.5 °C."""
     step = attrs.get("step")
     step = float(step) if isinstance(step, (int, float)) and step > 0 else 0.0

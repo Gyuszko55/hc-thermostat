@@ -1,4 +1,4 @@
-"""0.105.0 (M3) – the defaults that depend on the heat source and the hydraulic system: safety defaults, the first
+"""M3: the defaults that depend on the heat source and the hydraulic system: safety defaults, the first
 timing, the starting curve. Moved here from core/matrix.py (the designer's control matrix), so every body of HC – the
 integration's coordinator, hcd, the settings – builds an instance's settings from the same values without the
 designer. Pure tables; core/matrix.py re-exports the names.
@@ -51,7 +51,7 @@ def source_defaults(system: str | None, source: str | None) -> dict:
     out: dict = {}
     if source == "electric_heater":
         out["sensor_lost_demand"] = 0.0  # no indoor reading: an electric heater does not heat blind
-        # 0.78.2 (security review M2): the local guard stops a run after 2 h (then min_off) – an electric heater has
+        # security review M2: the local guard stops a run after 2 h (then min_off) – an electric heater has
         # no limit thermostat of its own to stop a stale or wrong reading
         out["guard_max_on_s"] = 7200.0
     if electric_floor(system, source):
@@ -59,11 +59,11 @@ def source_defaults(system: str | None, source: str | None) -> dict:
     elif system in _FLOOR:
         out["floor_max"] = 29.0  # a water floor: the usual surface limit; acts only with a floor sensor
     if system in _FLOOR:
-        # 0.52.1 (simulator, slab house): a regulated room on a screed shows one thermometer value for hours (near
+        # simulator, slab house: a regulated room on a screed shows one thermometer value for hours (near
         # the target up to 17 h; while it warms up at full power, up to 5.3 h), and the heat of the last two hours
         # before a lowering arrives after it
         out.update(frozen_band=1.0, frozen_after_h=8.0, pre_change_s=7200.0)
-        # 0.69.0: a screed keeps giving heat for hours – the catch-up waits 2 h before the whole cycle
+        # a screed keeps giving heat for hours – the catch-up waits 2 h before the whole cycle
         out["catchup_after_s"] = 7200.0
     if system == "fan_coil":
         out["fan_coil"] = True  # the fan follows the valve's demand
@@ -73,13 +73,13 @@ def source_defaults(system: str | None, source: str | None) -> dict:
 
 
 def min_cycle_s(valve_delay_s: float, min_on_s: float, min_off_s: float) -> float:
-    """0.48.1: the shortest cycle a run with a valve delay can give useful heat in (a shorter one gives none or
+    """the shortest cycle a run with a valve delay can give useful heat in (a shorter one gives none or
     only full cycles)."""
     return max(0.0, valve_delay_s) + max(0.0, min_on_s) + max(0.0, min_off_s)
 
 
 def fit_cycle(cycle_s: float, valve_delay_s: float, min_on_s: float, min_off_s: float) -> float:
-    """0.48.1: a cycle too short for its valve delay is lengthened to 1.5 × the shortest, in whole 5 minutes."""
+    """a cycle too short for its valve delay is lengthened to 1.5 × the shortest, in whole 5 minutes."""
     if valve_delay_s <= 0 or cycle_s >= min_cycle_s(valve_delay_s, min_on_s, min_off_s):
         return cycle_s
     need = 1.5 * min_cycle_s(valve_delay_s, min_on_s, min_off_s)
@@ -87,7 +87,7 @@ def fit_cycle(cycle_s: float, valve_delay_s: float, min_on_s: float, min_off_s: 
 
 
 def timing_advice(system: str | None, cycle_s: float, valve_delay_s: float, min_on_s: float) -> dict | None:
-    """0.69.0 (a tester's 5-min thermoelectric valves on 15-min cycles): with a valve delay, a cycle under six delays
+    """a tester's 5-min thermoelectric valves on 15-min cycles: with a valve delay, a cycle under six delays
     loses too much of every run to the opening; a suggestion – longer for a floor."""
     if valve_delay_s <= 0:
         return None

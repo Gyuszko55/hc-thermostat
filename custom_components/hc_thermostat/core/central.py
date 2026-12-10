@@ -19,13 +19,13 @@ boiler decides when the boiler and its pump may run:
   that stopped asking less than `central_valve_open_s` ago (a thermoelectric actuator closes about as slowly
   as it opens), or always when the system has a bypass (`central_pump_bypass`). TRV zones without feedback
   do not count: their valve may already be shut.
-- modulating boiler (0.27.0): every zone publishes the flow its own curve asks for (`flow_request`); while
+- modulating boiler: every zone publishes the flow its own curve asks for (`flow_request`); while
   the boiler runs, the flow setpoint is the highest request of the open asking zones (of all asking zones
   while the valves are still opening), or `central_flow_default` when no zone sends one, clamped to
   [`central_flow_min`, `central_flow_max`]. So the coldest / steepest zone sets the water temperature and
   the other zones throttle with their valves. A floor zone without its own mixing loop publishes `flow_limit`
-  (its `flow_max`): while its circuit can get water, the setpoint never goes above it (0.39.3).
-- weekly pump exercise (0.39.0, core/exercise.py PumpExercise): with a pump entity, a pump that has not run for
+  (its `flow_max`): while its circuit can get water, the setpoint never goes above it.
+- weekly pump exercise (core/exercise.py PumpExercise): with a pump entity, a pump that has not run for
   `central_pump_exercise_idle_days` runs alone for `central_pump_exercise_s` seconds on the given day from the given
   time, as soon as a circuit is open (bypass, or a valve open – e.g. by the zones' valve exercise) –
   only while the boiler is off and no zone asks, never in the first minutes after a restart; the boiler stays off.
@@ -84,7 +84,7 @@ class CentralConfig:
     central_flow_min: float = 25.0  # modulating boiler: lowest flow setpoint
     central_flow_max: float = 75.0  # ... highest flow setpoint
     central_flow_default: float = 55.0  # ... when no asking zone sends a request
-    central_pump_exercise_s: float = 60.0  # weekly pump exercise (0.39.0): run this long; 0 = off
+    central_pump_exercise_s: float = 60.0  # weekly pump exercise: run this long; 0 = off
     central_pump_exercise_weekday: int = 0  # 0 = Monday
     central_pump_exercise_time: str = "10:00"
     central_pump_exercise_idle_days: float = 7.0  # only when the pump has not run for this long
@@ -174,7 +174,7 @@ class CentralBoiler:
         return round(max(cfg.central_flow_min, min(cfg.central_flow_max, flow)), 1), by
 
     def _flow_cap(self, zones: list[ZoneState], now: datetime) -> tuple[float | None, str | None]:
-        """0.39.3: the lowest limit of the zones the water can reach now – asking, open or still closing. A floor
+        """the lowest limit of the zones the water can reach now – asking, open or still closing. A floor
         zone without its own mixing loop must never get a radiator zone's flow; the limit wins over the minimum."""
         closing_s = self.cfg.central_valve_open_s
         reached = [z for z in zones if z.flow_limit is not None and not z.fault and (
@@ -197,7 +197,7 @@ class CentralBoiler:
         stuck = [z.name for z in asking if z.valve_open is False and z.valve_on_since is not None
                  and (now - z.valve_on_since).total_seconds() >= cfg.central_stuck_s]
         enough = len(asking) >= cfg.central_min_zones or (cfg.central_min_demand > 0 and demand >= cfg.central_min_demand)
-        self.last_change = rebase(now, self.last_change, self.output, cfg.central_min_on_s)  # 0.78.2 (M5): clock set back
+        self.last_change = rebase(now, self.last_change, self.output, cfg.central_min_on_s)  # M5: clock set back
         since = (now - self.last_change).total_seconds() if self.last_change else None
 
         if not asking or not enough:

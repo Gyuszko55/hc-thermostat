@@ -1,4 +1,4 @@
-"""0.61.0 – wood firing told from the wood boiler's thermometer, with two thresholds (hysteresis) and a confirmation
+"""wood firing told from the wood boiler's thermometer, with two thresholds (hysteresis) and a confirmation
 time: active once the boiler is at `wood_on_above` (65 °C) or warmer for `wood_confirm_s` (5 min), inactive once it is
 at `wood_off_below` (60 °C) or colder for as long. Between the two the last state holds. The first reading decides at
 once (no waiting after a restart); a reading between the thresholds with no state yet, or no reading, is "not known"
@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from datetime import datetime
 
 
-LOST_FORGET_S = 1800.0  # 0.92.1: a thermometer lost this long – the wood state is decided again from its return
+LOST_FORGET_S = 1800.0  # a thermometer lost this long – the wood state is decided again from its return
 
 
 @dataclass
@@ -33,15 +33,15 @@ class WoodDetector:
         self.cfg = cfg or WoodConfig()
         self.state: bool | None = None
         self.pending: tuple[bool, datetime] | None = None
-        self.seen: datetime | None = None  # 0.92.1: the last reading
+        self.seen: datetime | None = None  # the last reading
 
     def step(self, now: datetime, temp: float | None) -> bool | None:
         if temp is not None and not 0.0 <= temp <= 120.0:
-            temp = None  # 0.92.1 (audit HC-191): a boiler is neither below 0 nor above 120 °C – a broken reading
+            temp = None  # audit HC-191: a boiler is neither below 0 nor above 120 °C – a broken reading
         if temp is None:
             self.pending = None
             if self.seen is not None and (now - self.seen).total_seconds() > LOST_FORGET_S:
-                self.state = None  # 0.92.1 (audit HC-189): after a long gap the old state is not believed any more
+                self.state = None  # audit HC-189: after a long gap the old state is not believed any more
             return None
         self.seen = now
         cfg = self.cfg

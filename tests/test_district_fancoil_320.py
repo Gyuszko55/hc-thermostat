@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 from core.fancoil import FanCoil
 from core.matrix import Status, cell, controls, default_timing, source_defaults
 from core.messages import explain
-from core.model import HcConfig, Inputs, Reading, Reason
+from core.model import HcConfig, Inputs, Reading
 from core.supervisor import Supervisor
 
 T0 = datetime(2026, 11, 10, 12, 0, tzinfo=timezone.utc)

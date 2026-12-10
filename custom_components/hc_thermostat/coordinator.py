@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections import deque
-from datetime import datetime, time, timedelta
+from datetime import datetime, timedelta
 import logging
 
 from homeassistant.core import Event, HomeAssistant, callback
@@ -14,15 +14,15 @@ from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
 
-from .calls import call_service  # 0.93.1: a time limit on every output write
+from .calls import call_service  # a time limit on every output write
 from .failsafe import log_failure
 from .const import (
-    CONF_ACTUATOR, CONF_KEEP_ALIVE_SCRIPT, CONF_BOILER_LIMIT, CONF_BOILER_PRICE, CONF_BOILER_PRICE_MANUAL, CONF_COP_HIGH, CONF_COP_LOW,
-    CONF_BOILER_POWER, CONF_ENERGY_FACTOR, CONF_FLOW, CONF_HEAT_ENABLE, CONF_FLAME, CONF_WINDOW_DROP, CONF_OTHER_LIMIT, CONF_OTHER_PRICE, CONF_OTHER_PRICE_MANUAL, CONF_EXTERNAL, CONF_EXTRA_FACTOR, CONF_EXTRA_HEAT, CONF_HEAT_ENERGY, CONF_INDOOR, CONF_MODE, CONF_OUTDOOR, CONF_PRESENCE,
+    CONF_ACTUATOR, CONF_KEEP_ALIVE_SCRIPT, CONF_BOILER_PRICE, CONF_BOILER_PRICE_MANUAL, CONF_COP_HIGH, CONF_COP_LOW,
+    CONF_BOILER_POWER, CONF_ENERGY_FACTOR, CONF_FLOW, CONF_HEAT_ENABLE, CONF_FLAME, CONF_WINDOW_DROP, CONF_OTHER_PRICE, CONF_OTHER_PRICE_MANUAL, CONF_EXTERNAL, CONF_EXTRA_FACTOR, CONF_EXTRA_HEAT, CONF_HEAT_ENERGY, CONF_INDOOR, CONF_MODE, CONF_OUTDOOR, CONF_PRESENCE,
     CONF_RATING_OUTDOOR, CONF_REFERENCE, CONF_WINDOWS, CONF_ZONE_DIFF, CONF_ZONE_DOORS, CONF_ZONE_TEMP, DOMAIN, MODE_SHADOW,
-    CONF_ASSIST, CONF_ROOMS, CONF_ROOM_TOL, CONF_ROOM_TRVS, CONF_ROOM_TRV_DEMAND, EVENT_ROOM_ADVICE, MODE_ACTIVE,
+    CONF_ASSIST, CONF_ROOMS, CONF_ROOM_TOL, CONF_ROOM_TRVS, EVENT_ROOM_ADVICE, MODE_ACTIVE,
     CONF_HUMIDITY, CONF_COOL_MODE, CONF_COOL_FLOW, CONF_TRV_OFFSETS, CONF_POWER_AVAILABLE, CONF_DISCHARGE, CONF_FAN, CONF_COIL, CONF_RETURN,
-    CONF_HEAT_SOURCE, CONF_ROLE, CONF_FLOOR, CONF_PRESENCE_HOME, CONF_PRESENCE_VACATION, CONF_HP_BUSY, CONF_SYSTEM, CONF_TARGET_SOURCE, CONF_HP_DEFROST, CONF_HP_DHW,
+    CONF_HEAT_SOURCE, CONF_ROLE, CONF_FLOOR, CONF_PRESENCE_HOME, CONF_PRESENCE_VACATION, CONF_HP_BUSY, CONF_TARGET_SOURCE, CONF_HP_DEFROST, CONF_HP_DHW,
     CONF_CONTROL, CONF_DEMAND, CONF_PRESSURE, CONF_FLOW_TEMP, CONF_MODULATION, CONF_FAULT_CODE, CONF_HEAT_OUTPUT,
     CONF_FLUE_TEMP, CONF_FUEL_LEVEL, CONF_CORE_TEMP, CONF_SOURCE_STATE, CONF_ZONES, CONF_GUARD_PASSWORD, CONF_GUARD_TOKEN, CONF_GUARD_URL, CONF_SAFETY,
 )
@@ -36,9 +36,9 @@ from .core import measures as ms
 from .core import energy_rating as er_
 from .core import states as st_
 from .core.plausibility import Plausibility
-from .core.defaults import ROOM_SOURCES  # 0.105.0 (M3): defaults out of the matrix
-from .core.drives import AC, drive  # 0.104.0 (M2b): what the control can do
-from .core.settings_schema import build_config  # 0.105.0 (M3)
+from .core.defaults import ROOM_SOURCES  # M3: defaults out of the matrix
+from .core.drives import AC, drive  # M2b: what the control can do
+from .core.settings_schema import build_config  # M3
 from .core.target_source import ModeWatch, TargetFollower
 from .core.adapters import adapter_for
 from .core.model import Reason
@@ -49,7 +49,7 @@ from .core.room_model import (
 )
 from .core.cost import CostAdvice, compare
 from .core.messages import explain
-from .core.model import Decision, ExternalCommand, HcConfig, Inputs, Presence, Reading
+from .core.model import Decision, ExternalCommand, Inputs, Presence, Reading
 from .core import inputs as in_
 from .seen_view import SeenView
 from dataclasses import replace
@@ -62,10 +62,10 @@ from .units import climate_attrs_c, finite, climate_temp_c, source_value_c, to_s
 
 _LOGGER = logging.getLogger(__name__)
 _INTERVAL = timedelta(seconds=30)
-SOURCE_REPAIR_AFTER_S = 300.0  # 0.66.0: a source problem lasting this long goes to Repairs
+SOURCE_REPAIR_AFTER_S = 300.0  # a source problem lasting this long goes to Repairs
 SOURCE_SEVERE = ("no_flame", "no_response", "heating_fault", "uncommanded_burn", "flow_too_hot", "no_circulation")
-CIRCULATION_STATES = ("flow_too_hot", "no_circulation", "poor_circulation")  # 0.111.0: also a notification (bell)
-PIPE_MAX_AGE_S = 3 * 3600.0  # 0.111.0: a pipe sensor reports on change – a quiet pipe keeps its value this long
+CIRCULATION_STATES = ("flow_too_hot", "no_circulation", "poor_circulation")  # also a notification (bell)
+PIPE_MAX_AGE_S = 3 * 3600.0  # a pipe sensor reports on change – a quiet pipe keeps its value this long
 SOURCE_WORDS = {
     "hu": {"no_data": "a teljesítménymérő vagy lángjel nem ad adatot", "uncommanded_burn": "parancs nélkül ég (beragadt relé vagy kézi kapcsolás?)",
            "overheating": "túlfűt: a helyiség jóval a cél fölött van, és még fűt", "no_response": "a kazán nem reagál a relére (nincs áramfelvétel)",
@@ -87,7 +87,7 @@ _LOG_SIZE = 200
 
 
 def _rooms_or_report(c) -> tuple[list, str | None] | None:
-    """0.111.1 (an external review: silent catch-alls): a coordinator's rooms for a check that must go on without them –
+    """an external review: silent catch-alls: a coordinator's rooms for a check that must go on without them –
     None when they cannot be read. Without a Home Assistant (a bare test object) there are no rooms, as before; with
     one, a failure is a fault (logged once per streak, the fault sensor shows it) – the room windows that stop the
     boiler, the room sensors' problems and the room measurements were dropped without a word before."""
@@ -103,7 +103,7 @@ def _rooms_or_report(c) -> tuple[list, str | None] | None:
 
 
 def _since(value) -> datetime | None:
-    """0.83.0: a stored time (ISO text) back as an aware datetime; None when it is missing or broken."""
+    """a stored time (ISO text) back as an aware datetime; None when it is missing or broken."""
     try:
         t = datetime.fromisoformat(str(value)) if value else None
     except ValueError:
@@ -111,7 +111,7 @@ def _since(value) -> datetime | None:
     return dt_util.as_utc(t) if t is not None and t.tzinfo is not None else None
 _AGREEMENT_SIZE = 2880  # 24 hours
 HA_STARTED = f"{DOMAIN}_ha_started"
-FAILSAFE_AFTER = 3  # 0.45.0: failed decisions in a row before the heat output is switched off
+FAILSAFE_AFTER = 3  # failed decisions in a row before the heat output is switched off
 PROBLEM_WORDS_HU = {"lost": "nem elérhető", "stale": "rég nem jelentett", "out_of_range": "hihetetlen érték",
                     "jump": "hihetetlen ugrás", "internal_error": "belső hiba",
                     "drift": "eltér a helyiség ellenőrző hőmérőitől (elcsúszhatott)",
@@ -121,12 +121,12 @@ PROBLEM_WORDS_EN = {"lost": "unavailable", "stale": "silent for too long", "out_
                     "drift": "differs from the room's witness thermometers (it may have drifted)",
                     "drift_unsure": "differs from the witness thermometer (which one is wrong is not known)"}
 FAILSAFE_KEY = "hc_supervisor"  # its entry in sensor_problems (the fault binary sensor)
-EXECUTOR_KEY = "hc_executor"  # 0.47.0: a part of the executor that failed (relay, flow, fan, ...)
-SIDE_KEY = "hc_step"  # 0.47.0: a side step that failed (record, cost, health, rooms, trv)
+EXECUTOR_KEY = "hc_executor"  # a part of the executor that failed (relay, flow, fan, ...)
+SIDE_KEY = "hc_step"  # a side step that failed (record, cost, health, rooms, trv)
 
 
 def _view_of(coordinator) -> object:
-    """0.78.1: the state view the core reads – `hass.states` where a coordinator (or a test's stand-in) has none."""
+    """the state view the core reads – `hass.states` where a coordinator (or a test's stand-in) has none."""
     view = getattr(coordinator, "_view", None)
     return view if view is not None else coordinator.hass.states
 
@@ -158,7 +158,7 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
         data = {**entry.data, **entry.options}
         self.conf = data
         # safety defaults by heat source (electric: no blind fallback, floor limit); an explicit setting wins
-        # 0.105.0 (M3): one way for every body of HC (core/settings_schema.py) – the defaults by heat source and
+        # M3: one way for every body of HC (core/settings_schema.py) – the defaults by heat source and
         # system, a zone's curve, the settings, the floor flag and the wired thermostat's contact
         self.cfg = build_config(data)
         self.mode = data.get(CONF_MODE, MODE_SHADOW)
@@ -169,8 +169,8 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
         self.enabled = True
         self.log: deque[dict] = deque(maxlen=_LOG_SIZE)
         self._agreement: deque[bool] = deque(maxlen=_AGREEMENT_SIZE)
-        self._outdoor = in_.OutdoorAverage()  # 0.78.0: the day average lives in the core
-        # 0.81.2: TRV heads only switches no relay – an old one left in the options is never driven
+        self._outdoor = in_.OutdoorAverage()  # the day average lives in the core
+        # TRV heads only switches no relay – an old one left in the options is never driven
         self._executor = Executor(hass, self.mode, None if not drive(self.cfg.control).switches else data.get(CONF_ACTUATOR),
                                   data.get(CONF_EXTERNAL),
                                   data.get(CONF_FLOW), data.get(CONF_HEAT_ENABLE), self.cfg.keep_alive_s,
@@ -178,7 +178,7 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
                                   cool_mode=data.get(CONF_COOL_MODE), cool_flow=data.get(CONF_COOL_FLOW),
                                   discharge=data.get(CONF_DISCHARGE), fan=data.get(CONF_FAN),
                                   keep_script=data.get(CONF_KEEP_ALIVE_SCRIPT))
-        # 0.76.0: a local guard next to the relay takes HC's command as a lease (and regulates on its own without it)
+        # a local guard next to the relay takes HC's command as a lease (and regulates on its own without it)
         self.guard: GuardSender | None = None
         if data.get(CONF_GUARD_URL) and data.get(CONF_ACTUATOR):
             self.guard = GuardSender(hass, str(data[CONF_GUARD_URL]).strip(),
@@ -186,19 +186,19 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
                                      password=str(data.get(CONF_GUARD_PASSWORD) or ""))
             self._executor.guard = self.guard
         self._guard_issue: str | None = None
-        # 0.77.0: the life-safety latch shared by every instance that watches safety inputs
+        # the life-safety latch shared by every instance that watches safety inputs
         hub = hub_of(hass)
         hub.watch(entry.entry_id, list(data.get(CONF_SAFETY) or []))
         self.safety = hub if data.get(CONF_SAFETY) else None
         self._store = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}")
-        # 0.45.0: the restart protection counts from Home Assistant's start, not from this entry's load – an instance
+        # the restart protection counts from Home Assistant's start, not from this entry's load – an instance
         # added or reloaded (options saved) while Home Assistant runs has its sensors already and does not wait
         self._started = ha_started(hass) or dt_util.utcnow()
         self._last_save = dt_util.utcnow()
-        # 0.77.3 / 0.78.0: has a thermometer reported again since the start (the core's restart confirmation)
+        # has a thermometer reported again since the start (the core's restart confirmation)
         self._restart_confirm = in_.RestartConfirm(self._started, self.cfg.restart_sensor_wait_s,
                                                    self.cfg.restart_settle_s)
-        # 0.78.1: the states as the core reads them – with a device's own "last seen" time where there is one
+        # the states as the core reads them – with a device's own "last seen" time where there is one
         self._view = SeenView(hass)
         self._last_key: tuple | None = None
         self._extra_samples: deque[tuple[datetime, float]] = deque()
@@ -208,20 +208,20 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
         self.extra_kw = 0.0
         self.cost = CostAdvice("unknown")
         self.actual: bool | None = None
-        # 0.45.0: the 20 W / 115 W defaults are one boiler's – only levels given in the options (or measured by the
+        # the 20 W / 115 W defaults are one boiler's – only levels given in the options (or measured by the
         # wizard) judge "no response" / "no flame" by the power draw
         self.health = BoilerHealth(self.cfg, health_kind(data.get(CONF_HEAT_SOURCE)),
                                    levels_known=power_levels_known(data))
-        self.drift = DriftWatch(self.cfg)  # 0.112.0: the reading against its witness thermometers
+        self.drift = DriftWatch(self.cfg)  # the reading against its witness thermometers
         cfg = self.cfg
-        # 0.52.0: the lowest believable room temperature never above the frost target minus 2 °C
+        # the lowest believable room temperature never above the frost target minus 2 °C
         self._plaus_indoor = Plausibility(st_.indoor_floor(cfg.plaus_indoor_min, cfg.frost_temp), cfg.plaus_indoor_max,
                                           cfg.plaus_jump, cfg.plaus_confirm_s)
         self._warned_states: set[tuple[str, str]] = set()
         self._plaus_outdoor = Plausibility(cfg.plaus_outdoor_min, cfg.plaus_outdoor_max)
         self._plaus_floor = Plausibility(0.0, 50.0, 6.0, cfg.plaus_confirm_s)  # a floor sensor inside the screed
         self._follower = TargetFollower()
-        # 0.42.0: the managed thermostat (external / AC control): its integration, two-way following, pause
+        # the managed thermostat (external / AC control): its integration, two-way following, pause
         self.managed = data.get(CONF_CONTROL, "tpi") in ("external", "ac") and bool(data.get(CONF_EXTERNAL))
         self.managed_platform: str | None = None
         self.adapter = adapter_for(None)
@@ -236,9 +236,9 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
             self._detect_platform()
         self._sensor_bad_since: dict[str, datetime] = {}
         self.sensor_problems: dict[str, str] = {}  # entity → lost | stale | out_of_range | jump (after a while)
-        self.degraded_since: datetime | None = None  # 0.51.1: since when sensor_problems is not empty
-        self.step_errors = 0  # 0.45.0: failed decisions in a row (failsafe)
-        self.mode_since: datetime | None = dt_util.utcnow()  # 0.83.0: since when in this mode (the go-live checklist)
+        self.degraded_since: datetime | None = None  # since when sensor_problems is not empty
+        self.step_errors = 0  # failed decisions in a row (failsafe)
+        self.mode_since: datetime | None = dt_util.utcnow()  # since when in this mode (the go-live checklist)
         # one room (a heater, an AC unit, a zone): the texts say "the room" instead of "the house"
         self.room_wording = data.get(CONF_HEAT_SOURCE) in ROOM_SOURCES or data.get(CONF_ROLE) == "zone"
         self.rooms = RoomMonitor(float(data.get(CONF_ROOM_TOL, 0.5)))
@@ -250,13 +250,13 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
         self.trv_info: dict[str, dict] = {}  # room -> {target, offset, heads: {head: {calibration, written}}}
         self.room_demand = RoomDemand()
         self.asking_rooms: list[str] = []
-        # 0.43.0: rooms of one boiler (core/room_model.py)
+        # rooms of one boiler (core/room_model.py)
         self._specs: tuple[list[RoomSpec], str | None] | None = None
         self.room_ctl: dict[str, RoomControl] = {}
         self.room_states: dict[str, dict] = {}  # room key -> what its climate and the info panel show
-        # 0.48.0: measurements (core/measures.py) – information; their problems turn the boiler problem sensor on
+        # measurements (core/measures.py) – information; their problems turn the boiler problem sensor on
         self.runs = ms.RunCounter()
-        self.switch_log = ms.SwitchLog()  # 0.79.0: every output change with what it was decided on
+        self.switch_log = ms.SwitchLog()  # every output change with what it was decided on
         self.energy_days = ms.EnergyDays()
         self._humid: dict[str, ms.Humidity] = {}
         self._radiators: dict[str, ms.RadiatorWatch] = {}
@@ -266,7 +266,7 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
     # --- persistence -----------------------------------------------------------
     async def async_load(self) -> None:
         if getattr(self, "safety", None) is not None:
-            await self.safety.async_load()  # 0.77.0: a stop from before a restart holds
+            await self.safety.async_load()  # a stop from before a restart holds
         data = await self._store.async_load()
         if not data:
             return
@@ -274,20 +274,20 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
         if data.get("mode") != self.mode:
             # Going live (or back to shadow): the cycle phase of the old mode would delay the first start.
             self.supervisor.new_cycle()
-        else:  # 0.83.0: the same mode as before – since when (older records: the first decision in the log)
+        else:  # the same mode as before – since when (older records: the first decision in the log)
             self.mode_since = _since(data.get("mode_since")) or _since((data.get("log") or [{}])[0].get("time")) \
                 or self.mode_since
         if data.get("heat_basis") != self._heat_basis():
             self.supervisor.heat_need.samples.clear()  # Learned under other settings: not comparable.
-            self.supervisor.tau.samples.clear()  # 0.92.0 (audit HC-057): τ was measured against the old balance
+            self.supervisor.tau.samples.clear()  # audit HC-057: τ was measured against the old balance
         elif data.get("tau_basis") is not None and data.get("tau_basis") != self._tau_basis():
-            # 0.92.0 (audit HC-057): the loss or the free heat given by hand moved the balance temperature τ is
+            # audit HC-057: the loss or the free heat given by hand moved the balance temperature τ is
             # measured against – its stretches are not comparable any more
             self.supervisor.tau.samples.clear()
         self.enabled = data.get("enabled", True)
         self.log.extend(data.get("log", []))
         self._outdoor = in_.OutdoorAverage(data.get("outdoor", []))
-        try:  # 0.92.1 (audit HC-198): a damaged counter is zero, not an infinite heat for the house
+        try:  # audit HC-198: a damaged counter is zero, not an infinite heat for the house
             ce = float(data.get("counted_extra", 0.0))
         except (TypeError, ValueError):
             ce = 0.0
@@ -295,7 +295,7 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
         le = data.get("last_extra")
         self._last_extra = le if isinstance(le, (int, float)) and le == le and abs(le) < 1e9 else None
         self.rooms.restore(data.get("rooms") or {})
-        self.drift.restore(data.get("drift") or {}, self.conf.get(CONF_INDOOR_CHECK))  # 0.112.0
+        self.drift.restore(data.get("drift") or {}, self.conf.get(CONF_INDOOR_CHECK))
         self.trv_targets.restore(data.get("trv") or {})
         self.trv_cal.restore(data.get("trv_cal") or {}, data.get("trv_cal_src"))
         for key, value in (data.get("room_ctl") or {}).items():
@@ -348,14 +348,14 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
                 conf.get(CONF_EXTRA_FACTOR), sorted(conf.get(CONF_ZONE_DOORS) or []), conf.get(CONF_ZONE_DIFF)]
 
     def _tau_basis(self) -> list:
-        """0.92.0: what τ's balance temperature hangs on besides the heat basis – the loss and free heat by hand."""
+        """what τ's balance temperature hangs on besides the heat basis – the loss and free heat by hand."""
         return [float(self.cfg.house_loss_w_k or 0), float(self.cfg.house_gains_kw or 0)]
 
     async def async_save(self) -> None:
         await self._store.async_save({
             "supervisor": self.supervisor.state(),
             "mode": self.mode,
-            "mode_since": self.mode_since.isoformat() if self.mode_since else None,  # 0.83.0
+            "mode_since": self.mode_since.isoformat() if self.mode_since else None,
             "enabled": self.enabled,
             "log": list(self.log),
             "outdoor": self._outdoor.state(),
@@ -363,7 +363,7 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
             "tau_basis": self._tau_basis(),
             "counted_extra": self._counted_extra,
             "rooms": self.rooms.state(),
-            "drift": self.drift.state_dict(),  # 0.112.0
+            "drift": self.drift.state_dict(),
             "trv": self.trv_targets.state(),
             "trv_cal": self.trv_cal.state(),
             "trv_cal_src": dict(self.trv_cal.source),
@@ -377,12 +377,12 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
 
     # --- reading Home Assistant ------------------------------------------------
     def _reading(self, entity_id: str | None, now: datetime) -> Reading:
-        # 0.45.0: a temperature in °F (or K) is read in °C – by the sensor's unit, a weather entity's temperature_unit;
-        # 0.78.0: read by the core (Home Assistant's `State` is the core's sample)
+        # a temperature in °F (or K) is read in °C – by the sensor's unit, a weather entity's temperature_unit;
+        # read by the core (Home Assistant's `State` is the core's sample)
         return in_.reading(_view_of(self), entity_id, now)
 
     def _presence(self) -> Presence:
-        """0.52.0: the values chosen in the settings count besides the built-in words; an unknown value of an
+        """the values chosen in the settings count besides the built-in words; an unknown value of an
         input_select / sensor source is logged once (it counts as away, as before)."""
         pairs = []
         for entity_id in self.conf.get(CONF_PRESENCE) or []:
@@ -401,9 +401,9 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
         return result
 
     def _window_ids(self) -> list[str]:
-        """0.46.0: the contacts that stop the boiler – the instance's list plus the windows of the leading room and of
+        """the contacts that stop the boiler – the instance's list plus the windows of the leading room and of
         the rooms without a TRV; a contact of a TRV room closes only that room's heads."""
-        got = _rooms_or_report(self)  # 0.111.1: a failure is reported (the instance's own contacts still count)
+        got = _rooms_or_report(self)  # a failure is reported (the instance's own contacts still count)
         if got is None:
             return list(self.conf.get(CONF_WINDOWS) or [])
         specs, leading = got
@@ -447,7 +447,7 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
             return 0.0
         samples = self._extra_samples
         if samples and samples[-1][0] > now:
-            # 0.91.1 (code review): the clock went back – the "future" samples would stay for as long as the jump and
+            # code review: the clock went back – the "future" samples would stay for as long as the jump and
             # the other heat would read 0 meanwhile
             samples.clear()
         samples.append((now, value))
@@ -461,7 +461,7 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
     def _actual_heating(self) -> bool | None:
         conf = self.conf
         if self.managed and not conf.get(CONF_FLAME) and not conf.get(CONF_REFERENCE):
-            # 0.42.0: no burner / heating signal of its own: the managed thermostat's hvac_action, read by its
+            # no burner / heating signal of its own: the managed thermostat's hvac_action, read by its
             # adapter (None when the integration does not report it, e.g. Gree)
             state = self.hass.states.get(conf.get(CONF_EXTERNAL))
             if state is None or state.state in ("unknown", "unavailable"):
@@ -473,7 +473,7 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
         if state is None or state.state in ("unknown", "unavailable"):
             return None
         if entity.startswith("climate."):
-            # 0.92.1 (audit HC-159): read as the adapters do – preheating is heating, a missing action is unknown
+            # audit HC-159: read as the adapters do – preheating is heating, a missing action is unknown
             action = state.attributes.get("hvac_action")
             if action in ("heating", "preheating"):
                 return True
@@ -488,7 +488,7 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
     # --- one decision ----------------------------------------------------------
     def build_inputs(self, now: datetime) -> Inputs:
         conf = self.conf
-        # 0.78.2 (M3): its own latch, else the shared one – a room without inputs stops with the house too
+        # M3: its own latch, else the shared one – a room without inputs stops with the house too
         stop, stop_by = stop_held(self.hass, now, getattr(self, "safety", None))
         outdoor = self._plaus_outdoor.check(now, self._reading(conf.get(CONF_OUTDOOR), now))
         indoor = self._plaus_indoor.check(now, self._indoor_reading(now))
@@ -528,7 +528,7 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
         )
 
     def _indoor_confirmed(self, now: datetime) -> bool:
-        """0.77.3: after a restart a sleeping thermometer's value is often the one restored from before the restart,
+        """after a restart a sleeping thermometer's value is often the one restored from before the restart,
         stamped with the start time – it looks fresh but is old. The room reading counts as confirmed once one of its
         thermometers reported again after the value first seen (or the wait is over)."""
         confirm = self._restart_confirm
@@ -538,7 +538,7 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
         return confirm.check(_view_of(self), [self.conf.get(CONF_INDOOR), *(lead.sensors if lead is not None else ())], now)
 
     def _indoor_reading(self, now: datetime) -> Reading:
-        """The house thermometer; 0.43.0: a leading room with a thermometer group gives the mean of its fresh ones."""
+        """The house thermometer; a leading room with a thermometer group gives the mean of its fresh ones."""
         main = self._reading(self.conf.get(CONF_INDOOR), now)
         lead = self.leading_spec()
         if lead is None or len(lead.sensors) < 2 or not self._explicit_rooms():
@@ -556,13 +556,13 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
             checks.append((conf.get(CONF_FLOOR), self._plaus_floor))
         if self.cfg.demand_contact:
             checks.append((conf.get(CONF_DEMAND), None))
-        # 0.44.5 (as Versatile Thermostat #2052): a window / door contact that is gone counts as closed – say so
+        # as Versatile Thermostat #2052: a window / door contact that is gone counts as closed – say so
         checks += [(e, None) for e in self._window_ids()]
-        if conf.get(CONF_EXTERNAL):  # 0.92.1 (audit HC-107): the managed thermostat unavailable for long is reported
+        if conf.get(CONF_EXTERNAL):  # audit HC-107: the managed thermostat unavailable for long is reported
             checks.append((conf.get(CONF_EXTERNAL), None))
-        if conf.get(CONF_ACTUATOR) and not getattr(self, "guard", None):  # 0.92.1 (audit HC-157): the relay too
+        if conf.get(CONF_ACTUATOR) and not getattr(self, "guard", None):  # audit HC-157: the relay too
             checks.append((conf.get(CONF_ACTUATOR), None))
-        # 0.92.0 (audit HC-072): the contacts of the TRV rooms too – gone, they count as closed, so say so; 0.111.1: rooms
+        # audit HC-072: the contacts of the TRV rooms too – gone, they count as closed, so say so; rooms
         # that cannot be read are a fault of their own (`_rooms_or_report`), not a silent skip
         got = _rooms_or_report(self)
         if got is not None:
@@ -579,7 +579,7 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
                 current[entity] = plaus.problem
             elif plaus is not None and (now - in_.reported_at(state)).total_seconds() > cfg.sensor_max_age_s:
                 current[entity] = "stale"
-        # 0.112.0: the reading against its witness thermometers – a problem of the reading's own entity
+        # the reading against its witness thermometers – a problem of the reading's own entity
         drift = getattr(self, "drift", None)
         if drift is not None and drift.warning and conf.get(CONF_INDOOR) and conf.get(CONF_INDOOR) not in current:
             current[conf.get(CONF_INDOOR)] = "drift" if drift.state == "reference_off" else "drift_unsure"
@@ -588,13 +588,13 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
                 del self._sensor_bad_since[entity]
         for entity in current:
             self._sensor_bad_since.setdefault(entity, now)
-        # 0.47.0: HC's own entries (failsafe, executor parts, side steps) are kept – each clears itself when it works
+        # HC's own entries (failsafe, executor parts, side steps) are kept – each clears itself when it works
         own = {k: v for k, v in (getattr(self, "sensor_problems", None) or {}).items() if str(k).startswith("hc_")}
         self.sensor_problems = {**own, **{e: why for e, why in current.items()
                                           if (now - self._sensor_bad_since[e]).total_seconds() >= cfg.sensor_problem_after_s}}
 
     def _call(self) -> bool | None:
-        """Wired wall thermostat (0.38.0): its contact on / off; None when unknown, unavailable or not configured."""
+        """Wired wall thermostat: its contact on / off; None when unknown, unavailable or not configured."""
         if not self.cfg.demand_contact:
             return None
         return in_.switch_on(self.hass.states, self.conf.get(CONF_DEMAND))
@@ -612,19 +612,19 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
         """What the heat pump does besides heating the house, from its optional signals."""
         for key, mode in ((CONF_HP_DEFROST, "defrost"), (CONF_HP_DHW, "dhw")):
             state = self.hass.states.get(self.conf.get(key) or "")
-            if state is not None and st_.busy(state.state, self.conf.get(CONF_HP_BUSY)):  # 0.52.0: + chosen values
+            if state is not None and st_.busy(state.state, self.conf.get(CONF_HP_BUSY)):  # + chosen values
                 return mode
         return None
 
     def _run_entity(self) -> str | None:
-        """0.79.5: the relay whose switching on is one heating run (a flame also lights for hot water and relights
+        """the relay whose switching on is one heating run (a flame also lights for hot water and relights
         within a run, so with a relay the starts are the relay's)."""
         entity = self.conf.get(CONF_ACTUATOR)
         return entity if entity and entity.split(".")[0] in ("switch", "input_boolean", "light") else None
 
     @callback
     def async_track_runs(self):
-        """0.79.5: count each heating run when the relay switches on – on the event, not at the next decision."""
+        """count each heating run when the relay switches on – on the event, not at the next decision."""
         entity = self._run_entity()
         if not entity:
             return lambda: None
@@ -663,7 +663,7 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
 
         return async_track_state_change_event(self.hass, [entity], changed)
 
-    # --- the managed thermostat (0.42.0) -------------------------------------------------------------------
+    # --- the managed thermostat -------------------------------------------------------------------
     @property
     def _two_way(self) -> bool:
         """External control (not AC: there HC moves the setpoint all the time) with adopt_manual on."""
@@ -819,7 +819,7 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
         return async_track_state_change_event(self.hass, [entity], changed)
 
     def _circuits(self) -> tuple:
-        """0.74.0: (kind, demanded flow target) of every mixing circuit that lists this instance's climate entity.
+        """(kind, demanded flow target) of every mixing circuit that lists this instance's climate entity.
         A circuit not loaded yet, failed or without a target gives None – the room then keeps its own catch-up."""
         try:
             reg = er.async_get(self.hass)
@@ -851,7 +851,7 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
             return None
         a = state.attributes
         if a.get("source_advice") in ("other", "other_zone_only") and a.get("zone_door_open"):
-            return climate_temp_c(self.hass, a, "temperature")  # 0.45.0: a climate shows the system unit
+            return climate_temp_c(self.hass, a, "temperature")  # a climate shows the system unit
         return None
 
     def _unit_inputs(self) -> dict:
@@ -861,7 +861,7 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
         state = self.hass.states.get(self.conf.get(CONF_EXTERNAL) or "")
         if state is None:
             return {}
-        a = climate_attrs_c(self.hass, state.attributes)  # 0.45.0: °F unit → °C (the executor writes it back in °F)
+        a = climate_attrs_c(self.hass, state.attributes)  # °F unit → °C (the executor writes it back in °F)
         num = lambda k: float(a[k]) if isinstance(a.get(k), (int, float)) else None
         return {"unit_temp": num("current_temperature"), "unit_step": num("target_temp_step"),
                 "unit_min": num("min_temp"), "unit_max": num("max_temp")}
@@ -887,7 +887,7 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
         return (self._cumulative(self.conf.get(key)), state.attributes.get("unit_of_measurement") if state else None)
 
     def plain_summary(self, language: str | None = None) -> dict | None:
-        """0.84.0: "why heating / why not" in a few plain lines (core/summary.py); None before the first decision."""
+        """"why heating / why not" in a few plain lines (core/summary.py); None before the first decision."""
         d = self.data
         if d is None:
             return None
@@ -922,10 +922,10 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
             "fault": decision.fault,
         })
 
-    # --- 0.51.0: energy rating estimate ----------------------------------------------------------------------------
+    # --- energy rating estimate ----------------------------------------------------------------------------
     async def async_refresh_climate(self) -> None:
         """The outdoor sensor's daily means of the last year (statistics), once a day, for the energy rating."""
-        # 0.51.2: a sensor of its own for the rating's year (one with a longer history), else the outdoor sensor
+        # a sensor of its own for the rating's year (one with a longer history), else the outdoor sensor
         outdoor = self.conf.get(CONF_RATING_OUTDOOR) or self.conf.get(CONF_OUTDOOR)
         self._climate_day = dt_util.now().date()
         if not outdoor or self.cfg.house_area_m2 <= 0:
@@ -946,7 +946,7 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
             start = row["start"]
             ts = start.timestamp() if hasattr(start, "timestamp") else float(start) / (1000 if start > 1e11 else 1)
             rows.append((dt_util.as_local(dt_util.utc_from_timestamp(ts)).date(), row.get("mean")))
-        self._climate, self._climate_measured = er_.year_of(rows, today.date())  # 0.51.2: gaps → standard climate
+        self._climate, self._climate_measured = er_.year_of(rows, today.date())  # gaps → standard climate
 
     def energy_rating(self) -> dict | None:
         """The estimate (core/energy_rating.py), or None when no floor area is set."""
@@ -972,17 +972,17 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
         if self.managed and self.managed_platform is None:
             self._detect_platform()  # the integration may load after HC
         try:
-            # 0.47.0: reading the inputs is part of the decision – a failure there counts for the failsafe too
+            # reading the inputs is part of the decision – a failure there counts for the failsafe too
             inputs = self.build_inputs(now)
             self.last_inputs = inputs  # shown by the info panel
             decision = self._managed_details(self.supervisor.step(inputs))
         except Exception:
-            # 0.78.2 (security review H1): a held life-safety stop does not wait for the failsafe – its own off
+            # security review H1: a held life-safety stop does not wait for the failsafe – its own off
             # decision at once, also from the first failed step
             if self._safety_held(now):
                 decision = self._safety_fallback(now)
             else:
-                # 0.45.0: a decision that fails again and again must not leave the heat on – the relay (or the
+                # a decision that fails again and again must not leave the heat on – the relay (or the
                 # managed thermostat) is switched off after FAILSAFE_AFTER failed steps in a row, and the fault
                 # sensor says so
                 decision = await self._failsafe(now)
@@ -992,18 +992,18 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
                                 self.step_errors)
             self.step_errors = 0
             self.sensor_problems.pop(FAILSAFE_KEY, None)
-        # 0.47.0: the side steps each on their own – none of them may keep the decision from the relay
+        # the side steps each on their own – none of them may keep the decision from the relay
         self._side("record", lambda: self._record(decision))
         self._side("cost", lambda: setattr(self, "cost", self._compare_cost(decision)))
         self._side("health", lambda: self._update_health(decision, now))
-        self._side("drift", lambda: self._update_drift(now))  # 0.112.0
+        self._side("drift", lambda: self._update_drift(now))
         self._side("rooms", lambda: self._update_rooms(decision, now))
         self._side("measures", lambda: self._update_measures(decision, now))
         try:
             await self._executor.apply(decision)
             self.sensor_problems.pop(f"{EXECUTOR_KEY}:apply", None)
         except Exception:
-            # 0.91.1 (code review): the parts catch their own failures; anything before them must not fail the whole
+            # code review: the parts catch their own failures; anything before them must not fail the whole
             # update either – it is a failed executor, shown by the fault sensor and Repairs like a failed part
             if f"{EXECUTOR_KEY}:apply" not in self.sensor_problems:
                 _LOGGER.exception("%s: could not apply the decision", self.config_entry.title)
@@ -1020,10 +1020,10 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
         except Exception:
             self._side_failed("trv")
         self._sync_repair(now)
-        if getattr(self, "guard", None) is not None:  # 0.76.0
+        if getattr(self, "guard", None) is not None:
             decision.details["guard"] = self.guard.link.info(now)
             self._sync_guard_issue(now)
-        # 0.47.0: saved at once when the output or a boost changes (a crash or a power cut lost up to 10 minutes of
+        # saved at once when the output or a boost changes (a crash or a power cut lost up to 10 minutes of
         # burns – the boost resume and the flame log rely on it), else every 10 minutes
         mark = (bool(decision.output), bool(getattr(self.supervisor, "boosting", False)))
         if now - self._last_save >= _SAVE_EVERY or mark != getattr(self, "_save_mark", mark):
@@ -1033,7 +1033,7 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
         return decision
 
     def _sync_repair(self, now: datetime) -> None:
-        """0.51.1 (as Better Thermostat 2.0): a lasting sensor or internal problem (sensor_problems, reported after
+        """as Better Thermostat 2.0: a lasting sensor or internal problem (sensor_problems, reported after
         `sensor_problem_after_s`) is also an entry in Home Assistant's Repairs, which clears itself when it is gone;
         `degraded_since` says since when."""
         problems = dict(getattr(self, "sensor_problems", None) or {})
@@ -1060,17 +1060,17 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
                 lines.append(f"- {label}: {words.get(why, why)}")
             ir.async_create_issue(
                 self.hass, DOMAIN, issue_id, is_fixable=False, is_persistent=False,
-                # 0.92.1 (audit HC-102): a failed decision or a heat output HC cannot drive is an error, not a warning
+                # audit HC-102: a failed decision or a heat output HC cannot drive is an error, not a warning
                 severity=ir.IssueSeverity.ERROR if any(k == FAILSAFE_KEY or str(k).startswith(EXECUTOR_KEY)
                                                        for k in problems) else ir.IssueSeverity.WARNING,
                 translation_key="sensor_problem",
                 translation_placeholders={"name": self.config_entry.title, "problems": "\n".join(lines)})
         except Exception:  # the Repairs entry is a report – it must never stop the decision
-            self._repair_key = None  # 0.92.1 (audit HC-100): tried again on the next step
+            self._repair_key = None  # audit HC-100: tried again on the next step
             _LOGGER.debug("The Repairs entry could not be updated", exc_info=True)
 
     def _sync_guard_issue(self, now: datetime) -> None:
-        """0.76.0: the local guard unreachable, or regulating on its own while HC runs – a Repairs entry."""
+        """the local guard unreachable, or regulating on its own while HC runs – a Repairs entry."""
         problem = self.guard.link.problem(now) if self.guard is not None else None
         if problem == self._guard_issue:
             return
@@ -1091,7 +1091,7 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
                 translation_placeholders={"name": self.config_entry.title, "problem": words[problem],
                                           "url": self.guard.url})
         except Exception:  # a report – never stops the decision
-            self._guard_issue = "retry"  # 0.92.1 (audit HC-100): differs from any problem – tried again next step
+            self._guard_issue = "retry"  # audit HC-100: differs from any problem – tried again next step
             _LOGGER.debug("The guard's Repairs entry could not be updated", exc_info=True)
 
     def _side(self, name: str, fn) -> None:
@@ -1109,13 +1109,13 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
         self.sensor_problems[key] = "internal_error"
 
     def _safety_held(self, now: datetime) -> bool:
-        """0.78.2: the life-safety latch holds – its own, else the shared one (M3); a failing check: what the latch
+        """the life-safety latch holds – its own, else the shared one (M3); a failing check: what the latch
         last knew, unknown as tripped."""
         held, self._safety_by = stop_held(getattr(self, "hass", None), now, getattr(self, "safety", None))
         return held
 
     def _safety_fallback(self, now: datetime) -> Decision:
-        """0.78.2: the safety stop's decision when the supervisor raised – as Supervisor._safety_stop: off, no flow."""
+        """the safety stop's decision when the supervisor raised – as Supervisor._safety_stop: off, no flow."""
         self.step_errors = getattr(self, "step_errors", 0) + 1
         _LOGGER.warning("%s: the decision failed (%d in a row) – the safety stop holds, heat off",
                           self.config_entry.title, self.step_errors)
@@ -1130,15 +1130,15 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
 
     async def _failsafe(self, now: datetime) -> Decision:
         """The supervisor raised: log it; from the FAILSAFE_AFTER-th failure in a row the heat goes off (active mode
-        through the executor's usual path) until a step works again – 0.48.1: also without an earlier decision (an
+        through the executor's usual path) until a step works again – also without an earlier decision (an
         off decision of its own). Before that the error is raised as before (the entities go unavailable)."""
         self.step_errors = getattr(self, "step_errors", 0) + 1
-        log_failure(self.config_entry.title, self.step_errors)  # 0.92.1 (audit HC-101): not a traceback every step
+        log_failure(self.config_entry.title, self.step_errors)  # audit HC-101: not a traceback every step
         last = self.data
         if self.step_errors < FAILSAFE_AFTER:
             raise
         if last is None:
-            # 0.48.1 (outside review): failing from the first step after a start, there is no decision to base the
+            # outside review: failing from the first step after a start, there is no decision to base the
             # off command on – the relay (or the managed thermostat) stayed as it was. An off decision of its own.
             frost = float(getattr(self.cfg, "frost_temp", 7.0))
             last = Decision(now, Reason.SENSOR_LOST, frost, None, None,
@@ -1159,7 +1159,7 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
             self._trv_groups = group_by_room(self.hass, list(self.conf.get(CONF_ROOM_TRVS) or []))
         return self._room_groups, self._trv_groups
 
-    # --- rooms (0.43.0) --------------------------------------------------------------------------------------------
+    # --- rooms --------------------------------------------------------------------------------------------
     def _explicit_rooms(self) -> bool:
         return isinstance(self.conf.get("rooms"), list) and bool(self.conf.get("rooms"))
 
@@ -1205,7 +1205,7 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
         try:
             active = sup.active_preset(now) if sup is not None else "home"
         except Exception:
-            # home is the safe side (the rooms keep their comfort); 0.111.1: no longer without a word – logged once per
+            # home is the safe side (the rooms keep their comfort); no longer without a word – logged once per
             # streak and shown by the fault sensor
             if hasattr(self, "sensor_problems") and getattr(self, "config_entry", None) is not None \
                     and hasattr(self, "_side_failed"):
@@ -1235,7 +1235,7 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
         settling = started is not None and (now - started).total_seconds() < SETTLE_S
         for spec in self.other_rooms():
             ctl = self._ctl(spec.key)
-            # 0.46.0: a window of a TRV room closes the room's heads (after the window delay)
+            # a window of a TRV room closes the room's heads (after the window delay)
             ctl.update_window(now, bool(spec.trvs) and self._any_on(spec.windows), self.cfg.window_delay_s)
             if not spec.presence or not spec.trvs:
                 ctl.presence_state = PRESENT
@@ -1256,7 +1256,7 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
         return async_track_state_change_event(self.hass, ids, changed)
 
     def room_target(self, room: str, house: float) -> float:
-        """A TRV room's own target (0.30.0: the house target plus its offset; 0.43.0: or its own schedule, presence,
+        """A TRV room's own target (the house target plus its offset; or its own schedule, presence,
         a manual target on its climate)."""
         spec = self._spec(room)
         if spec is None:
@@ -1276,7 +1276,7 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
     def _any_on(self, ids: list[str]) -> bool:
         return any((s := self.hass.states.get(e)) is not None and s.state == "on" for e in ids)
 
-    # --- 0.46.0: a room's groups (its own sensor / binary sensors when it has more than one of a kind) ----------------
+    # --- a room's groups (its own sensor / binary sensors when it has more than one of a kind) ----------------
     def room_group_value(self, key: str, kind: str):
         """temperature: the mean of the room's fresh thermometers (the leading room: the house reading); presence:
         someone is in the room by any source (None: nothing known); window: any contact open."""
@@ -1292,7 +1292,7 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
         return any(obs) if obs else None
 
     def _trv_temp(self, head: str) -> float | None:
-        """A head's own thermometer (the last fallback of a TRV room). 0.92.0 (audit HC-050): an unavailable head and
+        """A head's own thermometer (the last fallback of a TRV room). audit HC-050: an unavailable head and
         a reading outside the indoor limits give nothing, as for the room thermometers."""
         state = self.hass.states.get(head)
         if state is None or state.state in ("unavailable", "unknown"):
@@ -1312,7 +1312,7 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
 
     def _room_reading(self, spec: RoomSpec, now: datetime) -> float | None:
         """A room's temperature: the mean of its fresh thermometers; a TRV room without one uses the thermometers
-        chosen for its heads (0.42.0), else the heads' own sensors."""
+        chosen for its heads, else the heads' own sensors."""
         if spec.sensors:
             return self._fresh_value(spec.sensors, now)
         if not spec.trvs:
@@ -1338,7 +1338,7 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
             heating = any((s := self.hass.states.get(h)) is not None and s.attributes.get("hvac_action") == "heating"
                           for h in spec.trvs)
             rt = self._room_target(spec, self.data.target, now, commit=False)
-            # 0.92.0 (audit HC-075): a room with its window open asks the boiler for nothing (its head still gets the
+            # audit HC-075: a room with its window open asks the boiler for nothing (its head still gets the
             # frost target)
             rooms[spec.name] = (self._room_reading(spec, now), rt.target if rt.reason not in ("off", "window") else None,
                                 heating)
@@ -1358,15 +1358,15 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
             return
         if not specs:
             self.trv_info, self.room_states = {}, {}
-            self._sync_trv_heads_issue(not drive(self.cfg.control).switches)  # 0.81.2: nothing to set at all
+            self._sync_trv_heads_issue(not drive(self.cfg.control).switches)  # nothing to set at all
             return
         now = dt_util.now()
         house = decision.target
-        # 0.78.2 (security review M4): a life-safety stop takes every TRV room to the frost level – a head left open
+        # security review M4: a life-safety stop takes every TRV room to the frost level – a head left open
         # keeps asking for heat (a central boiler, another source); written also in shadow, over a hand-set target
         stop = decision.reason == Reason.SAFETY_STOP
         frost = float(getattr(self.cfg, "frost_temp", 7.0))
-        # 0.81.2: with TRV heads only there is no relay to stop – the thermostat off (or summer) takes every head to
+        # with TRV heads only there is no relay to stop – the thermostat off (or summer) takes every head to
         # the frost level, an open window of the leading room its own heads (the other rooms watch their own windows)
         trv_only = not drive(self.cfg.control).switches
         all_off = trv_only and decision.reason in (Reason.DISABLED, Reason.SEASON_OFF)
@@ -1384,7 +1384,7 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
                       "temperature": round(temp, 2) if temp is not None else None, "sensors": list(spec.sensors),
                       "house_target": house, "mode": spec.mode, "offset": spec.offset, "windows": list(spec.windows),
                       "advice": {"advice": a.advice, "deviation": a.deviation, "hours": a.hours} if a else None}
-            if not spec.heated and not is_lead:  # 0.53.0: measured only – no target, never heated by this instance
+            if not spec.heated and not is_lead:  # measured only – no target, never heated by this instance
                 states[spec.key] = {**common, "target": None, "reason": "unheated", "heating": False, "presence": None,
                                     "heated": False}
                 continue
@@ -1410,7 +1410,7 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
             for head in spec.trvs:
                 state = self.hass.states.get(head)
                 native = state.attributes if state is not None else {}
-                attrs = climate_attrs_c(self.hass, native)  # 0.45.0: in °C (a °F system shows °F)
+                attrs = climate_attrs_c(self.hass, native)  # in °C (a °F system shows °F)
                 heating = heating or attrs.get("hvac_action") == "heating"
                 step = float(attrs.get("target_temp_step") or 0.5)
                 ref_ids = spec.head_sources().get(head, [])  # [] : its own sensor, no calibration
@@ -1422,32 +1422,32 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
                 on_ext = ext is not None and self._ext_active(ext)
                 seen = self.__dict__.setdefault("_ext_on", {})
                 if ext is not None and seen.get(head) is not None and seen[head] != on_ext:
-                    # 0.81.1: the head changed thermometer (onto the input / offline): the whole offset comes or goes
+                    # the head changed thermometer (onto the input / offline): the whole offset comes or goes
                     # at once – written now, not after the battery-sparing wait of a calibration drift
                     self.trv_targets.last_write.pop(head, None)
-                # 0.81.2: the head goes onto the input only after its offset was learned for a while on its own sensor
+                # the head goes onto the input only after its offset was learned for a while on its own sensor
                 # (one sample may be 0 with a cold radiator – the fallback when the input drops out); an offset kept
                 # from before a restart counts as learned
                 since = self.__dict__.setdefault("_cal_since", {})
                 if ref_ids and head not in since:
                     since[head] = now - timedelta(seconds=self.EXT_LEARN_S) if head in self.trv_cal.offset else now
                 learned = bool(ref_ids) and (now - since[head]).total_seconds() >= self.EXT_LEARN_S
-                # 0.81.1: on the input the head reports the room's own value – nothing to learn there; the offset
+                # on the input the head reports the room's own value – nothing to learn there; the offset
                 # learned on its own sensor is kept for when the input drops out (remote_source_offline)
                 cal = (self.trv_cal.offset.get(head, 0.0) if on_ext
                        else self.trv_cal.update(head, self._trv_temp(head), ref, now)) if ref_ids else 0.0
-                if ext is not None:  # 0.81.0: the head measures by the room's thermometer itself – no offset needed
+                if ext is not None:  # the head measures by the room's thermometer itself – no offset needed
                     if self.mode == MODE_ACTIVE and ref is not None:
                         switched = await self._write_trv_ext(head, ext, ref, now, select=learned)
                         if switched and not on_ext:
-                            # 0.81.2: switched in this very cycle – the room's own target now (not the offset one,
+                            # switched in this very cycle – the room's own target now (not the offset one,
                             # which an unconfirmed write would otherwise repeat for half an hour)
                             on_ext = True
                             self.trv_targets.last_write.pop(head, None)
-                    if on_ext:  # 0.81.1: only while the head really uses it (else the offset stays)
+                    if on_ext:  # only while the head really uses it (else the offset stays)
                         cal = 0.0
                 seen[head] = on_ext
-                if reason in ("off", "window"):  # 0.81.2: the frost level as it is – the valve is to close
+                if reason in ("off", "window"):  # the frost level as it is – the valve is to close
                     cal = 0.0
                 room_base = round(base / step) * step
                 want = round((base + cal) / step) * step
@@ -1468,7 +1468,7 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
                 cur = attrs.get("temperature")
                 if (stop and plan.target is None and plan.reason in ("manual", "wait", "pending")
                         and isinstance(cur, (int, float)) and cur - want >= 0.5):
-                    # 0.78.2 (M4): the stop does not respect a hand-set or a calibration-held higher target
+                    # M4: the stop does not respect a hand-set or a calibration-held higher target
                     lo = attrs.get("min_temp")
                     plan = TrvPlan(max(want, float(lo)) if isinstance(lo, (int, float)) else want, "safety_stop")
                 info[spec.name]["heads"][head]["plan"] = plan.reason
@@ -1484,7 +1484,7 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
                                                         {"entity_id": head, "temperature": value}, blocking=True)
                     self.trv_targets.written(head, plan.target, room_base, now)
                 except Exception:  # A head that does not answer must not stop the next decision.
-                    if noted and hasattr(wl, "take_back"):  # 0.92.1 (audit HC-106): a failed write is not HC's
+                    if noted and hasattr(wl, "take_back"):  # audit HC-106: a failed write is not HC's
                         wl.take_back(head, before)
                     _LOGGER.warning("Could not set the target of %s", head, exc_info=True)
             ctl = self._ctl(spec.key)
@@ -1497,15 +1497,15 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
         self.trv_info = info
         self.room_states = states
 
-    # 0.81.0: a head's external temperature input (SONOFF TRVZB on Zigbee2MQTT: number.<head>_external_temperature_input
-    # with select.<head>_temperature_sensor_select = "remote_temperature"; 0.81.1: the real option, "external" kept for
+    # a head's external temperature input (SONOFF TRVZB on Zigbee2MQTT: number.<head>_external_temperature_input
+    # with select.<head>_temperature_sensor_select = "remote_temperature"; the real option, "external" kept for
     # other heads). Found on the head's own device; else, in the head's
     # area, the one number / input_number named …external_temperature_input or …kulso_homerseklet (and its select).
     _EXT_NUM = ("external_temperature_input", "kulso_homerseklet")
     _EXT_SEL = ("temperature_sensor_select", "homero_valasztas")
     EXT_EVERY_S = 600.0  # the room temperature is written again at least this often (or on a 0.1 °C change)
-    EXT_LEARN_S = 1800.0  # 0.81.2: the head's offset is learned this long on its own sensor before it goes onto the input
-    _EXT_ON = ("remote_temperature", "external")  # 0.81.1: the select's option that makes the head use the input
+    EXT_LEARN_S = 1800.0  # the head's offset is learned this long on its own sensor before it goes onto the input
+    _EXT_ON = ("remote_temperature", "external")  # the select's option that makes the head use the input
     _EXT_OFFLINE = "remote_source_offline"  # TRVZB: the input went stale, the head measures itself until a new value
 
     def _ext_active(self, ext: tuple[str, str | None]) -> bool:
@@ -1567,7 +1567,7 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
                     switched = True
             value = round(float(temp), 1)
             prev = last.get(head)
-            # 0.81.2: rounded – 15.1 − 15.0 is 0.0999… in floating point
+            # rounded – 15.1 − 15.0 is 0.0999… in floating point
             if (prev is not None and round(abs(prev[1] - value), 1) < 0.1
                     and (now - prev[0]).total_seconds() < self.EXT_EVERY_S):
                 return switched
@@ -1576,13 +1576,13 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
             last[head] = (now, value)
         except Exception:  # noqa: BLE001 – a head that does not answer must not stop the next decision
             _LOGGER.warning("Could not write the room temperature to %s", num, exc_info=True)
-            # 0.92.1 (audit HC-108): the head is on its input only with a value there – without one it counts as not
+            # audit HC-108: the head is on its input only with a value there – without one it counts as not
             # switched, so its calibration is kept
             return False
         return switched
 
     def _sync_trv_heads_issue(self, missing: bool) -> None:
-        """0.81.2: a TRV-heads-only instance without any room with a head does nothing – a Repairs entry says so."""
+        """a TRV-heads-only instance without any room with a head does nothing – a Repairs entry says so."""
         if missing == getattr(self, "_trv_heads_missing", False):
             return
         self._trv_heads_missing = missing
@@ -1595,12 +1595,12 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
             else:
                 ir.async_delete_issue(self.hass, DOMAIN, issue_id)
         except Exception:  # a report – never stops the decision
-            self._trv_heads_missing = not missing  # 0.92.1 (audit HC-100): tried again next step
+            self._trv_heads_missing = not missing  # audit HC-100: tried again next step
             _LOGGER.debug("The TRV heads Repairs entry could not be updated", exc_info=True)
 
     def _update_rooms(self, decision: Decision, now: datetime) -> None:
         """Single zone: the other rooms against the main thermometer; advice only, never the boiler."""
-        others = [s for s in self.other_rooms() if (s.sensors or s.trvs) and s.heated]  # 0.53.0: not a measured-only room
+        others = [s for s in self.other_rooms() if (s.sensors or s.trvs) and s.heated]  # not a measured-only room
         if not others:
             return
         quiet = decision.reason in (Reason.REGULATING, Reason.AT_TARGET, Reason.THERMOSTAT_IDLE)
@@ -1643,21 +1643,21 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
         relay_on = None if relay_state is None or relay_state.state not in ("on", "off") else relay_state.state == "on"
         power = self._reading(conf.get(CONF_BOILER_POWER), now).fresh(self.cfg.sensor_max_age_s) if conf.get(CONF_BOILER_POWER) else None
         flame = self.actual if conf.get(CONF_FLAME) else None
-        # a wall thermostat's own setpoint rules the room (0.38.0): the overheating check has no target to compare to
+        # a wall thermostat's own setpoint rules the room: the overheating check has no target to compare to
         target = None if self.cfg.demand_contact else decision.target
-        # 0.111.0: the flow and return pipe temperatures (the measurement options) – the circulation watch; a pipe
+        # the flow and return pipe temperatures (the measurement options) – the circulation watch; a pipe
         # sensor reports on change, so a quiet one keeps its last value for up to PIPE_MAX_AGE_S
         pipes = bool(conf.get(CONF_FLOW_TEMP) and conf.get(CONF_RETURN))
         flow = self._reading(conf.get(CONF_FLOW_TEMP), now).fresh(PIPE_MAX_AGE_S) if pipes else None
         ret = self._reading(conf.get(CONF_RETURN), now).fresh(PIPE_MAX_AGE_S) if pipes else None
         self.health.update(now, relay_on, power, flame, decision.fault, decision.indoor, target,
                            busy=bool(decision.details.get("hp_mode")),
-                           watched=bool(conf.get(CONF_BOILER_POWER) or conf.get(CONF_FLAME)),  # 0.62.0
+                           watched=bool(conf.get(CONF_BOILER_POWER) or conf.get(CONF_FLAME)),
                            flow=flow, ret=ret, pipes=pipes)
-        self._sync_source_repair(now)  # 0.66.0
+        self._sync_source_repair(now)
 
     def _update_drift(self, now: datetime) -> None:
-        """0.112.0: the reading HC decides by (before the plausibility check) against the witness thermometers of the
+        """the reading HC decides by (before the plausibility check) against the witness thermometers of the
         settings – warnings only; the problem goes on the reading's entity (sensor problems, Repairs) and in the bell."""
         conf = getattr(self, "conf", None) or {}
         witnesses = [e for e in (conf.get(CONF_INDOOR_CHECK) or []) if e]
@@ -1674,7 +1674,7 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
         self._drift_note()
 
     def _drift_note(self) -> None:
-        """0.112.0: a drifted reading, once it is a sensor problem (after `sensor_problem_after_s`), is also a
+        """a drifted reading, once it is a sensor problem (after `sensor_problem_after_s`), is also a
         notification in the bell; it goes when the problem does."""
         from homeassistant.components import persistent_notification as pn
         entity = self.conf.get(CONF_INDOOR)
@@ -1703,7 +1703,7 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
         self._drift_noted = why
 
     def _sync_source_repair(self, now: datetime) -> None:
-        """0.66.0: a heat source problem (no ignition, no response, short cycling, heating fault, …) that lasts
+        """a heat source problem (no ignition, no response, short cycling, heating fault, …) that lasts
         SOURCE_REPAIR_AFTER_S is also an entry in Home Assistant's Repairs – nobody has to write an automation to
         learn it. It clears itself when the source is fine again."""
         state = self.health.state
@@ -1732,11 +1732,11 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
                 translation_placeholders={"name": self.config_entry.title, "problem": words.get(show, show),
                                           "since": self._src_since.strftime("%H:%M")})
         except Exception:  # the Repairs entry is a report – it must never stop the decision
-            self._src_shown = "retry"  # 0.92.1 (audit HC-100): tried again next step
+            self._src_shown = "retry"  # audit HC-100: tried again next step
             _LOGGER.debug("The Repairs entry could not be updated", exc_info=True)
 
     def _circulation_note(self, show: str | None, words: dict, hu: bool) -> None:
-        """0.111.0: a circulation warning (flow too hot, no heat output, poor circulation) is also a notification in
+        """a circulation warning (flow too hot, no heat output, poor circulation) is also a notification in
         Home Assistant's bell, beside the Repairs entry; it goes when the warning ends. Nothing is switched."""
         from homeassistant.components import persistent_notification as pn
         note_id = f"hc_circulation_{self.config_entry.entry_id}"
@@ -1758,7 +1758,7 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
         pn.async_create(self.hass, text, title=title, notification_id=note_id)
         self._circ_noted = True
 
-    # --- 0.48.0: measurements ---------------------------------------------------
+    # --- measurements ---------------------------------------------------
     def _plain(self, key: str) -> tuple[float | None, str | None, str | None]:
         """(number, unit, raw state) of an option's entity; a stale or missing one gives None."""
         entity = self.conf.get(key)
@@ -1780,7 +1780,7 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
         return keys
 
     def _log_switch(self, decision: Decision, now: datetime) -> None:
-        """0.79.0: the commanded output's changes (in shadow mode too: what HC would switch) with the PWM cycle and the
+        """the commanded output's changes (in shadow mode too: what HC would switch) with the PWM cycle and the
         catch-up state they were decided in."""
         det = decision.details or {}
         if not hasattr(self, "switch_log"):
@@ -1802,7 +1802,7 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
         if p is not None:
             u = str(unit or "bar").lower()
             values["pressure"] = round(p / {"psi": 14.5038, "kpa": 100.0, "hpa": 1000.0, "mbar": 1000.0,
-                                            "pa": 100000.0}.get(u, 1.0), 2)  # 0.48.1: hPa too
+                                            "pa": 100000.0}.get(u, 1.0), 2)  # hPa too
         flow, ret = self._temp(conf.get(CONF_FLOW_TEMP), now), self._temp(conf.get(CONF_RETURN), now)
         if flow is not None:
             values["flow_temp"] = round(flow, 1)
@@ -1827,7 +1827,7 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
             decision.output if self.mode == MODE_ACTIVE and conf.get(CONF_ACTUATOR) else None)
         counted = heating is not None and drive(self.cfg.control).own_demand
         if counted:
-            # 0.79.5: with a relay its switching on is counted (async_track_runs); without one the heating signal's
+            # with a relay its switching on is counted (async_track_runs); without one the heating signal's
             # starts, but not while it makes hot water
             dhw = self.hass.states.get(conf.get(CONF_HP_DHW) or "")
             self.runs.update(now, bool(heating), count_starts=self._run_entity() is None
@@ -1847,7 +1847,7 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
         problems = ms.source_problems(values, limits, self.runs.starts_last_hour(now) if counted else 0, counted)
         # rooms: radiators and humidity
         rooms: dict = {}
-        got = _rooms_or_report(self) if hasattr(self, "room_specs") else None  # 0.111.1: reported, not skipped
+        got = _rooms_or_report(self) if hasattr(self, "room_specs") else None  # reported, not skipped
         specs = got[0] if got is not None else []
         for spec in specs:
             if not (spec.radiators or spec.humidity):
@@ -1965,7 +1965,7 @@ def seed_samples(stats: dict, energy: str, indoor: str, outdoor: str, extra: str
 
 
 def seed_room_hours(stats: dict, indoor: str, groups: dict[str, list[str]]) -> list[tuple[str, str, float]]:
-    """Hourly (room − main) deviations from the hourly statistics; several sensors in a room by their mean (0.43.0)."""
+    """Hourly (room − main) deviations from the hourly statistics; several sensors in a room by their mean."""
     def _ts(value) -> float:
         return value.timestamp() if hasattr(value, "timestamp") else float(value) / (1000 if value > 1e11 else 1)
 

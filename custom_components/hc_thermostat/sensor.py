@@ -5,7 +5,7 @@ from __future__ import annotations
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
 from homeassistant.const import PERCENTAGE, EntityCategory, UnitOfEnergy, UnitOfPower
 
-from .core.drives import drive  # 0.104.0 (M2b)
+from .core.drives import drive  # M2b
 from .const import CONF_BOILER_LIMIT, CONF_OTHER_LIMIT, CONF_ROLE, CONF_ROOM_TRVS, CONF_ROOMS, DOMAIN
 from .core.cost import ADVICE_TEXT
 from .core.messages import explain
@@ -15,15 +15,15 @@ from .core.model import Reason
 from .entity import HcEntity
 from .room_groups import RoomTemperatureGroup, groups_of, remove_old_groups
 from .measure_entities import measure_sensors
-from .plain import SUMMARY_KEYS, _summary_attrs  # 0.84.0 / 0.87.0
+from .plain import SUMMARY_KEYS, _summary_attrs
 
 
 async def async_setup_entry(hass, entry, async_add_entities) -> None:
-    if not hass.data.get(f"{DOMAIN}_view_api"):  # 0.106.0 (M4a): the panel's state API, from the display itself
+    if not hass.data.get(f"{DOMAIN}_view_api"):  # M4a: the panel's state API, from the display itself
         hass.data[f"{DOMAIN}_view_api"] = True
         from .view_ha import async_setup_view
         async_setup_view(hass)
-    if entry.data.get(CONF_ROLE) == "lite":  # 0.79.2
+    if entry.data.get(CONF_ROLE) == "lite":
         from .lite import async_setup_sensor
         await async_setup_sensor(hass, entry, async_add_entities)
         return
@@ -32,54 +32,54 @@ async def async_setup_entry(hass, entry, async_add_entities) -> None:
         async_add_entities([HcCentralDecision(c)])
         return
     if entry.data.get(CONF_ROLE) == "buffer":
-        extra = [HcBufferCharge(c), HcBufferTrend(c)]  # 0.54.0
+        extra = [HcBufferCharge(c), HcBufferTrend(c)]
         if float(c.conf.get("buffer_volume_l") or 0) > 0:
             extra.append(HcBufferStored(c))
         async_add_entities([HcBufferDecision(c), *extra])
         return
-    if entry.data.get(CONF_ROLE) == "circuit":  # 0.54.0
+    if entry.data.get(CONF_ROLE) == "circuit":
         async_add_entities([HcCircuitTarget(c), HcCircuitRaw(c)])
         return
-    if entry.data.get(CONF_ROLE) == "hp_coord":  # 0.55.0
+    if entry.data.get(CONF_ROLE) == "hp_coord":
         hp = [HcHpDecision(c), HcHpTarget(c), HcHpRaw(c)]
-        if getattr(c, "heat_meter", None) is not None:  # 0.75.0: the water-side heat meter and the COP
+        if getattr(c, "heat_meter", None) is not None:  # the water-side heat meter and the COP
             hp += [HcHmPower(c), HcHmEnergy(c), HcHmEnergyToday(c), HcHpCop(c), HcHpCopToday(c),
-                   HcHpPhase(c), HcHpFrostLossToday(c), HcHpSpf(c)]  # 0.90.0
+                   HcHpPhase(c), HcHpFrostLossToday(c), HcHpSpf(c)]
         async_add_entities(hp)
         return
     entities = [HcDecision(c), HcHeatNeed(c), HcHeatLoss(c), HcSourceAdvice(c)]
     if getattr(c, "ai", None) is not None and c.ai.ai_entity:
-        entities.append(HcAiReport(c))  # 0.71.0
-    if drive(c.cfg.control).own_demand:  # 0.81.0: TRV heads only – no demand of its own
+        entities.append(HcAiReport(c))
+    if drive(c.cfg.control).own_demand:  # TRV heads only – no demand of its own
         entities += [HcDemandPercent(c), HcAgreement(c), HcLearned(c)]
         if drive(c.cfg.control).relay:
-            entities.append(HcTimeConstant(c))  # 0.50.0
+            entities.append(HcTimeConstant(c))
         # these three are back under the regulator's own branch – since 0.51.2 they were (by a slip of the
         # indentation) only made when the floor area was given
-        if c.conf.get("heat_source") != "external_heat":  # 0.47.0: no burner of its own to watch
+        if c.conf.get("heat_source") != "external_heat":  # no burner of its own to watch
             entities.append(HcBoilerHealth(c))
         if drive(c.cfg.control).flow:
             entities.append(HcFlowSetpoint(c))
         if c.cfg.shadow_regulator:
             entities.append(HcShadowRegulator(c))
     if getattr(c, "guard", None) is not None:
-        entities.append(HcGuard(c))  # 0.76.0
+        entities.append(HcGuard(c))
     if c.cfg.house_area_m2 > 0:
-        entities.append(HcEnergyRating(c))  # 0.51.0
+        entities.append(HcEnergyRating(c))
     if c.conf.get(CONF_ROOMS) or c.conf.get(CONF_ROOM_TRVS):
         entities.append(HcRooms(c))
-    # 0.46.0: a room with two or more thermometers gets its group (the mean HC regulates by)
+    # a room with two or more thermometers gets its group (the mean HC regulates by)
     groups = [RoomTemperatureGroup(c, s) for s, _ in groups_of(c, ("temperature",))]
     remove_old_groups(hass, entry, "sensor", {g.unique_id for g in groups})
-    entities += measure_sensors(hass, entry, c)  # 0.48.0: starts, run time, COP, ΔT, mould risk
+    entities += measure_sensors(hass, entry, c)  # starts, run time, COP, ΔT, mould risk
     async_add_entities(entities + groups)
 
 
 class HcDecision(HcEntity, SensorEntity):
     _attr_device_class = SensorDeviceClass.ENUM
     _attr_options = [r.value for r in Reason]
-    # 0.45.0: the last 20 decisions are in the state (cards read them there) – not again in the history every 30 s
-    _unrecorded_attributes = frozenset({"log", *SUMMARY_KEYS})  # 0.84.0: the summary changes often
+    # the last 20 decisions are in the state (cards read them there) – not again in the history every 30 s
+    _unrecorded_attributes = frozenset({"log", *SUMMARY_KEYS})  # the summary changes often
 
     def __init__(self, coordinator) -> None:
         super().__init__(coordinator, "decision")
@@ -93,7 +93,7 @@ class HcDecision(HcEntity, SensorEntity):
         c, d = self.coordinator, self.coordinator.data
         return {
             "explanation": explain(d, c.hass.config.language, c.room_wording),
-            **_summary_attrs(c),  # 0.84.0: "why heating / why not" in plain words
+            **_summary_attrs(c),  # "why heating / why not" in plain words
             "mode": c.mode,
             "target": d.target,
             "indoor": d.indoor,
@@ -101,7 +101,7 @@ class HcDecision(HcEntity, SensorEntity):
             "limited_by": d.limited_by,
             "actual_heating": c.actual,
             "log": list(c.log)[-20:],
-            # 0.51.1: since when a sensor (or HC itself) has been reported as a problem – None: all is well
+            # since when a sensor (or HC itself) has been reported as a problem – None: all is well
             "degraded_since": c.degraded_since.isoformat() if getattr(c, "degraded_since", None) else None,
             **({"ac": {k: d.details.get(k) for k in ("ac_mode", "aim", "setpoint", "offset", "integral", "unit_temp", "assist")}}
                if d.details and "setpoint" in d.details else {}),
@@ -134,7 +134,7 @@ class HcHeatNeed(HcEntity, SensorEntity):
             "extra_source_kw": round(c.extra_kw, 2),
             "other_sources_kw": round(d.other_heat_kw, 2),
             "boiler_share_kw": None if d.heat_need_kw is None else round(max(d.heat_need_kw - d.other_heat_kw, 0.0), 2),
-            # 0.65.1: why there is no value yet (shown translated in the entity's attributes)
+            # why there is no value yet (shown translated in the entity's attributes)
             "status": "ok" if d.heat_need_kw is not None else "learning",
         }
 
@@ -148,7 +148,7 @@ class HcHeatLoss(HcEntity, SensorEntity):
 
     def __init__(self, coordinator) -> None:
         super().__init__(coordinator, "heat_loss")
-        self._attr_entity_category = EntityCategory.DIAGNOSTIC  # 0.66.0: not for everyday use
+        self._attr_entity_category = EntityCategory.DIAGNOSTIC  # not for everyday use
 
     @property
     def native_value(self) -> float | None:
@@ -162,7 +162,7 @@ class HcHeatLoss(HcEntity, SensorEntity):
         ratio = need.ratio_kw_per_k
         balance = need.balance_point(cfg.target_home)
         return {"days_learned": len(need.samples),
-                # 0.50.0: the house model – loss factor (slope) and free heat; where the value comes from
+                # the house model – loss factor (slope) and free heat; where the value comes from
                 "source": need.source, "free_heat_kw": round(need.gains_kw, 2),
                 "balance_point": None if balance is None else round(balance, 1),
                 "fit_w_k": None if fit is None else round(fit["loss"] * 1000, 1),
@@ -171,12 +171,12 @@ class HcHeatLoss(HcEntity, SensorEntity):
                 "ratio_w_k": None if ratio is None else round(ratio * 1000, 1),
                 "manual_w_k": round(need.manual_loss * 1000, 1) if need.manual_loss else None,
                 "since": need.since,
-                # 0.65.1: learning (no value yet: heating days are needed, or give it by hand) / manual / learned
+                # learning (no value yet: heating days are needed, or give it by hand) / manual / learned
                 "status": "learning" if self.native_value is None else ("manual" if need.source == "manual" else "learned")}
 
 
 class HcEnergyRating(HcEntity, SensorEntity):
-    """0.51.0: an estimate of the energy rating by the 9/2023 ÉKM scale, from the learned house model."""
+    """an estimate of the energy rating by the 9/2023 ÉKM scale, from the learned house model."""
 
     _attr_device_class = SensorDeviceClass.ENUM
     _attr_options = ["A+++", "A++", "A+", "A", "B", "C", "D", "E", "F", "G", "H", "I"]
@@ -198,7 +198,7 @@ class HcEnergyRating(HcEntity, SensorEntity):
                 "heat_kwh_year": r.get("heat_kwh"), "final_kwh_year": r.get("final_kwh"),
                 "primary_factor": r.get("primary_factor"), "climate": r.get("climate"),
                 "measured_days": r.get("measured_days"), "area_m2": r.get("area_m2"),
-                # 0.93.0: the envelope alone and the design heat load
+                # the envelope alone and the design heat load
                 "envelope_kwh_m2": r.get("envelope_kwh_m2"), "envelope_grade": r.get("envelope_grade"),
                 "system_share_pct": r.get("system_share_pct"), "design_kw": r.get("design_kw"),
                 "design_outdoor": r.get("design_outdoor"),
@@ -206,7 +206,7 @@ class HcEnergyRating(HcEntity, SensorEntity):
 
 
 class HcTimeConstant(HcEntity, SensorEntity):
-    """0.50.0: the time constant of the house (thermal inertia), hours."""
+    """the time constant of the house (thermal inertia), hours."""
 
     _attr_native_unit_of_measurement = "h"
     _attr_state_class = SensorStateClass.MEASUREMENT
@@ -215,7 +215,7 @@ class HcTimeConstant(HcEntity, SensorEntity):
 
     def __init__(self, coordinator) -> None:
         super().__init__(coordinator, "time_constant")
-        self._attr_entity_category = EntityCategory.DIAGNOSTIC  # 0.66.0: not for everyday use
+        self._attr_entity_category = EntityCategory.DIAGNOSTIC  # not for everyday use
 
     @property
     def native_value(self) -> float | None:
@@ -230,7 +230,7 @@ class HcTimeConstant(HcEntity, SensorEntity):
                 # heat stored per degree: τ × H
                 "capacity_kwh_per_k": None if tau is None or loss is None else round(tau * loss, 1),
                 "optimal_start": sup.early_start is not None,
-                # 0.65.1: learning (cool-down stretches with the heating off are needed, or give it by hand)
+                # learning (cool-down stretches with the heating off are needed, or give it by hand)
                 "status": "learning" if tau is None else ("manual" if sup.tau.source == "manual" else "learned")}
 
 
@@ -238,13 +238,13 @@ class HcSourceAdvice(HcEntity, SensorEntity):
     """Which source gives the cheaper heat now. Advice only, it switches nothing."""
 
     _attr_device_class = SensorDeviceClass.ENUM
-    # 0.65.1: "no_data" instead of "unknown" – HA shows the state "unknown" as plain "Unknown", not our text
+    # "no_data" instead of "unknown" – HA shows the state "unknown" as plain "Unknown", not our text
     _attr_options = [k for k in ADVICE_TEXT if k != "unknown"] + ["no_data"]
 
     def __init__(self, coordinator) -> None:
         super().__init__(coordinator, "source_advice")
-        self._attr_entity_category = EntityCategory.DIAGNOSTIC  # 0.66.0
-        # 0.66.0: without any price it has nothing to say – new installs get it switched off (it can be switched on)
+        self._attr_entity_category = EntityCategory.DIAGNOSTIC
+        # without any price it has nothing to say – new installs get it switched off (it can be switched on)
         conf = coordinator.conf
         self._attr_entity_registry_enabled_default = any(conf.get(k) for k in (
             "boiler_price_entity", "other_price_entity", "boiler_price", "other_price"))
@@ -293,7 +293,7 @@ class HcAgreement(HcEntity, SensorEntity):
 
     def __init__(self, coordinator) -> None:
         super().__init__(coordinator, "agreement")
-        self._attr_entity_category = EntityCategory.DIAGNOSTIC  # 0.66.0: not for everyday use
+        self._attr_entity_category = EntityCategory.DIAGNOSTIC  # not for everyday use
 
     @property
     def native_value(self) -> float | None:
@@ -309,7 +309,7 @@ class HcLearned(HcEntity, SensorEntity):
 
     def __init__(self, coordinator) -> None:
         super().__init__(coordinator, "learned")
-        self._attr_entity_category = EntityCategory.DIAGNOSTIC  # 0.66.0: not for everyday use
+        self._attr_entity_category = EntityCategory.DIAGNOSTIC  # not for everyday use
 
     @property
     def native_value(self) -> float:
@@ -405,13 +405,13 @@ class HcFlowSetpoint(HcEntity, SensorEntity):
 
 
 class HcBufferDecision(HcEntity, SensorEntity):
-    """Buffer tank (0.33.0): whether the heat source charges the tank, and why."""
+    """Buffer tank: whether the heat source charges the tank, and why."""
 
     _attr_device_class = SensorDeviceClass.ENUM
     _attr_options = ["charging", "full", "ready", "waiting_demand", "min_off", "frost", "no_sensor", "max_charge", "failsafe", "safety_stop"]
     _attr_icon = "mdi:storage-tank"
 
-    _unrecorded_attributes = frozenset(SUMMARY_KEYS)  # 0.87.0: the plain summary changes often
+    _unrecorded_attributes = frozenset(SUMMARY_KEYS)  # the plain summary changes often
 
     def __init__(self, coordinator) -> None:
         super().__init__(coordinator, "buffer_decision")
@@ -424,7 +424,7 @@ class HcBufferDecision(HcEntity, SensorEntity):
     def extra_state_attributes(self) -> dict:
         d = self.coordinator.data
         return {"mode": self.coordinator.mode, "source": d.output, "top": d.top, "bottom": d.bottom,
-                "asking": list(d.asking), **d.details, **_summary_attrs(self.coordinator)}  # 0.87.0
+                "asking": list(d.asking), **d.details, **_summary_attrs(self.coordinator)}
 
 
 def _layers(c) -> dict:
@@ -444,7 +444,7 @@ def _circuits(c) -> dict:
 
 
 class HcBufferCharge(HcEntity, SensorEntity):
-    """0.54.0: the tank's charge (%) – an existing percentage sensor taken over unchanged, else worked out from the
+    """the tank's charge (%) – an existing percentage sensor taken over unchanged, else worked out from the
     layers; the method says which. Also the layers and what each linked circuit can use."""
 
     _attr_native_unit_of_measurement = PERCENTAGE
@@ -469,7 +469,7 @@ class HcBufferCharge(HcEntity, SensorEntity):
 
 
 class HcBufferStored(HcEntity, SensorEntity):
-    """0.54.0: heat stored in the tank above the base temperature (kWh, estimated from the layers)."""
+    """heat stored in the tank above the base temperature (kWh, estimated from the layers)."""
 
     _attr_device_class = SensorDeviceClass.ENERGY_STORAGE
     _attr_native_unit_of_measurement = "kWh"
@@ -494,7 +494,7 @@ class HcBufferStored(HcEntity, SensorEntity):
 
 
 class HcBufferTrend(HcEntity, SensorEntity):
-    """0.54.0: charging, emptying or steady over the last half hour."""
+    """charging, emptying or steady over the last half hour."""
 
     _attr_device_class = SensorDeviceClass.ENUM
     _attr_options = ["charging", "emptying", "steady"]
@@ -514,7 +514,7 @@ class HcBufferTrend(HcEntity, SensorEntity):
 
 
 class HcCircuitTarget(HcEntity, SensorEntity):
-    """Mixing circuit (0.54.0, shadow): the flow target given out – it changes only now and then; the raw target, why a
+    """Mixing circuit (shadow): the flow target given out – it changes only now and then; the raw target, why a
     change is held back and when the next one may come are in the attributes."""
 
     _attr_device_class = SensorDeviceClass.TEMPERATURE
@@ -522,7 +522,7 @@ class HcCircuitTarget(HcEntity, SensorEntity):
     _attr_state_class = SensorStateClass.MEASUREMENT
     _attr_icon = "mdi:thermometer-water"
 
-    _unrecorded_attributes = frozenset(SUMMARY_KEYS)  # 0.87.0: the plain summary changes often
+    _unrecorded_attributes = frozenset(SUMMARY_KEYS)  # the plain summary changes often
 
     def __init__(self, coordinator) -> None:
         super().__init__(coordinator, "circuit_target")
@@ -543,16 +543,16 @@ class HcCircuitTarget(HcEntity, SensorEntity):
                 "curve": d.details.get("curve"), "correction": d.details.get("correction"),
                 "flow_min": cfg.circuit_flow_min, "flow_max": cfg.circuit_flow_max,
                 "demand": d.demand, "lasting": list(d.lasting),
-                # 0.62.0: the target and the flow are two values – the pump runs on the demand, the target stays
+                # the target and the flow are two values – the pump runs on the demand, the target stays
                 "pump_enable": d.demand, "room_from": d.details.get("room_from"),
-                # 0.64.0: the tank cap – demanded (to the heat pump), given to the mixer, the tank's limit, shortfall
+                # the tank cap – demanded (to the heat pump), given to the mixer, the tank's limit, shortfall
                 "demand_target": d.demand_target, "tank_cap": d.cap, "cap_state": d.cap_state,
                 "shortfall": d.shortfall, "tank_cap_on": cfg.circuit_tank_cap, "margin": cfg.circuit_margin,
-                **({"buffer": c.usable} if c.usable else {}), **_summary_attrs(self.coordinator)}  # 0.87.0
+                **({"buffer": c.usable} if c.usable else {}), **_summary_attrs(self.coordinator)}
 
 
 class HcCircuitRaw(HcEntity, SensorEntity):
-    """Mixing circuit (0.54.0): the raw worked-out flow target (within the limits), every 30 seconds."""
+    """Mixing circuit: the raw worked-out flow target (within the limits), every 30 seconds."""
 
     _attr_device_class = SensorDeviceClass.TEMPERATURE
     _attr_native_unit_of_measurement = "°C"
@@ -569,12 +569,12 @@ class HcCircuitRaw(HcEntity, SensorEntity):
 
 
 class HcHpDecision(HcEntity, SensorEntity):
-    """Heat pump coordination (0.55.0, shadow): why the ON/OFF request and the heat demand are what they are."""
+    """Heat pump coordination (shadow): why the ON/OFF request and the heat demand are what they are."""
 
     _attr_device_class = SensorDeviceClass.ENUM
     _attr_icon = "mdi:heat-pump-outline"
 
-    _unrecorded_attributes = frozenset(SUMMARY_KEYS)  # 0.87.0: the plain summary changes often
+    _unrecorded_attributes = frozenset(SUMMARY_KEYS)  # the plain summary changes often
 
     def __init__(self, coordinator) -> None:
         super().__init__(coordinator, "hp_decision")
@@ -591,11 +591,11 @@ class HcHpDecision(HcEntity, SensorEntity):
         c = self.coordinator
         return {"mode": c.write.status(d.now), **c.write.info(d.now), "outputs": c.outputs(),
                 "enable_request": d.enable, "heat_demand": d.heat_demand, "need": d.need,
-                "wood": d.wood, "cold_on": d.cold_on, **d.details, **_summary_attrs(self.coordinator)}  # 0.87.0
+                "wood": d.wood, "cold_on": d.cold_on, **d.details, **_summary_attrs(self.coordinator)}
 
 
 class HcHpTarget(HcEntity, SensorEntity):
-    """Heat pump coordination (0.55.0): the flow target given out (circuits' need + reserve + offset, rarely changed;
+    """Heat pump coordination: the flow target given out (circuits' need + reserve + offset, rarely changed;
     the lowest while there is no heat demand)."""
 
     _attr_device_class = SensorDeviceClass.TEMPERATURE
@@ -615,7 +615,7 @@ class HcHpTarget(HcEntity, SensorEntity):
         d, cfg = self.coordinator.data, self.coordinator.hp.cfg
         out = self.coordinator.out_target
         return {"mode": self.coordinator.write.status(d.now), "raw": d.raw, "hold": d.hold_reason,
-                # 0.64.0: what was really sent (rounded as set) and what the unit reports back
+                # what was really sent (rounded as set) and what the unit reports back
                 "sent": out.sent, "reported": out.reported(), "round": out.round_mode,
                 "water": self.coordinator.water_temp(), "need": d.need, "reserve": cfg.hp_reserve,
                 "offset": d.details.get("offset"), "flow_min": cfg.hp_flow_min, "flow_max": cfg.hp_flow_max,
@@ -623,7 +623,7 @@ class HcHpTarget(HcEntity, SensorEntity):
 
 
 class HcHpRaw(HcEntity, SensorEntity):
-    """Heat pump coordination (0.55.0): the raw flow target, every 30 seconds."""
+    """Heat pump coordination: the raw flow target, every 30 seconds."""
 
     _attr_device_class = SensorDeviceClass.TEMPERATURE
     _attr_native_unit_of_measurement = "°C"
@@ -640,7 +640,7 @@ class HcHpRaw(HcEntity, SensorEntity):
 
 
 class HcGuard(HcEntity, SensorEntity):
-    """0.76.0: the local guard's mode – normal (HC switches), grace, fallback / nosensor (the guard regulates on its
+    """the local guard's mode – normal (HC switches), grace, fallback / nosensor (the guard regulates on its
     own), handback, or unreachable."""
 
     _attr_device_class = SensorDeviceClass.ENUM
@@ -662,7 +662,7 @@ class HcGuard(HcEntity, SensorEntity):
 
 
 class _HmSensor(HcEntity, SensorEntity):
-    """0.75.0: a value of the heat pump's water-side heat meter (core/heat_meter.py)."""
+    """a value of the heat pump's water-side heat meter (core/heat_meter.py)."""
 
     _field = ""
     _digits = 2
@@ -771,7 +771,7 @@ class HcHpCopToday(_HmSensor):
 
 
 class _PhSensor(HcEntity, SensorEntity):
-    """0.90.0: the heat pump's phases, frost loss and SPF (core/hp_phases.py) – diagnostics only."""
+    """the heat pump's phases, frost loss and SPF (core/hp_phases.py) – diagnostics only."""
 
     @property
     def _ph(self) -> dict:
@@ -861,7 +861,7 @@ class HcCentralDecision(HcEntity, SensorEntity):
     _attr_options = ["no_demand", "waiting_valves", "heating", "min_on", "min_off", "valves_closed", "failsafe", "safety_stop"]
     _attr_icon = "mdi:water-boiler"
 
-    _unrecorded_attributes = frozenset(SUMMARY_KEYS)  # 0.87.0: the plain summary changes often
+    _unrecorded_attributes = frozenset(SUMMARY_KEYS)  # the plain summary changes often
 
     def __init__(self, coordinator) -> None:
         super().__init__(coordinator, "central_decision")
@@ -880,10 +880,10 @@ class HcCentralDecision(HcEntity, SensorEntity):
                 "flow_setpoint": d.flow_setpoint, "flow_by": d.details.get("flow_by"),
                 "flow_capped_by": d.details.get("flow_capped_by"),
                 "flow_requests": d.details.get("flow_requests", {}),
-                **self._exercise(), **_summary_attrs(self.coordinator)}  # 0.87.0
+                **self._exercise(), **_summary_attrs(self.coordinator)}
 
     def _exercise(self) -> dict:
-        """Weekly pump exercise (0.39.0): running now and until when, the next one, when the pump last ran."""
+        """Weekly pump exercise: running now and until when, the next one, when the pump last ran."""
         c, d = self.coordinator, self.coordinator.data
         if not c.central.has_pump:
             return {}
@@ -899,7 +899,7 @@ class HcRooms(HcEntity, SensorEntity):
 
     _attr_icon = "mdi:home-thermometer"
     _attr_state_class = SensorStateClass.MEASUREMENT
-    _unrecorded_attributes = frozenset({"trv_rooms"})  # 0.45.0: per-head live details, in the state only
+    _unrecorded_attributes = frozenset({"trv_rooms"})  # per-head live details, in the state only
 
     def __init__(self, coordinator) -> None:
         super().__init__(coordinator, "rooms")
@@ -921,7 +921,7 @@ class HcRooms(HcEntity, SensorEntity):
 
 
 class HcAiReport(HcEntity, SensorEntity):
-    """0.71.0: the house's AI analysis of yesterday – the score; the summary, observations and things to do in the
+    """the house's AI analysis of yesterday – the score; the summary, observations and things to do in the
     attributes (only advice: nothing is changed by it)."""
 
     _attr_icon = "mdi:robot-outline"

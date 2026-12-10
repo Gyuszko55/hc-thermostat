@@ -85,7 +85,8 @@ def test_periods_roll_and_survive_a_restart():
     m2.restore(json.loads(json.dumps(m.state())))
     assert m2.info()["season"]["heat_kwh"] == 0.14 and m2.info()["yesterday"]["key"] == "2026-12-01"
     m2.restore({"v": 99})  # another version: ignored
-    m3 = PhaseMeter(); m3.restore({"v": 1, "periods": {"day": ["x", "broken"]}})
+    m3 = PhaseMeter()
+    m3.restore({"v": 1, "periods": {"day": ["x", "broken"]}})
     assert m3.periods == {}
 
 

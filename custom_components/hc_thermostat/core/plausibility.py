@@ -1,4 +1,4 @@
-"""Is a temperature reading believable? (0.23.0)
+"""Is a temperature reading believable?
 
 A sensor can be fresh and still wrong: a flat battery, a broken probe or a bad radio packet gives 0 °C, -40 °C
 or 45 °C. Believed, 0 °C starts the frost protection at full power and 45 °C never lets the heating start.
@@ -26,7 +26,7 @@ class Plausibility:
     def check(self, now: datetime, reading: Reading) -> Reading:
         value = reading.value
         if value is None:
-            # 0.92.0 (audit HC-071): a gap ends a suspected jump – the new level must hold again, without the gap
+            # audit HC-071: a gap ends a suspected jump – the new level must hold again, without the gap
             self.problem, self._suspect_since = None, None
             return reading
         if not self.lo <= value <= self.hi:

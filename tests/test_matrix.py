@@ -38,7 +38,8 @@ def test_electric_sources():
 
 
 def test_electric_heat_type():
-    import importlib, sys
+    import importlib
+    import sys
     from pathlib import Path
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "custom_components"))
     climate = importlib.import_module("hc_thermostat.climate")

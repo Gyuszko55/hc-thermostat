@@ -1,4 +1,4 @@
-"""0.48.3: writes DECISION_CHAIN.md (English) and DECISION_CHAIN.hu.md (Hungarian) from the code – the decision chain
+"""writes DECISION_CHAIN.md (English) and DECISION_CHAIN.hu.md (Hungarian) from the code – the decision chain
 of one heating step: heat source → execution → emitter and room, the one-step decision order and the heat source ×
 emitter matrix. Run it after a change of core/matrix.py, core/measures.py or the texts below:
 

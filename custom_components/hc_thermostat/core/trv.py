@@ -5,7 +5,7 @@ warm room by itself, so no "turn the valve" advice is needed there. A target set
 until the house target changes. Optionally a TRV room that stays well below its target while its head is open
 may ask for short burns (`RoomDemand`) – only while the main thermometer is not above its own target.
 
-0.30.0 – per room target and calibration:
+per room target and calibration:
 - every TRV room may have an offset to the house target (`trv_offsets`, e.g. bedroom −2, bathroom +1), so it still
   follows the schedule (night, away);
 - calibration (`trv_calibration`): a head measures next to the hot radiator and closes too early. Where the room has
@@ -13,7 +13,7 @@ may ask for short burns (`RoomDemand`) – only while the main thermometer is no
   to the target written to the head: the head then aims at the right room temperature by its own sensor. A change
   that only comes from the calibration is written at most every 30 minutes (battery, valve motor).
 
-0.42.0 – a thermometer per head (`trv_sensors`: head -> sensor): a head listed there is calibrated against that
+a thermometer per head (`trv_sensors`: head -> sensor): a head listed there is calibrated against that
 sensor; a head not listed uses its own thermometer (no calibration). Without `trv_sensors` the 0.30.0 behaviour
 stays: `trv_calibration` on → the room's own thermometers (same area). A head whose thermometer changes forgets
 what it learned.
@@ -32,8 +32,8 @@ DEMAND_HOLD_S = 30 * 60.0  # … for this long before the room may ask for heat
 CAL_TAU_S = 30 * 60.0  # calibration smoothing
 CAL_MAX = 5.0  # °C – a larger difference is a misplaced sensor, not a calibration
 CAL_REWRITE_S = 30 * 60.0  # a calibration-only change is written this seldom
-ECHO_S = 5 * 60.0  # 0.44.5: a head may report our write this late (sleepy Zigbee end device)
-REWRITES = 2  # 0.44.5: a write the head never took is repeated this often, then left alone
+ECHO_S = 5 * 60.0  # a head may report our write this late (sleepy Zigbee end device)
+REWRITES = 2  # a write the head never took is repeated this often, then left alone
 
 
 @dataclass
@@ -49,7 +49,7 @@ class TrvTargets:
         self.sent: dict[str, float] = {}  # head -> target last written by us
         self.for_house: dict[str, float] = {}  # head -> house (room) target that write was for
         self.last_write: dict[str, datetime] = {}
-        self.before: dict[str, float | None] = {}  # 0.44.5: head -> its target before our last write
+        self.before: dict[str, float | None] = {}  # head -> its target before our last write
         self.retries: dict[str, int] = {}
 
     def plan(self, head: str, house_target: float, state: str | None, current_target: float | None,
@@ -70,7 +70,7 @@ class TrvTargets:
             self.before.pop(head, None)  # the head took our write: any later change on it is by hand
         if (sent is not None and for_house == house_target and current_target is not None
                 and abs(current_target - sent) >= MIN_CHANGE):
-            # 0.44.5 (as Versatile Thermostat #2141/#2175): the head still showing its old target is not a manual
+            # as Versatile Thermostat #2141/#2175: the head still showing its old target is not a manual
             # change – our write has not arrived yet (late report) or was lost. Wait for it, then write it again.
             before = self.before.get(head)
             if before is not None and abs(current_target - before) < MIN_CHANGE:

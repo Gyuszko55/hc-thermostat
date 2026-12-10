@@ -1,4 +1,4 @@
-"""0.70.0 – watching a mixing circuit's chain (a tester's PLC house): HC asks for heat → the pump starts (the PLC may
+"""watching a mixing circuit's chain (a tester's PLC house): HC asks for heat → the pump starts (the PLC may
 wait some minutes on purpose) → the flow temperature moves. Watching only: it never writes, never touches the PLC.
 
 States (one step every 30 s, from the circuit's lasting demand, the pump entity and the flow thermometer):

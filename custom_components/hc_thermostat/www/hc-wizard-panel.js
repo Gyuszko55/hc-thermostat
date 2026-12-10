@@ -12,7 +12,7 @@ const T = {
       noflow: "A beállítás nem indult el:", roles: { standalone: "termosztát", zone: "zóna", central: "központi kazán", buffer: "puffer",
       circuit: "keverőkör", hp_coord: "hőszivattyú-koordináció", lite: "HC Lite (relén)" }, live: "élesen fut", tasks: "Mit szeretnél?",
       single: "Ennek a példánynak egy beállítási lapja van.",
-      // 0.94.0: a home as one tile and one page
+      // a home as one tile and one page
       house_n: "{n} példány", rooms_h: "Helyiségek", sources_h: "Hőforrások és rendszer", n_live: "éles", n_shadow: "árnyék",
       targets_all: "Milyen meleg legyen – az egész otthonban", targets_all_hint: "Az otthon helyiségeinek céljai és éjszakai sávja egy helyen; látod, melyik helyiség tér el.",
       sys_edit: "Pufferes rendszer módosítása", sys_edit_hint: "Puffer, hőszivattyú, fatüzelés, keverőkörök, helyiségek – a meglévő leírás kitöltve, onnan módosítható.",
@@ -215,15 +215,15 @@ const T = {
     field_bug: "Internal error: this combination ({combo}) has no input field for {field}. Please report it – until then add it under Settings → Devices & services → HC Thermostat → Add integration.",
   },
 };
-// 0.45.0: every name, title or server text goes into the HTML through esc()
-const { esc } = await import(new URL(`./hc-common.js${new URL(import.meta.url).search}`, import.meta.url).href);  // 0.106.0: shared (hc-common.js)
+// every name, title or server text goes into the HTML through esc()
+const { esc } = await import(new URL(`./hc-common.js${new URL(import.meta.url).search}`, import.meta.url).href);  // shared (hc-common.js)
 const SOURCE_ICON = { onoff_boiler: "mdi:fire", modulating_boiler: "mdi:fire-circle", heat_pump: "mdi:heat-pump", electric_boiler: "mdi:water-boiler",
   air_conditioner: "mdi:air-conditioner", electric_heater: "mdi:radiator", storage_heater: "mdi:heat-wave", district_heating: "mdi:city", external_heat: "mdi:valve", pellet_boiler: "mdi:fire" };
 const SETTING_KEYS = ["cycle_s", "min_on_s", "min_off_s", "keep_alive_s", "power_idle_w", "power_burn_w", "boiler_power_kw", "energy_factor",
   "target_home", "target_night", "target_away", "target_cool", "night_start", "night_end", "curve_slope", "flow_max", "flow_min",
   "room_tolerance", "ac_min_change_s", "floor_max", "hp_min_on_s", "hp_min_off_s", "onoff_hysteresis",
   "floor_temper", "floor_temper_offset", "floor_temper_night", "floor_fallback", "floor_covering", "floor_probe", "valve_delay_s"];
-const CONTROL_DEVICE = { tpi: "actuator_entity", pid: "actuator_entity", onoff: "actuator_entity", storage: "actuator_entity", external: "external_climate", ac: "external_climate", curve: "flow_setpoint_entity", trv: "indoor_entity" };  // 0.81.0: trv – its heads are in the rooms
+const CONTROL_DEVICE = { tpi: "actuator_entity", pid: "actuator_entity", onoff: "actuator_entity", storage: "actuator_entity", external: "external_climate", ac: "external_climate", curve: "flow_setpoint_entity", trv: "indoor_entity" };  // trv – its heads are in the rooms
 
 // Small line drawings of the systems (stroke = currentColor)
 const rad = (x, y, w = 34, h = 26) => {
@@ -251,19 +251,19 @@ const DRAW = {
   room_unit: () => `<rect x="20" y="18" width="80" height="24" rx="8"/><line x1="30" y1="36" x2="90" y2="36"/><path d="M40,50 q5,6 0,12 M60,50 q5,6 0,12 M80,50 q5,6 0,12" fill="none"/>`,
 };
 
-// 0.61.0: the buffer system path (loaded with this file's own ?v=)
+// the buffer system path (loaded with this file's own ?v=)
 let SYS = null;
 const SYSP = import(new URL(`./hc-system-setup.js${new URL(import.meta.url).search}`, import.meta.url).href).then((m) => { SYS = m; return m; }).catch((e) => {
   console.warn("HC setup: buffer system path not loaded", e); return null;
 });
 
-// 0.95.0: the home setup (areas, devices, rooms)
+// the home setup (areas, devices, rooms)
 let HOME = null;
 const HOMEP = import(new URL(`./hc-home-setup.js${new URL(import.meta.url).search}`, import.meta.url).href).then((m) => { HOME = m; return m; }).catch((e) => {
   console.warn("HC setup: home setup not loaded", e); return null;
 });
 
-// 0.103.0 (M1): the system view (the system model, read only)
+// M1: the system view (the system model, read only)
 let SV = null;
 const SVP = import(new URL(`./hc-system-view.js${new URL(import.meta.url).search}`, import.meta.url).href).then((m) => { SV = m; return m; }).catch((e) => {
   console.warn("HC setup: system view not loaded", e); return null;
@@ -277,7 +277,7 @@ class HcWizardPanel extends HTMLElement {
     this._s = { entry_id: null, name: "", heat_source: null, system: null, control: null, entities: {}, settings: {} };
     this._derived = null;
     this._done = null;
-    this._view = "home";  // 0.91.0: home | inst | flow (the wizard is the step 1..5 pages)
+    this._view = "home";  // home | inst | flow (the wizard is the step 1..5 pages)
     this._status = {};
   }
   set hass(h) {
@@ -305,7 +305,7 @@ class HcWizardPanel extends HTMLElement {
     await this._loadHomes();
     this._render();
   }
-  // ---------- 0.95.0: the home setup ----------
+  // ---------- the home setup ----------
   async _loadHomes() {
     try { this._homes = await this._hass.callWS({ type: "hc_thermostat/home/list" }); } catch (e) { this._homes = []; }
   }
@@ -350,7 +350,7 @@ class HcWizardPanel extends HTMLElement {
   _whyNot() {
     const s = this._s, t = this._t;
     switch (this._step) {
-      case 0: return null;  // 0.45.0: nothing chosen yet is no error (Next stays disabled)
+      case 0: return null;  // nothing chosen yet is no error (Next stays disabled)
       case 1: return s.heat_source ? null : t.source_need;
       case 2: return s.system && s.control ? null : t.system_need;
       case 3: {
@@ -362,10 +362,10 @@ class HcWizardPanel extends HTMLElement {
           .map((f) => this._label(f.name));
         if (!s.entry_id && !String(s.name || "").trim()) miss.unshift(t.fields.name);
         if (miss.length) return `${t.missing} ${miss.join(", ")}`;
-        if (!s.entry_id && this._nameTaken(s.name)) return t.name_taken;  // 0.45.0: said here, not lost at the save
+        if (!s.entry_id && this._nameTaken(s.name)) return t.name_taken;  // said here, not lost at the save
         return null;
       }
-      case 4:  // 0.81.0: TRV heads only – at least one room with a head
+      case 4:  // TRV heads only – at least one room with a head
         return s.control === "trv" && !(s.roomList || []).some((r) => (r.trvs || []).length) ? t.trv_need : null;
       default: return null;
     }
@@ -396,7 +396,7 @@ class HcWizardPanel extends HTMLElement {
   async _go(d) {
     if (d > 0 && !this._canNext()) return;
     this._step = Math.max(0, Math.min(5, this._step + d));
-    if (this._step === 0) { this._view = "home"; this._render(); return; }  // 0.91.0: before the first page is home
+    if (this._step === 0) { this._view = "home"; this._render(); return; }  // before the first page is home
     if (this._step === 4 && d > 0) await this._derive();
     this._render();
     this.shadowRoot.querySelector(".body")?.scrollTo?.({ top: 0 });
@@ -414,7 +414,7 @@ class HcWizardPanel extends HTMLElement {
     for (const it of this._derived.items) if (it.editable) s.settings[it.key] = it.key in prev ? prev[it.key] : it.value;
     if (this._trvOk()) await this._loadRooms();
   }
-  // ---------- rooms (0.43.0): single zone TPI / PID – one boiler, a leading room, every other room its own ----------
+  // ---------- rooms: single zone TPI / PID – one boiler, a leading room, every other room its own ----------
   _trvOk() { return ["tpi", "pid", "trv"].includes(this._s.control); }
   async _loadRooms() {
     const s = this._s;
@@ -424,8 +424,8 @@ class HcWizardPanel extends HTMLElement {
     if (!Array.isArray(s.roomList)) {
       const e = s.entry_id ? (this._start.entries || []).find((x) => x.entry_id === s.entry_id) : null;
       if (e && (e.rooms || []).length) { s.roomList = e.rooms.map((r) => ({ ...r })); s.leading = e.leading_room || null; }
-      else { s.roomList = []; s.leading = null; }  // 0.46.0: nothing ticked – the areas are chosen in the check list
-      if (s.control === "trv" && !s.roomList.length) {  // 0.81.0: TRV heads only – the areas with free heads, ticked
+      else { s.roomList = []; s.leading = null; }  // nothing ticked – the areas are chosen in the check list
+      if (s.control === "trv" && !s.roomList.length) {  // TRV heads only – the areas with free heads, ticked
         const excl = new Set(this._excluded());
         for (const ar of this._rc.areas || [])
           if (!ar.outdoor && (ar.trvs || []).some((x) => x.head && !x.taken_by && !excl.has(x.id) && !this._usedHead(x.id))) this._newRoom(ar.area);
@@ -438,7 +438,7 @@ class HcWizardPanel extends HTMLElement {
   _area(key) { return (this._rc?.areas || []).find((a) => a.area === key) || null; }
   _room(key) { return (this._s.roomList || []).find((r) => r.key === key); }
   _newRoom(area) {
-    // 0.46.0: filled from the area – its thermometers (several: their mean), real free heads, motion sensors, contacts
+    // filled from the area – its thermometers (several: their mean), real free heads, motion sensors, contacts
     const s = this._s, a = this._area(area), t = this._t.rm, excl = new Set(this._excluded());
     let key = area || `room_${Date.now().toString(36)}`;
     while (s.roomList.some((r) => r.key === key)) key += "_2";
@@ -458,7 +458,7 @@ class HcWizardPanel extends HTMLElement {
     const s = this._s, t = this._t.rm, out = [];
     if (!s.roomList?.length) return out;
     const lead = this._room(s.leading);
-    if (s.control === "trv") return out;  // 0.81.0: no boiler – a leading room with heads is fine
+    if (s.control === "trv") return out;  // no boiler – a leading room with heads is fine
     if (!lead) out.push(t.warn_no_leading);
     else if ((lead.trvs || []).length) out.push(t.warn_leading_trv.replace("{room}", lead.name));
     const indoor = s.entities.indoor_entity;
@@ -469,8 +469,8 @@ class HcWizardPanel extends HTMLElement {
   }
   _renderRooms() {
     const t = this._t.rm, s = this._s, rc = this._rc || { areas: [], tracking: [], temperature: [], climates: [] };
-    const excl = new Set(this._excluded());  // 0.45.0: heads another instance drives are not offered
-    const list = s.roomList || [];  // 0.44.0: in their order (= the HC info drawing: bottom row first, left to right, upwards)
+    const excl = new Set(this._excluded());  // heads another instance drives are not offered
+    const list = s.roomList || [];  // in their order (= the HC info drawing: bottom row first, left to right, upwards)
     const item = (x) => `${esc(x.name)}${x.state != null && x.state !== "" ? ` <span class="muted">(${esc(x.state)}${x.unit ? " " + esc(x.unit) : ""})</span>` : ""}`;
     const checks = (room, field, cands, chosen) => {
       const ids = new Set(cands.map((c) => c.id));
@@ -535,7 +535,7 @@ class HcWizardPanel extends HTMLElement {
     const r = this.shadowRoot, s = this._s;
     const room = (k) => this._room(k);
     const split = (v) => { const i = v.indexOf("|"); return [v.slice(0, i), v.slice(i + 1)]; };
-    // 0.46.0: the home's name, one room or several, the areas ticked in a list
+    // the home's name, one room or several, the areas ticked in a list
     r.getElementById("rmcustom")?.addEventListener("click", () => this._newRoom(null));
     r.getElementById("rmhome")?.addEventListener("change", (e) => { s.home_name = e.target.value.trim(); });
     r.querySelectorAll("[data-rm-multi]").forEach((i) => i.addEventListener("change", () => { s.multi = i.dataset.rmMulti === "1"; this._render(); }));
@@ -552,7 +552,7 @@ class HcWizardPanel extends HTMLElement {
       if (s.leading === b.dataset.rmRemove) s.leading = null;
       this._render();
     }));
-    r.querySelectorAll("[data-rm-move]").forEach((b) => b.addEventListener("click", () => {  // 0.44.0: the room order
+    r.querySelectorAll("[data-rm-move]").forEach((b) => b.addEventListener("click", () => {  // the room order
       const [k, d] = split(b.dataset.rmMove), i = s.roomList.findIndex((x) => x.key === k), j = i + Number(d);
       if (i < 0 || j < 0 || j >= s.roomList.length) return;
       const l = [...s.roomList];
@@ -588,7 +588,7 @@ class HcWizardPanel extends HTMLElement {
       if (x && Number.isFinite(v)) { x[f] = Math.max(+i.min, Math.min(+i.max, v)); if (f === "absent_min" || f === "setback") return; }
     }));
     r.querySelectorAll("[data-rm-time]").forEach((i) => i.addEventListener("change", () => { const [k, f] = split(i.dataset.rmTime), x = room(k); if (x && i.value) x[f] = i.value; }));
-    r.querySelectorAll("[data-rm-unheated]").forEach((i) => i.addEventListener("change", () => {  // 0.53.0: measured only
+    r.querySelectorAll("[data-rm-unheated]").forEach((i) => i.addEventListener("change", () => {  // measured only
       const x = room(i.dataset.rmUnheated);
       if (!x) return;
       if (i.checked) { x.heated = false; x.trvs = []; x.head_sensors = {}; x.demand = false; } else delete x.heated;
@@ -617,13 +617,13 @@ class HcWizardPanel extends HTMLElement {
     this._render();
     try {
       const ents = { ...s.entities };
-      // 0.43.0: the rooms (the backend writes the legacy keys next to them)
+      // the rooms (the backend writes the legacy keys next to them)
       const rooms = this._trvOk() && Array.isArray(s.roomList)
         ? { rooms: s.multi ? s.roomList : [], leading_room: s.multi ? s.leading || null : null, home_name: s.home_name || "" } : {};
       const res = await this._hass.callWS({ type: "hc_thermostat/wizard/apply", entry_id: s.entry_id, name: s.name,
         heat_source: s.heat_source, system: s.system, control: s.control, entities: ents, settings: s.settings, ...rooms,
         ...(s.entry_id ? {} : { start_active: !!s.start_active && !s.from_drawing }),
-        ...(!s.entry_id && s.house_link ? { house_link: s.house_link, from_drawing: true } : {}) });  // 0.110.0 (M6c)
+        ...(!s.entry_id && s.house_link ? { house_link: s.house_link, from_drawing: true } : {}) });  // M6c
       this._done = res;
     } catch (e) {
       if (e?.code === "name_taken") { this._step = 3; this._error = null; this._saving = false; this._render(); return; }
@@ -726,7 +726,7 @@ class HcWizardPanel extends HTMLElement {
       .status { color: var(--secondary-text-color); } .fdesc { min-width:0; } .fbtn { display:flex; justify-content:flex-end; gap:10px; flex-wrap:wrap; }
       @media (max-width: 520px) { td.k { width:auto; } .sum > div > span:first-child { min-width:0; width:100%; } }
       @media (prefers-reduced-motion: reduce) { * { transition:none !important; } }${HOME ? HOME.HOME_CSS : ""}${SV ? SV.VIEW_CSS : ""}`;
-    // 0.106.0: inside the HC panel (a tab) the panel's own bar is the header
+    // inside the HC panel (a tab) the panel's own bar is the header
     const head = this.hasAttribute("embedded") ? "" : `<div class="bar"><ha-menu-button></ha-menu-button><span>${t.title}</span></div>`;
     let body = "";
     if (this._error && !this._start) body = `<p class="err">${esc(this._error)}</p>`;
@@ -751,7 +751,7 @@ class HcWizardPanel extends HTMLElement {
     this._bindHome();
   }
 
-  // ---------- 0.91.0: one place – home, an instance's tasks, and the settings flow run inside the panel ----------
+  // ---------- one place – home, an instance's tasks, and the settings flow run inside the panel ----------
   get _hu() { return this._lang.startsWith("hu"); }
   _renderHome() {
     const t = this._t, h = t.hm, st = this._start, L = this._hu ? "hu" : "en";
@@ -765,7 +765,7 @@ class HcWizardPanel extends HTMLElement {
         <ha-icon icon="${SOURCE_ICON[e.heat_source] || (e.role === "buffer" ? "mdi:storage-tank-outline" : e.role === "circuit" ? "mdi:valve" : e.role === "hp_coord" ? "mdi:heat-pump-outline" : "mdi:thermostat")}"></ha-icon>
         <b>${esc(e.title)}</b><small>${esc(sub)}</small><span class="st">${esc(this._status[e.entry_id] || (e.mode === "active" ? h.live : "…"))}</span></button>`;
     };
-    // 0.94.0: one tile per home – the instances of one house (the info panel's house) open on the home's page
+    // one tile per home – the instances of one house (the info panel's house) open on the home's page
     const groups = new Map();
     for (const e of entries) { const k = e.house || e.entry_id; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(e); }
     const tiles = [...groups.entries()].map(([host, ms]) => (ms.length > 1 ? this._houseTile(host, ms) : tile(ms[0]))).join("");
@@ -785,7 +785,7 @@ class HcWizardPanel extends HTMLElement {
       <ha-icon icon="${SOURCE_ICON[e.heat_source] || (e.role === "buffer" ? "mdi:storage-tank-outline" : e.role === "circuit" ? "mdi:valve" : e.role === "hp_coord" ? "mdi:heat-pump-outline" : "mdi:thermostat")}"></ha-icon>
       <b>${esc(e.title)}</b><small>${esc(sub)}</small><span class="st">${esc(this._status[e.entry_id] || (e.mode === "active" ? h.live : "…"))}</span></button>`;
   }
-  // ---------- 0.94.0: the home – one tile, one page (rooms, heat sources, the whole home's targets, the system) ----------
+  // ---------- the home – one tile, one page (rooms, heat sources, the whole home's targets, the system) ----------
   _members(host) {
     const all = this._start?.entries || [];
     const ms = all.filter((e) => (e.house || e.entry_id) === host);
@@ -909,7 +909,7 @@ class HcWizardPanel extends HTMLElement {
     this._ht.err = bad.length > 0;
     this._render();
   }
-  // 0.110.0 (M6c): a new instance drawn on the System tab – the wizard (or the buffer system setup for a zone), filled
+  // M6c: a new instance drawn on the System tab – the wizard (or the buffer system setup for a zone), filled
   // from the drawing (core/system_draft.py). Nothing is saved until the wizard's own save.
   async openDraft(d) {
     for (let i = 0; i < 50 && !this._start; i++) await new Promise((r) => setTimeout(r, 200));
@@ -1078,7 +1078,7 @@ class HcWizardPanel extends HTMLElement {
       this._openInst(b.dataset.inst);
     }));
     r.querySelectorAll("[data-house]").forEach((b) => b.addEventListener("click", () => this._openHouse(b.dataset.house)));
-    r.getElementById("home-new")?.addEventListener("click", () => this._openHome({}));  // 0.95.0
+    r.getElementById("home-new")?.addEventListener("click", () => this._openHome({}));
     r.querySelectorAll("[data-homeedit]").forEach((b) => b.addEventListener("click", () => this._openHome({ host: b.dataset.homeedit })));
     r.querySelectorAll("[data-plan]").forEach((b) => b.addEventListener("click", () => this._openHome({ id: b.dataset.plan })));
     const toHouse = () => { if (this._flow?.flow_id && this._flow.type === "form") this._flowDrop(this._flow.flow_id); this._flow = null; this._openHouse(this._house); };
@@ -1169,7 +1169,7 @@ class HcWizardPanel extends HTMLElement {
     const yes = t === T.hu ? ["igen", "nem"] : ["yes", "no"];
     const shown = (k, v) => (typeof v === "boolean" ? yes[v ? 0 : 1] : ((this._derived?.items || []).find((x) => x.key === k)?.options || [])
       .map((o) => (o[0] === v ? (t === T.hu ? o[1] : o[2]) : null)).find((x) => x) ?? v);
-    // 0.45.0: with its unit (s, min, °C, %, W …)
+    // with its unit (s, min, °C, %, W …)
     const unitOf = (k) => (this._derived?.items || []).find((x) => x.key === k)?.unit || "";
     const sets = Object.entries(s.settings).map(([k, v]) => {
       const u = typeof v === "boolean" || typeof v === "string" ? "" : unitOf(k);
@@ -1189,7 +1189,7 @@ class HcWizardPanel extends HTMLElement {
       <div class="nav"><a class="btn ghost" href="/config/integrations/integration/hc_thermostat">${t.open_integration}</a>
       <button class="btn" id="again">${t.hm.home}</button></div></div>`;
   }
-  // 0.83.0: the go-live checklist from the settings alone – what a new instance still lacks
+  // the go-live checklist from the settings alone – what a new instance still lacks
   _readiness() {
     const r = this._done?.readiness, t = this._t;
     if (!r || !this._done.created) return "";
@@ -1212,7 +1212,7 @@ class HcWizardPanel extends HTMLElement {
     return this._t.keys[k] || k;
   }
   _name(id) { return this._hass.states[id]?.attributes?.friendly_name || id; }
-  // 0.45.0: climates no picker offers: HC's own, and those another instance drives
+  // climates no picker offers: HC's own, and those another instance drives
   _excluded() {
     const st = this._start || {};
     return [...new Set([...(st.hc_climates || []), ...((st.taken_climates || {})[this._s.entry_id || ""] || [])])];
@@ -1231,7 +1231,7 @@ class HcWizardPanel extends HTMLElement {
     const TEMP = f("sensor", "temperature");
     const sc = [];
     if (!s.entry_id) sc.push({ name: "name", required: true, selector: { text: {} } });
-    // 0.38.0: a relay control may take its demand from a wired wall thermostat – then the room thermometer is optional
+    // a relay control may take its demand from a wired wall thermostat – then the room thermometer is optional
     const relay = ["tpi", "pid", "onoff"].includes(c);
     sc.push({ ...ent("indoor_entity", TEMP), required: !(relay && s.entities.demand_entity) });
     if (relay) sc.push(ent("demand_entity", [f("binary_sensor"), f("input_boolean"), f("switch")]));
@@ -1240,15 +1240,15 @@ class HcWizardPanel extends HTMLElement {
       sc.push({ ...ent("actuator_entity", [f("switch"), f("input_boolean")]), required: true });
       if (["onoff_boiler", "modulating_boiler", "pellet_boiler"].includes(s.heat_source))  // only a burner has a flame
         sc.push(ent("flame_entity", [f("binary_sensor", "heat"), f("binary_sensor", "running"), f("binary_sensor", "power"), f("binary_sensor")]));
-      if (s.heat_source !== "external_heat")  // 0.47.0: HC does not drive that heat source – no boiler power to watch
+      if (s.heat_source !== "external_heat")  // HC does not drive that heat source – no boiler power to watch
         sc.push(ent("boiler_power_entity", f("sensor", "power")));
       sc.push(ent("heat_energy_entity", [f("sensor", "gas"), f("sensor", "energy"), f("sensor", "volume")]));
       if (String(s.system || "").startsWith("floor"))
         sc.push({ ...ent("floor_entity", TEMP), required: this._floorNeeded() });
-    } else if (c === "trv") {  // 0.81.0: no relay, no boiler – a heat meter (the flat's sum) may still be given
+    } else if (c === "trv") {  // no relay, no boiler – a heat meter (the flat's sum) may still be given
       sc.push(ent("heat_energy_entity", [f("sensor", "energy")]));
     } else if (c === "external" || c === "ac") {
-      // 0.45.0: not an HC thermostat, nor a climate another instance drives
+      // not an HC thermostat, nor a climate another instance drives
       sc.push({ name: "external_climate", required: true, selector: { entity: { filter: [f("climate")], exclude_entities: this._excluded() } } });
       if (c === "ac") sc.push(ent("assist_climate", f("climate")));
     } else if (c === "curve") {
@@ -1256,7 +1256,7 @@ class HcWizardPanel extends HTMLElement {
         ent("heat_enable_entity", [f("switch"), f("input_boolean")]), ent("heat_energy_entity", [f("sensor", "gas"), f("sensor", "energy"), f("sensor", "volume")]));
       if (String(s.system || "").startsWith("floor")) sc.push(ent("floor_entity", TEMP));
     }
-    // 0.31–0.32: the storage heater's discharge fan, controlled power, fan coil, district heating return
+    // the storage heater's discharge fan, controlled power, fan coil, district heating return
     if (c === "storage") sc.push(ent("discharge_entity", [f("switch"), f("input_boolean"), f("fan")]));
     if (["electric_heater", "electric_boiler", "storage_heater"].includes(s.heat_source) && c !== "external")
       sc.push(ent("power_available_entity", [f("binary_sensor"), f("switch"), f("input_boolean")]));
@@ -1290,9 +1290,9 @@ class HcWizardPanel extends HTMLElement {
     r.querySelectorAll("[data-system]").forEach((b) => b.addEventListener("click", () => {
       s.system = b.dataset.system;
       const ctl = ((s.system === "fan_coil" ? this._start.controls_fan_coil : this._start.controls)?.[s.heat_source] || [])
-        .filter((k) => k !== "trv" || !String(s.system).startsWith("floor"));  // 0.81.0: no TRV heads on a floor
+        .filter((k) => k !== "trv" || !String(s.system).startsWith("floor"));  // no TRV heads on a floor
       if (!ctl.includes(s.control)) s.control = ctl[0];
-      if (s.system === "radiator_trv" && ctl.includes("trv")) s.control = "trv";  // 0.81.0: a flat with TRV heads
+      if (s.system === "radiator_trv" && ctl.includes("trv")) s.control = "trv";  // a flat with TRV heads
       this._render();
     }));
     r.querySelectorAll("[data-control]").forEach((b) => b.addEventListener("click", () => { s.control = b.dataset.control; this._render(); }));
@@ -1302,7 +1302,7 @@ class HcWizardPanel extends HTMLElement {
       const v = i.type === "time" ? `${i.value}:00` : parseFloat(i.value);
       if (i.type === "time" || Number.isFinite(v)) s.settings[i.dataset.set] = v;
     }));
-    this._bindRooms();  // 0.43.0
+    this._bindRooms();
     const host = r.getElementById("form");
     if (host) {
       const f = document.createElement("ha-form");

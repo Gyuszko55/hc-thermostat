@@ -7,26 +7,26 @@ relay (the pump runs first), and in a long burn the boiler pauses the flame for 
 when the flow is hot enough.
 
 Electric heat (kind "electric": an electric heater or boiler, a heat pump on a relay) has no flame and often its
-own thermostat: drawing nothing with the relay on is normal there, so only the flame-free checks apply (0.23.0).
+own thermostat: drawing nothing with the relay on is normal there, so only the flame-free checks apply.
 
 States, the first that applies:
 - no_data: the power (or flame) reading is missing for `health_no_data_min` minutes;
-- uncommanded_burn (0.23.0): burning with the relay off – a stuck relay or a hand switch; a combi boiler also
+- uncommanded_burn: burning with the relay off – a stuck relay or a hand switch; a combi boiler also
   burns for hot water, so only `health_uncommanded_min` minutes within an hour count (electric:
   `health_uncommanded_electric_min`);
-- overheating (0.23.0): the room `health_overheat_margin` above the target and still rising, while heating
+- overheating: the room `health_overheat_margin` above the target and still rising, while heating
   `health_overheat_min` of the last 30 minutes;
 - no_response: the relay is on, but almost no power for `health_no_response_min` minutes (not for electric);
 - no_flame: the relay is on and the pump runs, but no flame for `health_no_ignition_min` minutes since the
   start, or for `health_flame_lost_min` minutes after it burned (not for electric);
 - heating_fault: the supervisor's heating fault (long heating while the house still cools);
-- flow_too_hot / no_circulation / poor_circulation (0.111.0): from the flow and return pipe temperatures
+- flow_too_hot / no_circulation / poor_circulation: from the flow and return pipe temperatures
   (core/circulation.py; flow_too_hot after overheating, the other two after no_flame) – warnings only;
 - short_cycling: more than `health_max_starts_per_hour` burner starts in the last hour;
-- learning (0.45.0): a burner judged by its power draw whose levels nobody gave yet (no `power_idle_w` /
+- learning: a burner judged by its power draw whose levels nobody gave yet (no `power_idle_w` /
   `power_burn_w` in the options, none measured by the setup wizard) – the defaults are one boiler's and
   would raise no_response / no_flame on another, so those two are not judged; not a problem;
-- unwatched (0.62.0): neither a power reading nor a flame sensor is set (a zone whose relay drives a valve or another
+- unwatched: neither a power reading nor a flame sensor is set (a zone whose relay drives a valve or another
   controller's input, a heat pump known only by its relay): nothing to judge the source by – not a problem, and no
   no_data either (that is for a reading set but lost);
 - ok.
@@ -55,7 +55,7 @@ def health_kind(source: str | None) -> str:
     if source == "pellet_boiler":
         return "pellet"  # slow ignition and burn-out after the stop: judged by the power draw, the long limit
     if source == "heat_pump":
-        return "heat_pump"  # no flame, and it may run for hot water by itself (0.26.0)
+        return "heat_pump"  # no flame, and it may run for hot water by itself
     return "electric" if source and source not in FLAME_SOURCES else "flame"
 
 
@@ -63,7 +63,7 @@ class BoilerHealth:
     def __init__(self, cfg, kind: str = "flame", levels_known: bool = True) -> None:
         self.cfg = cfg
         self.kind = kind
-        self.levels_known = levels_known  # 0.45.0: the power levels are this boiler's (set or measured)
+        self.levels_known = levels_known  # the power levels are this boiler's (set or measured)
         self.state = "ok"
         self.since: datetime | None = None
         self.starts: deque[datetime] = deque()
@@ -79,14 +79,14 @@ class BoilerHealth:
         # the last hour: (time, seconds since the previous update, burning, relay off, room temperature)
         self._samples: deque[tuple[datetime, float, bool, bool, float | None]] = deque()
         self._last_t: datetime | None = None
-        self.circulation = CirculationWatch(cfg)  # 0.111.0
+        self.circulation = CirculationWatch(cfg)
 
     def update(self, now: datetime, relay_on: bool | None, power: float | None, flame: bool | None,
                heating_fault: bool, indoor: float | None = None, target: float | None = None, busy: bool = False,
                watched: bool = True, flow: float | None = None, ret: float | None = None, pipes: bool = False,
                dhw: bool = False) -> str:
         """busy: a heat pump defrosts or makes hot water – its own work, not a run without command.
-        watched (0.62.0): a power reading or a flame sensor is set; without either there is no no_data."""
+        watched: a power reading or a flame sensor is set; without either there is no no_data."""
         cfg = self.cfg
         electric = self.kind in ("electric", "heat_pump", "pellet")
         # what the boiler does now: burn / pump / idle, from the power draw if there is one
@@ -104,7 +104,7 @@ class BoilerHealth:
         else:
             self._missing_since = None
         burning = mode == "burn"
-        # 0.111.0: circulation from the pipe temperatures (pipes: both are set) – a burner's flame only
+        # circulation from the pipe temperatures (pipes: both are set) – a burner's flame only
         circ = self.circulation.update(now, relay_on, burning and not busy, flow, ret,
                                        watched=pipes and self.kind in ("flame", "pellet"), dhw=dhw or busy)
         if relay_on and self._relay_on_at is None:
@@ -144,7 +144,7 @@ class BoilerHealth:
             overheating = burn_min >= cfg.health_overheat_min and bool(temps) and indoor - min(temps) >= 0.2
 
         minutes = lambda since: (now - since).total_seconds() / 60 if since else 0.0  # noqa: E731
-        # 0.45.0: levels nobody gave: a power-judged burner is not judged by them (no false no_response / no_flame)
+        # levels nobody gave: a power-judged burner is not judged by them (no false no_response / no_flame)
         judged = self.levels_known or power is None
         if self._missing_since and minutes(self._missing_since) >= cfg.health_no_data_min:
             state = "no_data"

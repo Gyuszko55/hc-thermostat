@@ -1,10 +1,10 @@
-// hc-floorplan.js — 0.97.0: the home's floor plan (HC setup → the home → 4. Floor plan) drawn as a plan from above
+// hc-floorplan.js — the home's floor plan (HC setup → the home → 4. Floor plan) drawn as a plan from above
 // and as a dollhouse (isometric, back walls full height, front walls cut low), coloured by each room's temperature.
 // One room model in metres: rooms [{ key, name, state: "heated"|"unheated", h (ceiling, m), rects: [[x, y, w, d]],
 // floor: { id, name, level } | null, temp (°C | null), wired (has a thermometer) }]. Pure functions, no DOM: the HC info
 // panel and the setup panel put the returned SVG into their own pages (FP_CSS has the styles).
 
-const { esc } = await import(new URL(`./hc-common.js${new URL(import.meta.url).search}`, import.meta.url).href);  // 0.106.0: shared (hc-common.js)
+const { esc } = await import(new URL(`./hc-common.js${new URL(import.meta.url).search}`, import.meta.url).href);  // shared (hc-common.js)
 const isNum = (v) => typeof v === "number" && Number.isFinite(v);
 const fmt = (v, lang, d = 1) => (isNum(v) ? v.toFixed(d).replace(".", lang === "hu" ? "," : ".") : "–");
 
@@ -59,7 +59,7 @@ export function renderPlan(rooms, opts = {}) {
   const S = 56, pad = 28, gap = 46;
   floors.forEach((f, fi) => {
     const keys = new Set(f.rooms.map((r) => r.key));
-    // 0.102.0: the heat sources on this floor (one with no room – an outdoor unit – goes with the lowest floor)
+    // the heat sources on this floor (one with no room – an outdoor unit – goes with the lowest floor)
     const items = (opts.items || []).filter((m) => (m.room ? keys.has(m.room) : fi === 0));
     let mx = 0, my = 0, nx = 0, ny = 0;
     for (const r of f.rooms) for (const q of r.rects) { mx = Math.max(mx, q[0] + q[2]); my = Math.max(my, q[1] + q[3]); }
@@ -76,7 +76,7 @@ export function renderPlan(rooms, opts = {}) {
         + `<text x="${cx}" y="${cy + (small ? 11 : 15)}" class="fp-t${dark ? " dk" : ""}${small ? " sm" : ""}">${esc(label(r, lang))}</text>`;
       parts.push(`<g class="fp-hit" data-key="room:${esc(r.key)}" role="button" tabindex="0"><title>${esc(r.name)}: ${esc(label(r, lang))}</title>${g}${txt}</g>`);
     }
-    // 0.101.0: the doors and windows of this floor's rooms
+    // the doors and windows of this floor's rooms
     for (const op of opts.openings || []) if (keys.has(op.room)) parts.push(openingSvg(op, X, Y, S, opts.wall || 0));
     for (const m of items) parts.push(itemSvg(m, X(m.x), Y(m.y), 11));
     const w = (mx - nx) * S + pad * 2, h = (my - ny) * S + pad * 2 + top;
@@ -138,7 +138,7 @@ export function renderIso(rooms, opts = {}) {
       const pts = (arr) => arr.map((p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" ");
       const on = sel && sel === r.key;
       let g = "";
-      // 0.101.0: a door or a window on this wall (either room's side of it), clipped to the wall's drawn height
+      // a door or a window on this wall (either room's side of it), clipped to the wall's drawn height
       const holes = (w, top) => {
         let out = "";
         const hz = w.a[1] === w.b[1], c = hz ? w.a[1] : w.a[0], lo = Math.min(hz ? w.a[0] : w.a[1], hz ? w.b[0] : w.b[1]), hi = Math.max(hz ? w.a[0] : w.a[1], hz ? w.b[0] : w.b[1]);
@@ -242,7 +242,7 @@ export function snapEdge(v, list, ax, side, gap, within = 0.25) {
 }
 
 
-// ───────────── 0.101.0: doors and windows ─────────────
+// ───────────── doors and windows ─────────────
 // An opening: { kind: "door"|"window", room, to (the room on the other side | null: outside), ori: "h" (a wall along x,
 // at y) | "v" (along y, at x), x, y (its middle, on the room's own wall), dir (+1: the room lies on the + side of the
 // wall – the wall is its top / left edge; -1: bottom / right), w (width), h (height), sill (a window's, from the
@@ -345,7 +345,7 @@ export const FP_CSS = `
 .fpramp { display:inline-block; width:140px; height:9px; border-radius:5px; vertical-align:middle; background:linear-gradient(90deg, rgb(61,127,192), rgb(127,178,217) 30%, rgb(232,226,210) 50%, rgb(231,154,108) 75%, rgb(201,71,47)); }
 `;
 
-// ───────────── 0.98.0: the home's own picture ─────────────
+// ───────────── the home's own picture ─────────────
 // The plan's box (0,0)–(W,D) is tied to the picture by its four corners (back-left, back-right, front-right,
 // front-left, in picture pixels); a homography then puts any plan point (metres) on the picture.
 export function planBox(rooms) {
@@ -427,7 +427,7 @@ export const PIC_CSS = `
 .pic-hdl text { fill:#fff; font-weight:700; paint-order:stroke; stroke:#000; stroke-width:4px; }
 `;
 
-// ───────────── 0.99.0: the drawing the AI Task gets with the picture request ─────────────
+// ───────────── the drawing the AI Task gets with the picture request ─────────────
 // The dollhouse of one floor with walls cut at 1.1 m, no labels, neutral colours (its own <style>, so it can be drawn
 // into a PNG), and where the plan box's four floor corners fall on it (0–1, the picture's corner order) – the AI keeps
 // the framing, so these are the new picture's first corners.

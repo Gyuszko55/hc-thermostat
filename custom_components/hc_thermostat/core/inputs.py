@@ -1,4 +1,4 @@
-"""0.78.0: turning raw sensor states into the supervisor's readings – without Home Assistant.
+"""turning raw sensor states into the supervisor's readings – without Home Assistant.
 
 Both bodies of HC use this: the Home Assistant integration (whose `hass.states` already fits `StateView`, since a
 Home Assistant `State` has `entity_id`, `state`, `attributes` and `last_reported`) and the standalone service, which
@@ -32,7 +32,7 @@ class Sample:
     state: str
     last_reported: datetime
     attributes: Mapping[str, Any] = field(default_factory=dict)
-    # 0.78.1: when the device itself last sent a message (Zigbee2MQTT's `last_seen`), if known. Better than
+    # when the device itself last sent a message (Zigbee2MQTT's `last_seen`), if known. Better than
     # `last_reported`, which a restart's restore or a bridge's re-sending of cached states also moves.
     seen: datetime | None = None
 
@@ -101,7 +101,7 @@ def value_c(sample: SampleLike | None) -> float | None:
 
 
 def reported_at(sample: SampleLike) -> datetime:
-    """0.78.1: when the source really reported – the device's own `seen` time if known, else `last_reported`."""
+    """when the source really reported – the device's own `seen` time if known, else `last_reported`."""
     seen = getattr(sample, "seen", None)
     return seen if seen is not None else sample.last_reported
 
@@ -112,7 +112,7 @@ def reading(view: StateView, entity_id: str | None, now: datetime) -> Reading:
     value = value_c(sample)
     if value is None:
         return Reading()
-    return Reading(value, age_s(now, reported_at(sample)))  # 0.78.2 (M5): a report from the future is no fresh one
+    return Reading(value, age_s(now, reported_at(sample)))  # M5: a report from the future is no fresh one
 
 
 def switch_on(view: StateView, entity_id: str | None) -> bool | None:
@@ -129,7 +129,7 @@ def any_on(view: StateView, entity_ids: Iterable[str] | None) -> bool:
 
 
 def group_reading(view: StateView, entity_ids: Iterable[str], now: datetime, max_age_s: float) -> Reading | None:
-    """0.43.0: the mean of the group's fresh thermometers, aged as the freshest of them; None when none is fresh."""
+    """the mean of the group's fresh thermometers, aged as the freshest of them; None when none is fresh."""
     fresh = [(r.value, r.age_s) for e in entity_ids if (r := reading(view, e, now)).fresh(max_age_s) is not None]
     if not fresh:
         return None
@@ -138,11 +138,11 @@ def group_reading(view: StateView, entity_ids: Iterable[str], now: datetime, max
 
 # --- after a restart -----------------------------------------------------------------------------------------------
 class RestartConfirm:
-    """0.77.3: after a restart a sleeping thermometer's value is often the one restored from before the restart,
+    """after a restart a sleeping thermometer's value is often the one restored from before the restart,
     stamped with the start time – it looks fresh but is old. The room reading counts as confirmed once one of its
     thermometers really reported after the start, or once the wait is over.
 
-    0.78.1: "really reported" – with the device's own `seen` time, a message after the start; without it, a report
+    "really reported" – with the device's own `seen` time, a message after the start; without it, a report
     after the value first seen *and* at least `settle_s` after the start. The first minutes bring only writes that
     look like reports: the restore itself (written twice by some integrations, ms apart) and a bridge re-sending its
     cached states when Home Assistant comes back (Zigbee2MQTT ~1.5 minutes after the start)."""

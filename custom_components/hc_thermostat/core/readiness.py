@@ -1,4 +1,4 @@
-"""0.83.0: the go-live checklist – what an instance still lacks before it may switch the heating.
+"""the go-live checklist – what an instance still lacks before it may switch the heating.
 
 Three levels: "block" (going live is refused until it is solved), "warn" (going live is allowed, but worth fixing) and
 "ok" / "info" (for the record). The facts are gathered by `readiness.py` (Home Assistant's states, the instance's
@@ -47,7 +47,7 @@ class Facts:
     guard_fits: bool = False  # a relay the local guard could take (a suggestion when there is none)
     targets: dict[str, float] | None = None
     night: tuple[str, str] | None = None
-    settings: dict | None = None  # 0.85.0: the regulation settings with the system's recommended values (risks)
+    settings: dict | None = None  # the regulation settings with the system's recommended values (risks)
 
 
 @dataclass
@@ -79,7 +79,7 @@ def evaluate(f: Facts) -> list[Item]:
             add("entity_gone", BLOCK if core else WARN, key=e.key, entity=e.entity_id)
         elif not e.available:
             add("entity_unavailable", BLOCK if core else WARN, key=e.key, entity=e.entity_id)
-        elif e.kind == "core" and e.problem == "lost":  # 0.92.0 (audit HC-036): a lost core sensor blocks
+        elif e.kind == "core" and e.problem == "lost":  # audit HC-036: a lost core sensor blocks
             add("entity_unavailable", BLOCK, key=e.key, entity=e.entity_id)
         elif e.kind in ("core", "input") and (e.problem in ("lost", "stale") or (e.age_s is not None and e.age_s > STALE_S)):
             add("entity_stale", WARN, key=e.key, entity=e.entity_id, age=_fmt_age(e.age_s))
@@ -143,7 +143,7 @@ HP_MIN_ON_S, HP_MIN_OFF_S = 1200.0, 600.0  # the heat pump's defaults (core/mode
 
 
 def setting_risks(st: dict | None) -> list[Item]:
-    """0.85.0: settings far from what HC recommends for this heat source and system – warnings, never blockers
+    """settings far from what HC recommends for this heat source and system – warnings, never blockers
     (there may be a reason). The recommended values are HC's own defaults (core/matrix.py default_timing, HcConfig)."""
     if not st:
         return []
@@ -160,7 +160,7 @@ def setting_risks(st: dict | None) -> list[Item]:
     if st.get("pwm"):
         cyc, mon = st.get("cycle_s"), st.get("min_on_s")
         if cyc is not None and mon is not None and float(mon) > float(cyc):
-            # 0.92.0 (audit HC-064): the minimum run is longer than the cycle
+            # audit HC-064: the minimum run is longer than the cycle
             out.append(Item("cycle_min_on", BLOCK, {"value": int(mon), "rec": int(float(cyc))}))
         low("min_off_s", st.get("min_off_s"), rec.get("min_off_s"))
         low("min_on_s", st.get("min_on_s"), rec.get("min_on_s"))

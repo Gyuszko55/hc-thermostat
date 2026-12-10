@@ -6,11 +6,11 @@ a zone asks for heat when its hvac_action is "heating"; a TRV zone's valve count
 zone's after the configured opening time of a thermoelectric actuator – unless the zone names a valve
 feedback entity (end switch or position): then that entity says whether the valve is open.
 
-Modulating boiler (0.27.0): with a flow setpoint entity (number / input_number) the highest flow request of
+Modulating boiler: with a flow setpoint entity (number / input_number) the highest flow request of
 the zones is written there while the boiler runs; when it stops, the entity's lowest value (the boiler relay
 or OpenTherm heating-enable switch does the actual stop).
 
-Weekly pump exercise (0.39.0): with a pump entity the pump runs alone once a week when it stood still for days; when
+Weekly pump exercise: with a pump entity the pump runs alone once a week when it stood still for days; when
 the pump last ran is kept over restarts (a store of its own), and no exercise starts in the first minutes after one.
 """
 
@@ -26,7 +26,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
 
-from .calls import call_service  # 0.93.1: a time limit on every output write
+from .calls import call_service  # a time limit on every output write
 from .const import CONF_BOILER, CONF_FLOW, CONF_MODE, CONF_PUMP, CONF_ZONES, DOMAIN, MODE_ACTIVE, MODE_SHADOW
 from .core.output_guard import snap_number
 from .core.central import CentralBoiler, CentralConfig, CentralDecision, ZoneState, feedback_open
@@ -91,7 +91,7 @@ def read_zones(hass, zone_ids: list[str], valve_on: dict[str, datetime], now: da
             fault=bool(attrs.get("fault")),
             valve_off_since=valve_off.get(entity_id),
             trv=trv,
-            flow_request=float(request) if _finite(request) else None,  # 0.92.1 (audit HC-187): NaN / inf: no request
+            flow_request=float(request) if _finite(request) else None,  # audit HC-187: NaN / inf: no request
             exercise_since=exercise_since,
             flow_limit=float(limit) if _finite(limit) else None,
         ))
@@ -112,19 +112,19 @@ class CentralCoordinator(DataUpdateCoordinator[CentralDecision]):
         self.keep_alive = KeepAlive(self.central.cfg.central_keep_alive_s)
         self.zones: list[ZoneState] = []
         self._last_flow: float | None = None
-        self.central.has_pump = bool(data.get(CONF_PUMP))  # only a pump entity can be exercised (0.39.0)
+        self.central.has_pump = bool(data.get(CONF_PUMP))  # only a pump entity can be exercised
         self._store = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}")
         self._started = dt_util.utcnow()
         self._last_save = self._started
         self._saved_run: datetime | None = None
-        self.failsafe = StepFailsafe(hass, entry)  # 0.78.2: security review H2
+        self.failsafe = StepFailsafe(hass, entry)  # security review H2
 
     async def async_load(self) -> None:
         """When the pump last ran (pump exercise, 0.39.0)."""
         data = await self._store.async_load() or {}
         self.central.exercise.restore(data.get("pump_exercise") or {})
         self._saved_run = self.central.exercise.last_run
-        # 0.92.1 (audit HC-117): the boiler's last switch comes back – its minimum on / off holds over a restart (the
+        # audit HC-117: the boiler's last switch comes back – its minimum on / off holds over a restart (the
         # clock check in the boiler's step rebases a time from the future)
         boiler = data.get("boiler") or {}
         try:
@@ -146,7 +146,7 @@ class CentralCoordinator(DataUpdateCoordinator[CentralDecision]):
         self._saved_switch = (getattr(self.central, "output", None), lc)
 
     def plain_summary(self, language: str | None = None) -> dict | None:
-        """0.87.0: "why heating / why not" in a few plain lines (core/summary_roles.py)."""
+        """"why heating / why not" in a few plain lines (core/summary_roles.py)."""
         from .plain import role_plain
         return role_plain(self, "central", language)
 
@@ -167,7 +167,7 @@ class CentralCoordinator(DataUpdateCoordinator[CentralDecision]):
         try:
             decision = self.central.step(now, self.zones, uptime_s=uptime, pump_on=self._pump_on())
         except Exception:
-            # 0.78.2: a step that fails again and again must not leave the boiler on – from the FAILSAFE_AFTER-th
+            # a step that fails again and again must not leave the boiler on – from the FAILSAFE_AFTER-th
             # failure in a row the boiler is switched off and the flow setpoint goes to its lowest; the pump keeps
             # its last state (an overrun that was running carries the heat away)
             if not self.failsafe.failed():
@@ -179,9 +179,9 @@ class CentralCoordinator(DataUpdateCoordinator[CentralDecision]):
             self.failsafe.ok()
         stop, by = stop_held(self.hass, now)
         if stop:
-            # 0.78.2 (security review M3): the house's life-safety stop – the boiler off, the flow setpoint to its
+            # security review M3: the house's life-safety stop – the boiler off, the flow setpoint to its
             # lowest, also in shadow; the pump keeps the central's decision (an overrun carries the heat away)
-            # 0.92.1 (audit HC-127): the boiler's own state goes off too – after the acknowledgement it starts again
+            # audit HC-127: the boiler's own state goes off too – after the acknowledgement it starts again
             # only on a fresh demand and after its minimum off time, never on the minimum run of the burn before
             if getattr(self.central, "output", False):
                 self.central.output, self.central.last_change = False, now
@@ -192,7 +192,7 @@ class CentralCoordinator(DataUpdateCoordinator[CentralDecision]):
             await self._switch(decision.output, now)
             await self._switch_pump(decision.pump)
             await self._write_flow(decision.flow_setpoint)
-        sync_stop_unconfirmed(self.hass, self.config_entry, stop, self.conf.get(CONF_BOILER), self)  # 0.92.1
+        sync_stop_unconfirmed(self.hass, self.config_entry, stop, self.conf.get(CONF_BOILER), self)
         sync_source_problem(self.hass, self.config_entry, self.conf.get(CONF_BOILER), self._switch_error, self)
         last_run = self.central.exercise.last_run
         # the pump stopped (after the boiler or an exercise): save at once; while it runs every 10 minutes is enough
@@ -200,7 +200,7 @@ class CentralCoordinator(DataUpdateCoordinator[CentralDecision]):
             != getattr(self, "_saved_switch", None)
         if switched or (last_run != self._saved_run and (not decision.pump or now - self._last_save >= _SAVE_EVERY)):
             self._last_save = now
-            await self.async_save()  # 0.92.1: also at every boiler switch (HC-117)
+            await self.async_save()  # also at every boiler switch (HC-117)
         return decision
 
     async def _write_flow(self, value: float | None) -> None:
@@ -211,10 +211,10 @@ class CentralCoordinator(DataUpdateCoordinator[CentralDecision]):
             return
         if value is None:
             value = float(state.attributes.get("min", 0) or 0)
-        else:  # 0.45.0: a flow setpoint number in °F gets °F
+        else:  # a flow setpoint number in °F gets °F
             value = from_c(value, state.attributes.get("unit_of_measurement"))
-        value = snap_number(state.attributes, value)  # 0.93.1 (review): on the entity's step, as it will show it
-        # 0.92.0 (audit HC-024): compared with what the entity shows now, not only with HC's last write – a setpoint
+        value = snap_number(state.attributes, value)  # review: on the entity's step, as it will show it
+        # audit HC-024: compared with what the entity shows now, not only with HC's last write – a setpoint
         # changed by hand or by the boiler is written back (tenths are still not chased)
         try:
             shown = float(state.state)
@@ -228,7 +228,7 @@ class CentralCoordinator(DataUpdateCoordinator[CentralDecision]):
             self._last_flow = value
             self.flow_error = None
         except Exception as err:  # A failed call must not stop the next decision.
-            if getattr(self, "flow_error", None) is None:  # 0.92.0 (audit HC-025): once per failure streak
+            if getattr(self, "flow_error", None) is None:  # audit HC-025: once per failure streak
                 _LOGGER.exception("Could not write the flow setpoint")
             self.flow_error = str(err)
 
@@ -248,7 +248,7 @@ class CentralCoordinator(DataUpdateCoordinator[CentralDecision]):
         boiler = self.conf.get(CONF_BOILER)
         state = self.hass.states.get(boiler) if boiler else None
         if boiler and state is None:
-            # 0.78.2 (security review): a boiler entity that is gone is said once (it was silent), not skipped quietly
+            # security review: a boiler entity that is gone is said once (it was silent), not skipped quietly
             if not getattr(self, "_missing_said", False):
                 self._missing_said = True
                 _LOGGER.error("%s: the boiler's entity %s does not exist – HC cannot switch it", self.config_entry.title, boiler)
@@ -256,7 +256,7 @@ class CentralCoordinator(DataUpdateCoordinator[CentralDecision]):
             return
         self._missing_said = False
         if state is None or state.state not in ("on", "off"):
-            # 0.92.1 (audit HC-172): an unavailable boiler cannot be switched – counted for its Repairs entry
+            # audit HC-172: an unavailable boiler cannot be switched – counted for its Repairs entry
             self._switch_error = f"{boiler} is {state.state}" if state is not None else None
             return
         self._switch_error = None
@@ -267,6 +267,6 @@ class CentralCoordinator(DataUpdateCoordinator[CentralDecision]):
                 if on:
                     self.keep_alive.sent(now)
             except Exception as err:  # A failed call must not stop the next decision.
-                if getattr(self, "_src_streak", 0) == 0:  # 0.92.1: once per failure streak
+                if getattr(self, "_src_streak", 0) == 0:  # once per failure streak
                     _LOGGER.exception("Could not switch the boiler")
                 self._switch_error = str(err) or type(err).__name__

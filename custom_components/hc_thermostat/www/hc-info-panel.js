@@ -1,8 +1,8 @@
-// HC info – everything one HC Thermostat instance knows, drawn as its heating system (0.34.0). Read only.
+// HC info – everything one HC Thermostat instance knows, drawn as its heating system. Read only.
 // Left: the system as a line drawing (heat source by type, the HC controller, flow / return pipes, emitters, sensors),
 // every part with its own data. Right: decision, presets and targets, inputs, outputs, inner values, health, every
 // setting, the log. Data: websocket hc_thermostat/info_list and hc_thermostat/info (refreshed every 5 s).
-// 0.44.0: a standalone / zone instance is drawn as its house (hc-house-view.js: the rooms of its `rooms` list in their
+// a standalone / zone instance is drawn as its house (hc-house-view.js: the rooms of its `rooms` list in their
 // order, the heat source in the plant room, pipes, TRV heads, windows, outdoor, sun, today's gas / energy); a click on a
 // part scrolls to its data card (rooms and TRV heads: the room's own card). Central / buffer roles keep the line drawing.
 
@@ -11,8 +11,8 @@ const HOUSE = import(new URL(`./hc-house-view.js${new URL(import.meta.url).searc
   console.warn("HC info: house view not loaded", e); return null;
 });
 
-// 0.60.0: the overview, the hydraulic diagram and the heating curve
-// 0.97.0: the floor plan and the dollhouse (hc-floorplan.js, with this file's own ?v=)
+// the overview, the hydraulic diagram and the heating curve
+// the floor plan and the dollhouse (hc-floorplan.js, with this file's own ?v=)
 let FP = null;
 const FPP = import(new URL(`./hc-floorplan.js${new URL(import.meta.url).search}`, import.meta.url).href).then((m) => { FP = m; return m; }).catch((e) => {
   console.warn("HC info: floor plan not loaded", e); return null;
@@ -22,7 +22,7 @@ const OVP = import(new URL(`./hc-overview.js${new URL(import.meta.url).search}`,
   console.warn("HC info: overview not loaded", e); return null;
 });
 
-const { esc } = await import(new URL(`./hc-common.js${new URL(import.meta.url).search}`, import.meta.url).href);  // 0.106.0: shared (hc-common.js)
+const { esc } = await import(new URL(`./hc-common.js${new URL(import.meta.url).search}`, import.meta.url).href);  // shared (hc-common.js)
 // a signed number ("+0.5", "-1"); a missing value is "–" (never "+null")
 const sgn = (v) => (v == null || v === "" || Number.isNaN(Number(v)) ? "–" : `${Number(v) >= 0 ? "+" : ""}${v}`);
 
@@ -89,25 +89,25 @@ const REASON = {
     no_demand: "Nincs igény", waiting_valves: "Szelepekre vár", heating: "Fűt", min_on: "Minimális futás",
     min_off: "Minimális szünet", valves_closed: "Szelepek zárva", charging: "Tölt", full: "Tele", ready: "Elég meleg",
     waiting_demand: "Igényre vár", no_sensor: "Nincs hőmérő",
-    // 0.54.0: the hold of a mixing circuit's target, the tank's trend
+    // the hold of a mixing circuit's target, the tank's trend
     start: "Első cél", changed: "Új cél kiadva", ramp: "Emelés lépésben", urgent: "Sürgős módosítás", limit: "Határra igazítva",
     charge_start: "Új töltés: azonnal a teljes cél", compressor_stopped: "Kompresszor leállt a cél alatt: teljes cél",
     deadband: "Kis eltérés: marad", confirming: "Tartósságra vár", min_interval: "Két módosítás közti idő", no_input: "Nincs bemenet: marad",
     emptying: "Merül", steady: "Állandó",
-    // 0.55.0: heat pump coordination
+    // heat pump coordination
     fail_safe_on: "ON: nincs kinti mérés (biztonsági)", no_outdoor: "Nincs kinti mérés: változatlan", no_buffer: "Nincs pufferhőfok: változatlan",
     cold_on: "ON: hideg idő", low_charge: "Alacsony puffer-töltöttség", heat_needed: "Hő kell", wood: "Más hőforrás tölti a puffert",
     summer: "Nyári üzem: nem fűt", idle_off: "OFF: régóta nincs igény", standby: "Készenlét (ON, nem fűt)", off: "Nincs igény",
-    // 0.65.0: demand-based charging
+    // demand-based charging
     reserve_low: "Kevés a tartalék – tölt", reserve_low_kwh: "Kevés a hő-tartalék (kWh) – tölt", charging_reserve: "Tartalékot tölt",
     reserve_ok: "Van elég tartalék", reserve_full: "Feltöltve – megvan a tartalék", no_demand: "Nincs tartós hőigény",
     reserve_runs_out: "Hamarosan elfogy a tartalék – tölt",
-    safety_stop: "ÉLETVÉDELMI LEÁLLÍTÁS",  // 0.77.0
-    failsafe: "Hibatűrés: kikapcsolva" },  // 0.78.2
+    safety_stop: "ÉLETVÉDELMI LEÁLLÍTÁS",
+    failsafe: "Hibatűrés: kikapcsolva" },
   en: {},
 };
 
-const ROLE_TXT = {  // 0.65.1
+const ROLE_TXT = {
   hu: { circuit: "Keverőkör (pufferből)", hp_coord: "Hőszivattyú-koordináció (puffertöltés)", buffer: "Puffertartály", central: "Központi kazán a zónákhoz" },
   en: { circuit: "Mixing circuit (from the tank)", hp_coord: "Heat pump coordination (tank charging)", buffer: "Buffer tank", central: "Central boiler for the zones" },
 };
@@ -159,7 +159,7 @@ const KEY_HU = {
   curve: "Fűtési görbe", exercise: "Szivattyú-átmozgatás", storage: "Hőtároló", ac: "Klíma", shadow: "Árnyék",
   floor_temper_on: "Padlótemperálás", floor_limit: "Padlóhőfok-limit", load: "Terhelés", details: "Részletek",
   pump: "Szivattyú", valve_open: "Szelep nyitva", wants_heat: "Hőt kér",
-  // 0.65.1: the circuit's and the heat pump coordination's decision rows
+  // the circuit's and the heat pump coordination's decision rows
   now: "Időpont", enable: "ON kérés", heat_demand: "Hőigény", raw: "Nyers cél", hold_reason: "Visszatartás", need: "Körök igénye",
   wood: "Fatüzelés", cold_on: "Hidegidős ON", summer: "Nyári üzem", offset: "Korrekció", top: "Puffer teteje", charge: "Töltöttség (%)",
   trend_c_h: "Puffer trend (°C/h)", hp_running: "Fut a hőszivattyú", hp_running_age_s: "Futásjel kora (s)", charge_mode: "Töltési szabály",
@@ -185,7 +185,6 @@ const KEY_EN = {
   curve: "Heating curve", exercise: "Pump exercise", storage: "Storage heater", ac: "Air conditioner", shadow: "Shadow",
   floor_temper_on: "Floor tempering", floor_limit: "Floor limit", load: "Load", details: "Details",
   pump: "Pump", valve_open: "Valve open", wants_heat: "Wants heat",
-  // 0.65.1
   now: "Time", enable: "ON request", heat_demand: "Heat demand", raw: "Raw target", hold_reason: "Hold", need: "Circuits' need",
   wood: "Wood", cold_on: "Cold-weather ON", summer: "Summer mode", offset: "Offset", top: "Tank top", charge: "Charge (%)",
   trend_c_h: "Tank trend (°C/h)", hp_running: "Heat pump runs", hp_running_age_s: "Run signal age (s)", charge_mode: "Charging rule",
@@ -205,7 +204,7 @@ const LIMITED = {
   hu: { min_on: "minimális futás", min_off: "minimális szünet", load_limit: "terheléskorlát", return_limit: "visszatérő-korlát", no_power: "nincs vezérelt áram", pre_change: "célcsökkenés előtt", preheat_soon: "felfűtés előtt" },
   en: { min_on: "minimum run", min_off: "minimum pause", load_limit: "load limit", return_limit: "return limit", no_power: "no controlled power", pre_change: "before a lowering", preheat_soon: "before the morning rise" },
 };
-// 0.65.1: values of the circuit's / heat pump coordination's decision rows in words
+// values of the circuit's / heat pump coordination's decision rows in words
 const VALS = {
   hu: { wood: { none: "nincs jel", possible: "lehet", likely: "valószínű", certain: "biztos (jelzés)" },
     cap_state: { off: "kikapcsolva", ok: "nem korlátoz", limited: "korlátoz", cold: "hideg a puffer", stale: "az utolsó jó érték szerint", no_data: "nincs pufferadat" },
@@ -250,7 +249,7 @@ const g = (o, path) => path.split(".").reduce((a, k) => (a == null ? a : a[k]), 
 const CA = (d, k) => d.climate?.attributes?.[k];
 const ENT = (d, k) => d.entities?.[k]?.[0];
 const ENTS = (d, k) => d.entities?.[k];
-// 0.43.0: why a room has its target
+// why a room has its target
 const ROOM_REASON = {
   hu: { follow: "a ház célja + eltérés", home: "saját: otthon", night: "saját: éjszaka", household_away: "a háztartás távol", household_vacation: "a háztartás szabadságon",
     absent: "senki a helyiségben: csökkentve", manual: "kézi cél (a következő változásig)", preset_home: "preset: jelen van", preset_away: "preset: távol", off: "kikapcsolva (fagyvédelem)", window: "nyitva az ablak: a fejek fagyvédelmen",
@@ -259,7 +258,7 @@ const ROOM_REASON = {
     absent: "nobody in the room: set back", manual: "manual target (until the next change)", preset_home: "preset: present", preset_away: "preset: away", off: "off (frost protection)", window: "window open: the heads on frost protection",
     house: "house target (heated through the boiler only)", leading: "leading room: the house target" },
 };
-// 0.48.0: measurements
+// measurements
 const MEASURE = {
   hu: {
     pressure: ["Víznyomás", "bar"], flow_temp: ["Előremenő", "°C"], return_temp: ["Visszatérő", "°C"], delta_t: ["ΔT (előremenő − visszatérő)", "°C"],
@@ -325,7 +324,7 @@ const INFO = [
   ["hyst", "hc", "Hiszterézis", "Hysteresis", (d) => CA(d, "onoff_hysteresis"), "deg", ["onoff"]],
   ["curve_i", "hc", "Görbe integrál", "Curve integral", (d) => g(d, "state.curve.integral"), "num", ["curve"]],
   ["learn", "hc", "Tanult utómelegedés", "Learned after-heat", (d) => g(d, "live.learned.afterheat"), "deg", ["relay"]],
-  // 0.69.0: the fast catch-up, the measured answer of the room, a timing suggestion
+  // the fast catch-up, the measured answer of the room, a timing suggestion
   ["catchup", "hc", "Gyors felzárkózás", "Fast catch-up", (d) => catchupText(d.decision?.details?.catchup), "text", ["relay"]],
   ["catchup_mode", "hc", "Felzárkózás köre", "Catch-up circuit", (d) => catchupModeText(d.decision?.details?.catchup_mode), "text", ["relay"]],
   ["guard", "hc", "Helyi védő", "Local guard", (d) => guardText(d.decision?.details?.guard), "text", ["relay"]],
@@ -356,7 +355,7 @@ const INFO = [
   ["flow_ent", "source", "Alapjel entitás", "Setpoint entity", (d) => ENT(d, "flow_setpoint_entity")?.state, "state", ["curve"]],
   ["enable", "source", "Fűtés engedély", "Heat enable", (d) => ENT(d, "heat_enable_entity")?.state, "state", ["curve"]],
   ["ext", "source", "Külső termosztát", "External thermostat", (d) => { const e = ENT(d, "external_climate"); return e ? `${e.state} → ${e.temperature ?? "?"} °C` : null; }, "text", ["external"]],
-  // 0.42.0: the managed thermostat (external / AC control)
+  // the managed thermostat (external / AC control)
   ["managed", "source", "Kezelt termosztát (integráció)", "Managed thermostat (integration)", (d) => (d.managed ? `${d.managed.adapter_name} · ${d.managed.platform || "?"}` : null), "text", ["external"]],
   ["sup_paused", "source", "HC felügyelet szünetel", "HC supervision paused", (d) => d.managed?.paused, "onoff", ["external"]],
   ["managed_off", "source", "Kézzel kikapcsolva", "Switched off by hand", (d) => (d.managed?.managed_off ? true : null), "bool", ["external"]],
@@ -394,7 +393,7 @@ const INFO = [
   ["heater_pw", "unit", "Áramfelvétel", "Power draw", (d) => { const e = ENT(d, "boiler_power_entity"); return e ? `${e.state} ${e.unit || ""}` : null; }, "text", ["electric"]],
   ["heater_load", "unit", "Terhelés (kW)", "Load (kW)", (d) => (d.live?.load ? `${d.live.load.load_used_kw} / ${d.live.load.load_limit_kw}` : null), "text", ["load"]],
   // emitters
-  // 0.59.0: a zone in mixing circuits gets their water – their given-out targets, not the zone's own flow request
+  // a zone in mixing circuits gets their water – their given-out targets, not the zone's own flow request
   ["mix_targets", "emitter", "Keverőkör előremenő célja", "Mixing circuit flow target", (d) => (d.circuits || []).map((q) => `${q.title}: ${q.target != null ? `${Number(q.target).toFixed(1)} °C` : "–"}`).join("; ") || null, "text", ["zone"]],
   ["flow_req", "emitter", "Kért előremenő", "Flow request", (d) => ((d.circuits || []).length ? null : CA(d, "flow_request")), "deg", ["zone"]],
   ["valve_fb", "emitter", "Szelep visszajelzés", "Valve feedback", (d) => ENT(d, "valve_feedback_entity")?.state, "state", ["zone"]],
@@ -425,11 +424,10 @@ const INFO = [
   ["fan_ent", "fan", "Ventilátor entitás", "Fan entity", (d) => { const e = ENT(d, "fan_entity"); return e ? `${e.state}${e.percentage != null ? " " + e.percentage + " %" : ""}` : null; }, "text", ["fan_coil"]],
 ];
 
-// 0.42.0: which thermometer each TRV head works by – its own one, or an external one (with its reading)
+// which thermometer each TRV head works by – its own one, or an external one (with its reading)
 const TRV_HEAD_HU = { hu: "saját hőmérő (nincs kalibrálás)", en: "own thermometer (no calibration)" };
 let PANEL_LANG = "en";  // set at every render (English until the viewer's language is known)
 
-// 0.69.0
 const _n = (v, p = 1) => (v == null ? "–" : (PANEL_LANG === "hu" ? Number(v).toFixed(p).replace(".", ",") : Number(v).toFixed(p)));
 function catchupText(c) {
   if (!c) return null;
@@ -437,7 +435,7 @@ function catchupText(c) {
     ? `teljes ciklus – ${c.since_min} perce ${_n(c.gap, 2)} °C-kal a cél alatt (vége ${_n(c.release, 2)} °C-nál)`
     : `whole cycle – ${_n(c.gap, 2)} °C below the target for ${c.since_min} min (ends at ${_n(c.release, 2)} °C)`;
 }
-// 0.76.0: the local guard next to the relay
+// the local guard next to the relay
 function guardText(g) {
   if (!g) return null;
   const hu = PANEL_LANG === "hu";
@@ -451,7 +449,7 @@ function guardText(g) {
   if (g.error) parts.push(`${hu ? "hiba" : "error"}: ${g.error}`);
   return parts.join(" · ");
 }
-// 0.74.0: the low-temperature catch-up – circuit, classification, thresholds in use, wait, last exit
+// the low-temperature catch-up – circuit, classification, thresholds in use, wait, last exit
 function catchupModeText(m) {
   if (!m) return null;
   const hu = PANEL_LANG === "hu";
@@ -522,12 +520,12 @@ class HcInfoPanel extends HTMLElement {
       this._sel = d.entry_id; this._trv = d.via_trv || null; this._room = d.via_room || null; this._d = d; this._scrollPick = true;
       this._selKey = this._trv ? `trv:${this._trv}` : this._room ? `room:${this._room}` : null;
       if (this._room) this._open.room = true;
-      await this._load();  // 0.53.0: with its house (host and members)
+      await this._load();  // with its house (host and members)
       return true;
     } catch (e) { return false; }
   }
   set panel(v) { this._panel = v; }
-  // 0.78.1: the running HC version in the header – from the panel's config, else the module's ?v=
+  // the running HC version in the header – from the panel's config, else the module's ?v=
   _ver() {
     const v = this._panel?.config?.version;
     if (v) return String(v);
@@ -553,7 +551,7 @@ class HcInfoPanel extends HTMLElement {
     HcInfoPanel._fonts();
     if (!this.shadowRoot) this.attachShadow({ mode: "open" });
     this._timer = setInterval(() => this._load(), 5000);
-    // 0.96.0: a phone held upright scrolls the drawing sideways; turned on its side the drawing fills the screen
+    // a phone held upright scrolls the drawing sideways; turned on its side the drawing fills the screen
     if (!this._mq && window.matchMedia) {
       this._mq = { up: window.matchMedia("(max-width: 1000px) and (orientation: portrait)"),
         side: window.matchMedia("(orientation: landscape) and (max-height: 520px)") };
@@ -573,7 +571,7 @@ class HcInfoPanel extends HTMLElement {
     if (this._esc) window.removeEventListener("keydown", this._esc);
     this._esc = null;
   }
-  // 0.96.0: the details beside the drawing (wide screens) – closed at first, then as last left
+  // the details beside the drawing (wide screens) – closed at first, then as last left
   get _sideOpen() {
     if (this._side == null) { try { this._side = localStorage.getItem("hc-info:side") || "closed"; } catch (e) { this._side = "closed"; } }
     return this._side === "open";
@@ -602,7 +600,7 @@ class HcInfoPanel extends HTMLElement {
     if (!this._hass || !this._sel) { this._render(); return; }
     try {
       const d = await this._hass.callWS({ type: "hc_thermostat/info", entry_id: this._sel });
-      // 0.53.0: one house, several heat sources – the drawing is the host's, with every member of the house in it
+      // one house, several heat sources – the drawing is the host's, with every member of the house in it
       const hostId = d.house || ((d.house_members || []).length ? d.entry_id : null);
       let hd = null, members = [];
       if (hostId) {
@@ -610,17 +608,17 @@ class HcInfoPanel extends HTMLElement {
         hd = await info(hostId);
         members = (await Promise.all((hd?.house_members || []).map(info))).filter(Boolean);
       }
-      // 0.64.0: the heat pump target chart – the recorder's history, fetched at most every 5 minutes
+      // the heat pump target chart – the recorder's history, fetched at most every 5 minutes
       if (d.role === "hp_coord" && (this._hphId !== d.entry_id || !this._hphAt || Date.now() - this._hphAt > 300e3)) {
         this._hphId = d.entry_id; this._hphAt = Date.now();
         this._hph = await this._hass.callWS({ type: "hc_thermostat/hp_history", entry_id: d.entry_id, hours: 24 }).catch(() => null);
       }
-      // 0.83.0: the go-live checklist – asked at most once a minute (the local guard itself at most every 5 min)
+      // the go-live checklist – asked at most once a minute (the local guard itself at most every 5 min)
       if (d.role !== "lite" && (this._rdId !== d.entry_id || !this._rdAt || Date.now() - this._rdAt > 60e3)) {
         this._rdId = d.entry_id; this._rdAt = Date.now();
         this._rd = await this._hass.callWS({ type: "hc_thermostat/readiness", entry_id: d.entry_id, language: this._hu ? "hu" : "en" }).catch(() => null);
       }
-      // 0.89.0: advice from the last days' numbers – asked at most every 30 minutes (the server caches it as well)
+      // advice from the last days' numbers – asked at most every 30 minutes (the server caches it as well)
       if (d.role !== "lite" && (this._adId !== d.entry_id || !this._adAt || Date.now() - this._adAt > 1800e3)) {
         this._adId = d.entry_id; this._adAt = Date.now();
         this._ad = await this._hass.callWS({ type: "hc_thermostat/advice", entry_id: d.entry_id, language: this._hu ? "hu" : "en" }).catch(() => null);
@@ -628,13 +626,13 @@ class HcInfoPanel extends HTMLElement {
       this._d = d; this._hd = hd; this._members = members;
       this._err = null;
     } catch (e) { this._err = String(e?.message || e); }
-    if (this._wk) return;  // 0.72.0: the weekly editor is open – no refresh under the painting hand
+    if (this._wk) return;  // the weekly editor is open – no refresh under the painting hand
     this._render();
     if (this._pendingKey) { const k = this._pendingKey; this._pendingKey = null; this._pickPart(k); }
   }
 
   // ---------------------------------------------------------------- formatting
-  // 0.71.2: a heat / energy quantity in kWh with its MJ beside it (1 kWh = 3.6 MJ; gas bills count in MJ)
+  // a heat / energy quantity in kWh with its MJ beside it (1 kWh = 3.6 MJ; gas bills count in MJ)
   _kwh(v, dig = 1) {
     return v == null || Number.isNaN(Number(v)) ? "–" : `${this._num(v, dig)} kWh (${this._num(Number(v) * 3.6, 0)} MJ)`;
   }
@@ -663,7 +661,7 @@ class HcInfoPanel extends HTMLElement {
     if (s == null) return "";
     return s < 90 ? `${Math.round(s)} ${this._t.sec}` : `${Math.round(s / 60)} ${this._t.min}`;
   }
-  // 0.79.3: the hydraulic diagram's depth – user | maint (only how much it tells; remembered per browser)
+  // the hydraulic diagram's depth – user | maint (only how much it tells; remembered per browser)
   _schDepth() {
     if (!this._depth) { try { this._depth = localStorage.getItem("hc-info:depth"); } catch (e) { /* private mode */ } }
     return this._depth === "maint" ? "maint" : "user";
@@ -673,12 +671,12 @@ class HcInfoPanel extends HTMLElement {
     return (this._hu ? REASON.hu[r] : null) || (r.charAt(0).toUpperCase() + r.slice(1).replace(/_/g, " "));
   }
   _ent(key) { return this._d?.entities?.[key] || []; }
-  // 0.65.1: an entity's friendly name from the instance's configured entities (else the id)
+  // an entity's friendly name from the instance's configured entities (else the id)
   _ename(id) {
     for (const items of Object.values(this._d?.entities || {})) for (const it of items || []) if (it.entity_id === id) return it.name || id;
     return id;
   }
-  // ---------------------------------------------------------------- rooms (0.43.0)
+  // ---------------------------------------------------------------- rooms
   _roomKey() {
     if (this._room) return this._room;
     if (this._trv) return (this._d?.room_list || []).find((r) => (r.trvs || []).includes(this._trv))?.key || null;
@@ -689,7 +687,7 @@ class HcInfoPanel extends HTMLElement {
     const t = this._t, L = this._hu ? "hu" : "en", n = (id) => r.names?.[id] || id;
     const rows = [];
     const add = (k, v) => { if (v !== null && v !== undefined && v !== "") rows.push(`<tr><td class="k">${esc(k)}</td><td class="v">${v}</td></tr>`); };
-    // 0.46.0: the room's role – leading, TRV room, or watched (heated only through the boiler)
+    // the room's role – leading, TRV room, or watched (heated only through the boiler)
     add(t.r_role, esc(r.leading ? t.role_lead : r.trv ? t.role_trv : t.role_watch));
     add(t.r_temp, esc(this._deg(r.temperature)));
     add(t.r_target, `<b>${esc(this._deg(r.target))}</b>`);
@@ -745,7 +743,7 @@ class HcInfoPanel extends HTMLElement {
   // a row label in the viewer's language (raw key when there is none)
   _key(k) { return (this._hu ? KEY_HU[k] : KEY_EN[k]) || k; }
   _rowVal(k, v) {
-    // 0.65.1: reasons, levels and modes in words; zone entity ids as their names
+    // reasons, levels and modes in words; zone entity ids as their names
     if (REASON_KEYS.has(k) && typeof v === "string") return this._reason(v);
     const vm = VALS[this._hu ? "hu" : "en"][k];
     if (vm && typeof v === "string") return vm[v] || v;
@@ -763,7 +761,7 @@ class HcInfoPanel extends HTMLElement {
     return `<details class="sec" data-sec="${id}" ${open ? "open" : ""}><summary><ha-icon icon="${icon}"></ha-icon>${esc(title)}</summary><div class="body">${body}</div></details>`;
   }
 
-  // 0.84.0: "why heating / why not" – a few plain lines above the technical decision (a TRV room: its own)
+  // "why heating / why not" – a few plain lines above the technical decision (a TRV room: its own)
   _plain(rd) {
     const L = this._hu ? "hu" : "en";
     const s = (rd && rd[`summary_${L}`]) || (!rd ? this._d?.[`summary_${L}`] : null);
@@ -777,7 +775,7 @@ class HcInfoPanel extends HTMLElement {
       <ul>${(s.lines || []).map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>`;
   }
 
-  // 0.83.0: the go-live checklist, the blockers first; nothing here switches or goes live
+  // the go-live checklist, the blockers first; nothing here switches or goes live
   _advice() {
     const lines = String(this._ad?.text || "").split("\n").filter((l) => l.trim()).map((l) => `<li>${esc(l.replace(/^- /, ""))}</li>`).join("");
     const note = this._hu ? "Csak javaslat – a HC magától semmit nem állít át. Átvenni: Beállítás → „Mire törekedjen a fűtés?” vagy „Ajánlott beállítások”."
@@ -808,7 +806,7 @@ class HcInfoPanel extends HTMLElement {
       <div class="eid">${esc(e.name)} · ${esc(e.entity_id)}</div></td></tr>`).join("")).join("")}</table>`;
   }
 
-  // 0.48.0: what the measurements give
+  // what the measurements give
   _measures() {
     const d = this._d, m = d.measures || {}, L = this._hu ? "hu" : "en", M = MEASURE[L], t = this._t;
     const rows = [];
@@ -845,7 +843,7 @@ class HcInfoPanel extends HTMLElement {
     return rows.length ? `<table>${rows.join("")}</table>` : `<div class="muted">${esc(M.none)}</div>`;
   }
 
-  // 0.50.0: humidity, dew point, the coldest surface and the mould risk
+  // humidity, dew point, the coldest surface and the mould risk
   _hum(h, M) {
     const surf = h.surface_rh != null
       ? ` · ${esc(M.surface)} ${esc(this._deg(h.surface_temp))} / ${esc(this._num(h.surface_rh))} % · ${esc(M.limit)} ${esc(this._num(h.rh_limit))} %`
@@ -853,7 +851,7 @@ class HcInfoPanel extends HTMLElement {
     return `${esc(this._num(h.value))} % · ${esc(M.dew)} ${esc(this._deg(h.dew_point))}${surf}${h.risk ? ` · <b>${esc(M.risk[h.risk])}</b>` : ""}`;
   }
 
-  // 0.50.0: the house model – loss factor, free heat, time constant and what uses them
+  // the house model – loss factor, free heat, time constant and what uses them
   _houseModel() {
     const d = this._d || {}, h = d.live?.house, c = d.config || {}, hu = this._hu;
     if (!h) return `<div class="muted">${esc(this._t.none)}</div>`;
@@ -888,7 +886,7 @@ class HcInfoPanel extends HTMLElement {
       ? `${T.ahead} ${this._num(c.pre_change_max_s / 60)} min · ${T.sag} ${this._num(c.pre_change_sag)} °C`
       : `${this._num(c.pre_change_s / 60)} min · ${T.fixed}`));
     if (c.mould_frsi != null) add(T.frsi, esc(this._num(c.mould_frsi, 2)));
-    // 0.51.0: the energy rating estimate (9/2023 ÉKM scale)
+    // the energy rating estimate (9/2023 ÉKM scale)
     const r = h.rating;
     if (r) add(hu ? "Energetikai besorolás (becslés)" : "Energy rating (estimate)",
       `<b>${esc(r.grade)}</b> · ~${esc(this._num(r.ep, 0))} kWh/m²·${hu ? "év" : "year"} (${esc(r.percent)} %)`
@@ -896,7 +894,7 @@ class HcInfoPanel extends HTMLElement {
       + `<div class="eid">${esc(hu
         ? `${r.area_m2} m², primer tényező ${this._num(r.primary_factor, 2)}, ${r.climate === "measured" ? `a kinti hőmérő elmúlt éve (${r.measured_days ?? r.days} mért nap)` : r.climate === "mixed" ? `${r.measured_days} mért nap, a többi szabványos magyar év` : "szabványos magyar év (közelítés)"}; 9/2023 ÉKM skála – nem tanúsítvány`
         : `${r.area_m2} m², primary factor ${this._num(r.primary_factor, 2)}, ${r.climate === "measured" ? `the outdoor sensor's last year (${r.measured_days ?? r.days} measured days)` : r.climate === "mixed" ? `${r.measured_days} measured days, the rest a standard Hungarian year` : "a standard Hungarian year (approximate)"}; 9/2023 ÉKM scale – not a certificate`)}</div>`);
-    // 0.93.0: the envelope alone (as if heated by a perfect system) and the design heat load
+    // the envelope alone (as if heated by a perfect system) and the design heat load
     if (r && r.envelope_grade) add(hu ? "Épületburok önmagában" : "The envelope alone",
       `<b>${esc(r.envelope_grade)}</b> · ~${esc(this._num(r.envelope_kwh_m2, 0))} kWh/m²·${hu ? "év" : "year"}`
       + ` (${esc(this._num(r.envelope_low, 0))}–${esc(this._num(r.envelope_high, 0))})`
@@ -1021,7 +1019,7 @@ class HcInfoPanel extends HTMLElement {
       `<div class="r"><span>${esc(k)}</span><b class="${hot ? "hot" : ""}">${esc(v)}</b></div>`).join("");
     if (!body) return "";
     const attr = part ? ` data-part="${esc(part)}"` : "";
-    if (this._houseMode) return `<div class="card ${cls}"${attr}><div class="ct">${esc(title)}</div>${body}</div>`;  // 0.44.0: no numbers
+    if (this._houseMode) return `<div class="card ${cls}"${attr}><div class="ct">${esc(title)}</div>${body}</div>`;  // no numbers
     const n = ++this._n;
     this._marks.push([n, mark || this._nextMark || [x + 12, y + 12]]);
     this._nextMark = null;
@@ -1040,7 +1038,7 @@ class HcInfoPanel extends HTMLElement {
     if (d.role === "buffer") return this._drawBuffer();
     if (d.role === "circuit") return this._drawCircuit();
     if (d.role === "hp_coord") return this._drawHpCoord();
-    // 0.44.0: the house view draws it (see _houseView); the data cards stay, each one the target of a hotspot
+    // the house view draws it (see _houseView); the data cards stay, each one the target of a hotspot
     this._houseMode = true;
     const t = this._t, src = d.heat_source, sys = d.system || "", L = this._hu ? "hu" : "en";
     const efloor = src === "electric_heater" && sys.startsWith("floor");
@@ -1061,7 +1059,7 @@ class HcInfoPanel extends HTMLElement {
     return { house: true, svg: "", cards: cards.join("") };
   }
 
-  // ---------------------------------------------------------------- the house view (0.44.0)
+  // ---------------------------------------------------------------- the house view
   _houseEl() {
     if (this._house) return this._house;
     const el = document.createElement("hc-house-view");
@@ -1094,20 +1092,20 @@ class HcInfoPanel extends HTMLElement {
     const floors = (d.floors || []).length ? d.floors : Object.values(this._hass?.floors || {}).map((f) => ({ floor_id: f.floor_id, name: f.name, level: f.level ?? 0 }));
     const lang = this._hu ? "hu" : "en";
     el.setAttribute("lang", lang);
-    const hd = this._hd || d;  // 0.53.0: the house's host draws, its members join
+    const hd = this._hd || d;  // the house's host draws, its members join
     el.extras = { areas, floors, entityAreas: this._entityAreas(hd), sun: hd.sun?.state ?? this._hass?.states?.["sun.sun"]?.state ?? null, lang,
       members: this._hd ? (this._members || []) : [] };
     el.info = hd;
     el.selected = this._selKey || (this._hd && this._hd.entry_id !== d.entry_id ? `member:${d.entry_id}` : null);
   }
-  // ---------------------------------------------------------------- 0.97.0: the floor plan views
+  // ---------------------------------------------------------------- the floor plan views
   get _hview() {
-    // 0.98.0: a home with its own picture opens on it, unless another view was chosen before
+    // a home with its own picture opens on it, unless another view was chosen before
     if (this._hv == null) { try { this._hv = localStorage.getItem("hc-info:hview") || ""; } catch (e) { this._hv = ""; } }
     if (!this._hv) return (this._hd || this._d)?.home_plan?.image ? "pic" : "cut";
     return ["pic", "cut", "plan", "iso"].includes(this._hv) ? this._hv : "cut";
   }
-  // ---------------------------------------------------------------- 0.98.0: the home's own picture
+  // ---------------------------------------------------------------- the home's own picture
   _picView(rooms) {
     const hd = this._hd || this._d, img = hd.home_plan.image, L = this._hu ? "hu" : "en";
     if (!this._picUrl || this._picUrl.file !== img.file) {
@@ -1140,7 +1138,7 @@ class HcInfoPanel extends HTMLElement {
   _mkState(m, rooms) {
     const hu = this._hu, st = this._hass?.states || {}, [kind, rest] = [m.id.slice(0, m.id.indexOf(":")), m.id.slice(m.id.indexOf(":") + 1)];
     const off = "#5b6770", on = "#e8590c";
-    if (["boiler", "acin", "acout", "hp"].includes(kind)) {  // 0.102.0: by the entity tied to it, if any
+    if (["boiler", "acin", "acout", "hp"].includes(kind)) {  // by the entity tied to it, if any
       const L = hu ? "hu" : "en", nm = { boiler: hu ? "Kazán" : "Boiler", acin: hu ? "Klíma, beltéri egység" : "AC indoor unit",
         acout: hu ? "Klíma, kültéri egység" : "AC outdoor unit", hp: hu ? "Hőszivattyú" : "Heat pump" }[kind], ic = FP.ITEM_KINDS[kind].ic[L];
       const e = m.entity && st[m.entity];
@@ -1193,8 +1191,8 @@ class HcInfoPanel extends HTMLElement {
     const at = (i) => { const d = new Date((h.start + i * h.step_s) * 1000); return d.toLocaleTimeString(this._hu ? "hu-HU" : "en-GB", { hour: "2-digit", minute: "2-digit" }); };
     const out = h && idx != null ? (h.outdoor || [])[idx] : null;
     const cap = idx != null && h ? `${at(idx)}${out != null ? ` · ${this._hu ? "kint" : "outdoor"} ${String(out.toFixed(1)).replace(".", this._hu ? "," : ".")} °C` : ""}` : (this._hu ? "most" : "now");
-    const plan = hd?.home_plan || {};  // 0.101.0: the doors and windows, the wall between two rooms
-    // 0.102.0: the heat sources on the plan view, with their live state
+    const plan = hd?.home_plan || {};  // the doors and windows, the wall between two rooms
+    // the heat sources on the plan view, with their live state
     const items = hv === "iso" ? [] : (plan.markers || []).filter((m) => FP.ITEM_KINDS[FP.itemKind(m.id).kind]).map((m) => ({ ...m, ...this._mkState(m, rooms),
       room: FP.itemKind(m.id).room || FP.roomAt(rooms, m.x, m.y) }));
     const opts = { lang: L, selected: this._fpSel || null, caption: cap, rot: this._fpRot || 0, openings: plan.openings || [], wall: plan.wall_m || 0, items };
@@ -1253,7 +1251,7 @@ class HcInfoPanel extends HTMLElement {
   // a click on the drawing: the matching data card (a room or a head: the room's own card), scrolled into view
   _pickPart(key) {
     if (!key || !this._d) return;
-    // 0.53.0: a member of the house: show that instance; a part of the host while a member is shown: the host first
+    // a member of the house: show that instance; a part of the host while a member is shown: the host first
     if (key.startsWith("member:")) {
       const id = key.slice(7);
       if (id && id !== this._sel) this._choose(id);
@@ -1305,7 +1303,7 @@ class HcInfoPanel extends HTMLElement {
     this._load();
   }
 
-  // 0.53.0: every heat source of the house, one row each (the instance shown is marked)
+  // every heat source of the house, one row each (the instance shown is marked)
   _houseSources() {
     const t = this._t, L = this._hu ? "hu" : "en";
     const all = [this._hd, ...(this._members || [])].filter(Boolean);
@@ -1364,7 +1362,7 @@ class HcInfoPanel extends HTMLElement {
       ["frost", this._deg(cfg.buffer_frost)], ["demand-led", cfg.buffer_demand_led ? t.yes : t.no]]));
     this._nextMark = [918, 152];
     cards.push(this._card(780, 20, t.zones, (this._ent("zone_entities")).map((z) => [z.name, `${z.hvac_action || z.state}${z.current_temperature != null ? " · " + this._deg(z.current_temperature) : ""}`, z.hvac_action === "heating"])));
-    // 0.54.0: the stratified tank – the layers in the tank, the stock and what each circuit can use
+    // the stratified tank – the layers in the tank, the stock and what each circuit can use
     const s = d.stock, hu = this._hu;
     if (s && (s.layers || []).length) {
       const n = s.layers.length;
@@ -1389,7 +1387,7 @@ class HcInfoPanel extends HTMLElement {
     return { svg: svg.join(""), cards: cards.join("") };
   }
 
-  // 0.56.0: the writing state of a circuit / heat pump coordination and what was written where
+  // the writing state of a circuit / heat pump coordination and what was written where
   _writeRows(d) {
     const hu = this._hu, w = d.write || {}, outs = d.outputs || {};
     const ST = { shadow: hu ? "árnyék – nem ír" : "shadow – writes nothing", trial: hu ? "felügyelt próba – ír" : "supervised trial – writing",
@@ -1406,7 +1404,7 @@ class HcInfoPanel extends HTMLElement {
     return rows;
   }
 
-  // 0.55.0: heat pump coordination: the ON/OFF request, the heat demand and the given-out target
+  // heat pump coordination: the ON/OFF request, the heat demand and the given-out target
   _drawHpCoord() {
     this._n = 0; this._marks = [];
     const d = this._d, t = this._t, dec = d.decision || {}, cfg = d.config || {}, hu = this._hu, det = dec.details || {}, inp = d.inputs || {};
@@ -1421,29 +1419,29 @@ class HcInfoPanel extends HTMLElement {
     cards.push(this._card(20, 20, hu ? "Hőszivattyú-koordináció" : "Heat pump coordination", [
       ...this._writeRows(d),
       [hu ? "Döntés" : "Decision", this._reason(dec.reason), true],
-      // 0.79.0: the charging reason on its own line when the ON has another reason (a tester's request: "cold-weather ON"
+      // the charging reason on its own line when the ON has another reason (a tester's request: "cold-weather ON"
       // hid "charging the reserve"), with the stop layer it charges to
       ...(dec.heat_demand && det.heat_reason && det.heat_reason !== dec.reason ? [[hu ? "Puffertöltés oka" : "Why it charges",
         `${this._reason(det.heat_reason)}${det.demand_charge?.stop_at != null && det.charge_mode === "demand" ? ` · ${({ top: hu ? "teteje" : "top", upper: hu ? "felső közép" : "upper middle", lower: hu ? "alsó közép" : "lower middle", bottom: hu ? "alja" : "bottom" })[det.demand_charge.stop_layer] || det.demand_charge.stop_layer} ${this._deg(det.demand_charge.stop_layer_temp)} → ${this._deg(det.demand_charge.stop_at)}` : ""}`, true]] : []),
       [hu ? "ON kérés (nem visszajelzés)" : "ON request (not a confirmation)", dec.enable ? "ON" : "OFF", dec.enable],
       [hu ? "Hőigény" : "Heat demand", dec.heat_demand ? t.yes : t.no, dec.heat_demand],
       [hu ? "Kiadott cél" : "Given-out target", this._deg(dec.target), true],
-      // 0.64.0: what was really written (rounded as set) and what the unit reports back
+      // what was really written (rounded as set) and what the unit reports back
       ...(() => { const o = (d.outputs || {}).target || {}; if (!o.entity) return [];
         const rnd = { device: hu ? "a készülék lépésköze" : "the device's step", half_up: hu ? "0,5 °C-ra felfelé" : "up to 0.5 °C", whole_up: hu ? "egész fokra felfelé" : "up to whole °C" }[o.round] || o.round;
         const rep = (d.entities?.hp_target_entity || [])[0]; const repV = rep ? (rep.entity_id.startsWith("climate.") ? rep.temperature : rep.state) : null;
         return [[hu ? "Kiküldve" : "Sent", o.sent != null ? `${this._deg(o.sent)} · ${rnd}` : `– · ${rnd}`],
           [hu ? "A hőszivattyú beállítása" : "The unit's setpoint", repV != null && repV !== "" ? this._deg(repV) : null],
-          // 0.70.0: does the unit use what HC asks for? (a lasting difference while HC writes)
+          // does the unit use what HC asks for? (a lasting difference while HC writes)
           ...(det.target_check ? [[hu ? "Egyezés a kérttel" : "Matches the asked one", !det.target_check.writing ? (hu ? "árnyék – a HC nem ír, csak mutatja" : "shadow – HC does not write, only shows it")
             : det.target_check.diff == null ? null : det.target_check.mismatch ? `${hu ? "ELTÉR" : "DIFFERS"} ${det.target_check.diff > 0 ? "+" : ""}${this._num(det.target_check.diff, 1)} °C${det.target_check.mismatch_min != null ? ` · ${det.target_check.mismatch_min} ${hu ? "perce" : "min"}` : ""}`
             : (Math.abs(det.target_check.diff) > 0.4 ? (hu ? "eltér, még vár" : "differs, waiting") : (hu ? "egyezik" : "matches")), det.target_check.mismatch]] : []),
-          // 0.73.0: the supervised restore (when it is on)
+          // the supervised restore (when it is on)
           ...(det.target_check?.restore ? [[hu ? "Visszaállítás" : "Restore", det.target_check.restore.failed
             ? (hu ? `NEM KÖVETI – ${det.target_check.restore.count} próba után feladva` : `DOES NOT FOLLOW – given up after ${det.target_check.restore.count} tries`)
             : det.target_check.restore.count ? `${det.target_check.restore.count}/${det.target_check.restore.tries}` : (hu ? "be, nem kellett" : "on, not needed"), det.target_check.restore.failed]] : [])]; })(),
       [hu ? "Mért víz (hőszivattyú)" : "Measured water (heat pump)", d.water != null ? this._deg(d.water) : null],
-      // 0.65.0: the two charging rules side by side and the reserve over the need
+      // the two charging rules side by side and the reserve over the need
       ...(() => { const mode = det.charge_mode || "classic", dc = det.demand_charge || {}, cl = det.classic || {};
         const mn = { classic: hu ? "klasszikus" : "classic", demand: hu ? "igény szerinti" : "by demand" };
         const onoff = (x) => (x && x.why ? `${x.heat ? (hu ? "tölt" : "charges") : (hu ? "nem tölt" : "no charge")} – ${this._reason(x.why)}` : null);
@@ -1458,7 +1456,7 @@ class HcInfoPanel extends HTMLElement {
       [hu ? "Visszatartás" : "Hold", this._reason(dec.hold_reason)],
       [hu ? "Körök igénye (+ ráhagyás)" : "Circuits' need (+ margin)", dec.need != null ? this._deg(dec.need) : null],
       [hu ? "Tartalék / korrekció" : "Reserve / offset", `+${this._num(cfg.hp_reserve, 1)} °C / ${det.offset >= 0 ? "+" : ""}${this._num(det.offset, 1)} °C`
-        // 0.79.1: where the correction in use comes from – the number entity set apart from the form, or the form
+        // where the correction in use comes from – the number entity set apart from the form, or the form
         + (det.offset_source === "entity"
           ? (hu ? ` (a Korrekció entitásból; űrlap: ${det.offset_form >= 0 ? "+" : ""}${this._num(det.offset_form, 1)} °C)`
                 : ` (from the Offset entity; form: ${det.offset_form >= 0 ? "+" : ""}${this._num(det.offset_form, 1)} °C)`)
@@ -1481,15 +1479,15 @@ class HcInfoPanel extends HTMLElement {
       [hu ? "Töltöttség" : "Charge", inp.charge != null ? `${this._num(inp.charge, 1)} %` : null],
       [hu ? "Puffer trend" : "Tank trend", inp.trend_c_h != null ? `${this._num(inp.trend_c_h, 1)} °C/h` : null],
       [hu ? "Fut a hőszivattyú" : "Heat pump runs", inp.hp_running == null ? (hu ? "nem tudni" : "not known") : inp.hp_running ? t.yes : t.no],
-      // 0.70.0: heating / standby / stopped / unknown, with the power and its age
+      // heating / standby / stopped / unknown, with the power and its age
       ...(inp.hp_state ? [[hu ? "Állapot" : "State", `${({ heating: hu ? "fűt (a kompresszor fut)" : "heating (the compressor runs)", standby: hu ? "készenlét (bekapcsolva, a kompresszor áll)" : "standby (on, the compressor stands)", stopped: hu ? "áll" : "stands", unknown: hu ? "nem ismert (nincs friss visszajelzés)" : "not known (no fresh reading)" })[inp.hp_state] || inp.hp_state}${inp.hp_power_w != null ? ` · ${this._num(inp.hp_power_w, 0)} W` : ""}${inp.hp_running_age_s != null ? ` · ${inp.hp_running_age_s < 120 ? `${Math.round(inp.hp_running_age_s)} ${hu ? "mp" : "s"}` : `${Math.round(inp.hp_running_age_s / 60)} ${hu ? "perce" : "min ago"}`}` : ""} · ${hu ? "küszöb" : "threshold"} ${this._num(cfg.hp_standby_w ?? 10, 0)} / ${this._num(cfg.hp_running_w ?? 100, 0)} W`, inp.hp_state === "heating"]] : []),
       ...(inp.circuits || []).map((c) => [c.name, `${c.target != null ? this._deg(c.target) : t.none}${c.demand ? (hu ? " · tartós igény" : " · lasting demand") : ""}`, c.demand]),
     ]));
-    if (d.heat) cards.push(this._card(640, 300, hu ? "Hőmennyiségmérés és COP" : "Heat meter and COP", this._heatRows(d.heat)));  // 0.75.0
+    if (d.heat) cards.push(this._card(640, 300, hu ? "Hőmennyiségmérés és COP" : "Heat meter and COP", this._heatRows(d.heat)));
     return { svg: svg.join(""), cards: cards.join("") };
   }
 
-  // 0.75.0: the COP curve on the heat pump chart – shown unless switched off in this browser
+  // the COP curve on the heat pump chart – shown unless switched off in this browser
   _copCurve() {
     try { return localStorage.getItem("hc-info:cop") !== "off"; } catch (e) { return true; }
   }
@@ -1498,7 +1496,7 @@ class HcInfoPanel extends HTMLElement {
     const on = this._copCurve();
     return `<label class="muted" style="display:inline-flex;gap:6px;align-items:center;cursor:pointer"><input type="checkbox" data-cop ${on ? "checked" : ""}>${esc(this._hu ? "COP-görbe" : "COP curve")}</label>`;
   }
-  // 0.75.0: the water-side heat meter and the COP
+  // the water-side heat meter and the COP
   _heatRows(h) {
     const hu = this._hu;
     if (!h) return [];
@@ -1522,7 +1520,7 @@ class HcInfoPanel extends HTMLElement {
     ];
   }
 
-  // 0.90.0: the phases, the frost loss, the SPF and the tank balance (diagnostics only)
+  // the phases, the frost loss, the SPF and the tank balance (diagnostics only)
   _phaseRows(p) {
     const hu = this._hu;
     if (!p) return [];
@@ -1545,7 +1543,7 @@ class HcInfoPanel extends HTMLElement {
     return rows;
   }
 
-  // 0.54.0: a mixing circuit from a buffer tank (shadow): the raw and the given-out flow target, the hold, its zones
+  // a mixing circuit from a buffer tank (shadow): the raw and the given-out flow target, the hold, its zones
   _drawCircuit() {
     this._n = 0; this._marks = [];
     const d = this._d, t = this._t, dec = d.decision || {}, cfg = d.config || {}, hu = this._hu, buf = d.buffer || {};
@@ -1567,7 +1565,7 @@ class HcInfoPanel extends HTMLElement {
     cards.push(this._card(20, 20, `${hu ? "Keverőkör" : "Mixing circuit"} (${kind})`, [
       ...this._writeRows(d),
       [hu ? "Keverőnek kiadott cél" : "Target given to the mixer", this._deg(dec.target), true],
-      // 0.64.0: the tank cap – the demanded target goes to the heat pump, the mixer gets at most top − margin
+      // the tank cap – the demanded target goes to the heat pump, the mixer gets at most top − margin
       [hu ? "Igényelt előremenő" : "Demanded flow", dec.demand_target != null ? this._deg(dec.demand_target) : null],
       [hu ? "Puffer-korlát" : "Tank cap", dec.cap != null ? `${this._deg(dec.cap)} (${hu ? "teteje" : "top"} − ${this._num(cfg.circuit_margin, 1)} °C)` : null],
       [hu ? "Korlát állapota" : "Cap state", ({ off: d.conf?.circuit_buffer && d.conf.circuit_buffer !== "none" ? (hu ? "kikapcsolva (a kör beállításaiban kapcsolható be)" : "switched off (on in the circuit's settings)") : (hu ? "nincs puffer a körhöz kötve" : "no tank linked to the circuit"), ok: hu ? "nem korlátoz" : "not limiting", limited: hu ? "KORLÁTOZ – a puffer nem elég meleg" : "LIMITING – the tank is not warm enough", cold: hu ? "HIDEG A PUFFER – a minimum sem jön ki" : "TANK TOO COLD – not even the minimum", stale: hu ? "az utolsó jó pufferérték szerint" : "by the last good tank reading", no_data: hu ? "nincs pufferadat – nem korlátoz" : "no tank reading – not limiting" })[dec.cap_state] || dec.cap_state || null, ["limited", "cold", "no_data"].includes(dec.cap_state)],
@@ -1578,13 +1576,13 @@ class HcInfoPanel extends HTMLElement {
       [hu ? "Utolsó módosítás" : "Last change", det.last_change ? this._val(det.last_change) : null],
       [t.outdoor, dec.outdoor != null ? this._deg(dec.outdoor) : (hu ? "nincs – a cél marad" : "none – the target stays")],
       [hu ? "Görbe" : "Curve", det.curve != null ? `${this._deg(det.curve)} (${this._num(cfg.circuit_slope, 2)} × , ${this._deg(dec.t_room)})` : null],
-      // 0.62.0: the circulation (pump enable) and the target are two values
+      // the circulation (pump enable) and the target are two values
       [hu ? "Keringetés engedélye" : "Pump enable", dec.demand ? (hu ? "igen – van tartós igény" : "yes – lasting demand") : (hu ? "nem – szünet" : "no – pause"), !!dec.demand],
       [hu ? "Görbe helyiség-célja" : "Curve's room target", det.room_from ? `${this._deg(dec.t_room)} · ${({ demand: hu ? "igénylő zónák" : "zones asking", zones: hu ? "zónák célja (szünet, nem esik)" : "zones' target (pause, kept)", default: hu ? "alapérték" : "fallback" })[det.room_from] || det.room_from}` : null],
       [hu ? "Helyiség-korrekció" : "Room correction", det.correction ? `+${this._num(det.correction, 1)} °C` : null],
       [hu ? "Határok" : "Limits", `${this._deg(cfg.circuit_flow_min)} – ${this._deg(cfg.circuit_flow_max)}`],
-      // 0.69.0: the slow room feedback
-      // 0.70.0: the chain demand → pump → flow (watching only)
+      // the slow room feedback
+      // the chain demand → pump → flow (watching only)
       ...(() => { const w = det.watch; if (!w || w.state === "not_watched") return [[hu ? "Kör felügyelete" : "Circuit watch", cfg.circuit_watch === false ? (hu ? "kikapcsolva" : "off") : (hu ? "nincs szivattyú/előremenő megadva" : "no pump / flow entity given")]];
         const st = { idle: hu ? "nincs hőigény" : "no heat demand", wait_pump: hu ? "a szivattyú indulására vár" : "waiting for the pump", no_pump: hu ? "HIBA: a szivattyú nem indult el" : "PROBLEM: the pump did not start", wait_flow: hu ? "az előremenő változására vár" : "waiting for the flow to move", no_flow: hu ? "HIBA: fut a szivattyú, de az előremenő nem változik" : "PROBLEM: the pump runs but the flow does not move", ok: hu ? "rendben" : "fine", pump_only: hu ? "a szivattyú fut (előremenő nincs megadva)" : "the pump runs (no flow thermometer)" }[w.state] || w.state;
         const tm = ["wait_pump", "no_pump"].includes(w.state) && w.demand_min != null ? ` · ${this._num(w.demand_min, 0)} / ${Math.round(w.pump_s / 60)} ${hu ? "perc" : "min"}` : ["wait_flow", "no_flow"].includes(w.state) && w.pump_min != null ? ` · ${this._num(w.pump_min, 0)} / ${Math.round(w.flow_s / 60)} ${hu ? "perc" : "min"}${w.base != null ? ` · ${hu ? "induláskor" : "at the start"} ${this._deg(w.base)}` : ""}` : "";
@@ -1611,8 +1609,8 @@ class HcInfoPanel extends HTMLElement {
     const t = this._t, d = this._d;
     PANEL_LANG = this._hu ? "hu" : "en";
     const list = this._list || [];
-    // 0.89.2: one tab per home – the rooms, TRV heads and the other heat sources of a house are picked on its
-    // drawing and in "Heat sources in the house" (0.53.0 listed every one of them up here as well)
+    // one tab per home – the rooms, TRV heads and the other heat sources of a house are picked on its
+    // drawing and in "Heat sources in the house" (listed every one of them up here as well)
     const byHost = {};
     for (const e of list) if (e.house && list.some((h) => h.entry_id === e.house)) (byHost[e.house] = byHost[e.house] || []).push(e);
     const pick = list.filter((e) => !(e.house && byHost[e.house]?.includes(e))).map((e) => {
@@ -1625,7 +1623,7 @@ class HcInfoPanel extends HTMLElement {
     else if (d) {
       const dr = this._drawing();
       const dec = d.decision || {};
-      // 0.65.1: the circuit / tank / heat pump coordination have no source, system or control – their role in words
+      // the circuit / tank / heat pump coordination have no source, system or control – their role in words
       const roleTxt = (ROLE_TXT[this._hu ? "hu" : "en"] || {})[d.role];
       const headSub = roleTxt && !d.heat_source ? roleTxt
         : [SOURCE[this._hu ? "hu" : "en"][d.heat_source] || d.role, SYSTEM[this._hu ? "hu" : "en"][d.system] || d.system || "", CONTROL[d.control] || d.control || ""].filter(Boolean).join(" · ");
@@ -1669,7 +1667,7 @@ class HcInfoPanel extends HTMLElement {
         this._section("settings", t.settings, d.role === "standalone" || d.role === "zone" ? this._settings() : this._rows(d.config), "mdi:tune"),
         d.log ? this._section("log", t.log, this._log(), "mdi:history") : "",
       ].join("");
-      // 0.60.0: house drawing | overview | hydraulic diagram – the latter two for the whole house
+      // house drawing | overview | hydraulic diagram – the latter two for the whole house
       const all = [this._hd || d, ...(this._hd ? (this._members || []) : [])].filter(Boolean);
       const multi = OV && (all.length > 1 || ["circuit", "buffer", "hp_coord"].includes(d.role));
       const view = multi ? (this._view || "house") : "house";
@@ -1677,7 +1675,7 @@ class HcInfoPanel extends HTMLElement {
       const tabs = multi ? `<div class="ovtabs">${[["house", this._hu ? "Rajz" : "Drawing"], ["overview", this._hu ? "Áttekintés" : "Overview"], ["schematic", this._hu ? "Rendszerrajz" : "Hydraulic diagram"]]
         .map(([k, n]) => `<button data-view="${k}" class="${view === k ? "sel" : ""}">${esc(n)}</button>`).join("")}</div>` : "";
       let pic = dr.house ? `<div class="houseslot"></div>` : `<svg viewBox="0 0 1000 700">${dr.svg}${this._markSvg()}</svg>`, dcards = dr.cards;
-      // 0.97.0: a home with a floor plan – the cutaway, the plan from above or the dollhouse, with the last hours' replay
+      // a home with a floor plan – the cutaway, the plan from above or the dollhouse, with the last hours' replay
       const fpRooms = view === "house" && dr.house ? this._fpRooms() : null, hasPic = !!(fpRooms && (this._hd || this._d)?.home_plan?.image);
       let hv = fpRooms ? this._hview : "cut";
       if (hv === "pic" && !hasPic) hv = "cut";
@@ -1685,14 +1683,14 @@ class HcInfoPanel extends HTMLElement {
         .map(([k, n]) => `<button data-hview="${k}" class="${hv === k ? "sel" : ""}">${esc(n)}</button>`).join("")}${hv === "iso" ? `<button data-fprot title="${esc(this._hu ? "Forgatás 90°" : "Rotate 90°")}"><ha-icon icon="mdi:rotate-right"></ha-icon></button>` : ""}</div>` : "";
       if (fpRooms && hv !== "cut") { pic = hv === "pic" ? this._picView(fpRooms) : this._fpView(fpRooms, hv); }
       if (view === "overview") { pic = `<div class="ovwrap">${OV.renderOverview(all, { lang: L2 })}</div>`; dcards = ""; }
-      else if (view === "schematic") {  // 0.79.3: two depths and an info-first part panel beside the drawing
+      else if (view === "schematic") {  // two depths and an info-first part panel beside the drawing
         const depth = this._schDepth(), part = this._schKey && OV.partInfo ? OV.partInfo(all, this._schKey, { lang: L2, depth, reason: (r) => this._reason(r) }) : "";
         if (!part) this._schKey = null;
         pic = `${OV.depthSwitch ? OV.depthSwitch(depth, { lang: L2 }) : ""}<div class="schlay"><div class="schwrap">${OV.renderSchematic(all, { lang: L2, depth })}</div>${part}</div>`; dcards = "";
       }
-      const aiHost = this._hd || d;  // 0.71.0: the house's AI analysis – a button on the drawing, the report on a tap
-      const aiBtn = view === "house" && hv === "cut" && aiHost.ai_report ? this._aiButton(aiHost.ai_report) : "";  // 0.98.0: on the cutaway only
-      // 0.96.0: full screen (the button, or a phone on its side) and the details opened / closed beside the drawing
+      const aiHost = this._hd || d;  // the house's AI analysis – a button on the drawing, the report on a tap
+      const aiBtn = view === "house" && hv === "cut" && aiHost.ai_report ? this._aiButton(aiHost.ai_report) : "";  // on the cutaway only
+      // full screen (the button, or a phone on its side) and the details opened / closed beside the drawing
       const fsOn = this._fsOn, sideOpen = this._sideOpen;
       const fsT = fsOn ? (this._hu ? "Kilépés a teljes képernyőből" : "Leave full screen") : (this._hu ? "Teljes képernyő" : "Full screen");
       const ctl = `<div class="dctl">${!fsOn ? `<button class="dbtn sidebtn" data-side aria-pressed="${sideOpen}"><ha-icon icon="${sideOpen ? "mdi:dock-right" : "mdi:page-layout-sidebar-right"}"></ha-icon>${esc(this._hu ? (sideOpen ? "Részletek elrejtése" : "Részletek") : (sideOpen ? "Hide details" : "Details"))}</button>` : ""}
@@ -1702,17 +1700,17 @@ class HcInfoPanel extends HTMLElement {
     } else main = `<div class="empty">${esc(this._err || "…")}</div>`;
 
     const scroll = this.shadowRoot.querySelector(".side")?.scrollTop || 0;
-    const aiScroll = this.shadowRoot.querySelector(".aibox")?.scrollTop || 0;  // 0.71.0: the refresh keeps it
+    const aiScroll = this.shadowRoot.querySelector(".aibox")?.scrollTop || 0;  // the refresh keeps it
     const pickScroll = this.shadowRoot.querySelector(".picks")?.scrollLeft || 0;
     this.shadowRoot.innerHTML = `<style>${CSS}${OV ? OV.OV_CSS : ""}${FP ? FP.FP_CSS + FP.PIC_CSS : ""}</style>
       <div class="top"><ha-icon icon="mdi:information-outline"></ha-icon><h1>${t.title}</h1>${this._ver() ? `<span class="ver" title="HC Thermostat">v${esc(this._ver())}</span>` : ""}<div class="picks">${pick}</div><span class="muted">${t.refresh}</span></div>
       <div class="main">${main}</div>${this._aiOpen && (this._hd || this._d)?.ai_report ? this._aiModal((this._hd || this._d).ai_report) : ""}${this._wk ? this._wkModal() : ""}`;
-    this._fpBind();  // 0.97.0
+    this._fpBind();
     const slot = this.shadowRoot.querySelector(".houseslot");
     if (!slot && this._d) this._houseUpdate();  // the plan views read the cutaway's model (room readings)
     if (slot) {  // one element kept across refreshes
       const el = this._houseEl();
-      el.toggleAttribute("scroll", !!this._mq?.up?.matches && !this._fsOn);  // 0.96.0
+      el.toggleAttribute("scroll", !!this._mq?.up?.matches && !this._fsOn);
       slot.appendChild(el); this._houseUpdate();
     }
     this.shadowRoot.querySelector("[data-fs]")?.addEventListener("click", () => {
@@ -1741,7 +1739,7 @@ class HcInfoPanel extends HTMLElement {
       this._render();
     }));
     this.shadowRoot.querySelectorAll(".ovwrap [data-key]").forEach((b) => b.addEventListener("click", (ev) => { ev.stopPropagation(); this._pickPart(b.dataset.key); }));
-    // 0.79.3: on the hydraulic diagram a tap first tells about the part; "Open" goes to the instance as before
+    // on the hydraulic diagram a tap first tells about the part; "Open" goes to the instance as before
     this.shadowRoot.querySelectorAll(".schwrap [data-key]").forEach((b) => {
       if (this._schKey && b.dataset.key === this._schKey) b.classList.add("ssel");
       b.addEventListener("click", (ev) => { ev.stopPropagation(); this._schKey = this._schKey === b.dataset.key ? null : b.dataset.key; this._render(); });
@@ -1754,7 +1752,7 @@ class HcInfoPanel extends HTMLElement {
       this._render();
     }));
     this.shadowRoot.querySelectorAll("details[data-sec]").forEach((el) => el.addEventListener("toggle", () => { this._open[el.dataset.sec] = el.open; }));
-    // 0.71.0: the AI analysis – open / close / make now
+    // the AI analysis – open / close / make now
     this.shadowRoot.querySelectorAll("[data-ai]").forEach((b) => b.addEventListener("click", (ev) => {
       ev.stopPropagation();
       const act = b.dataset.ai;
@@ -1762,14 +1760,14 @@ class HcInfoPanel extends HTMLElement {
       else if (act === "close") { if (ev.target === b) { this._aiOpen = false; this._render(); } }
       else if (act === "run") this._aiRun();
     }));
-    this._wkBind();  // 0.72.0
-    this.shadowRoot.querySelectorAll("[data-cop]").forEach((b) => b.addEventListener("change", () => {  // 0.75.0
+    this._wkBind();
+    this.shadowRoot.querySelectorAll("[data-cop]").forEach((b) => b.addEventListener("change", () => {
       try { localStorage.setItem("hc-info:cop", b.checked ? "on" : "off"); } catch (e) { /* private mode */ }
       this._render();
     }));
   }
 
-  // --- 0.72.0: the weekly program editor ------------------------------------------------------------------------------
+  // --- the weekly program editor ------------------------------------------------------------------------------
   _wkButton(room) {
     const d = this._d, hu = this._hu;
     if (!d || !(d.role === "standalone" || d.role === "zone") || !d.presets) return "";
@@ -1882,7 +1880,7 @@ class HcInfoPanel extends HTMLElement {
     }
   }
 
-  // --- 0.71.0: the house's AI analysis ------------------------------------------------------------------------------
+  // --- the house's AI analysis ------------------------------------------------------------------------------
   _aiButton(r) {
     const hu = this._hu, ai = r.ai || {}, todos = (ai.todos || []).length;
     const label = ai.score != null ? `AI ${Math.round(ai.score)}/10${todos ? ` · ${todos} ${hu ? "teendő" : todos === 1 ? "to do" : "to do"}` : ""}`
@@ -1936,7 +1934,7 @@ class HcInfoPanel extends HTMLElement {
   }
 }
 
-// 0.72.0: the weekly program's grid – 7 days × 96 quarter hours of a level; the stored form is the changes per day
+// the weekly program's grid – 7 days × 96 quarter hours of a level; the stored form is the changes per day
 const WK = {
   LEVELS: ["comfort", "home", "sleep", "eco"],
   NAMES: { hu: { comfort: "Komfort", home: "Otthon", sleep: "Éjszaka", eco: "Eco" }, en: { comfort: "Comfort", home: "Home", sleep: "Night", eco: "Eco" } },

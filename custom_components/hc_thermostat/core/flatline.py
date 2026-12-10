@@ -1,4 +1,4 @@
-"""A frozen room thermometer (0.41.0): a sensor that keeps reporting the same value looks fresh – its age is
+"""A frozen room thermometer: a sensor that keeps reporting the same value looks fresh – its age is
 counted from the last report – but it no longer measures (stuck firmware, a dead probe behind a working radio).
 
 While the value has not changed at all for `frozen_after_h` hours and the heat source has run at least
@@ -8,7 +8,7 @@ least one step of the sensor while it is heated that long – the house this was
 one value for at most 1.4 h, with at most 17 burning minutes in it, so the defaults (3 h, 45 min) leave a wide
 margin.
 
-0.52.1: that is not true on a floor slab. In the simulator's slab house (τ 100 h, the screed following in ~6 h) a
+that is not true on a floor slab. In the simulator's slab house (τ 100 h, the screed following in ~6 h) a
 regulated room showed one value for up to 17 h while the heat pump ran up to 73 % of it (on-off: 4 h of continuous
 run) – the old rule took a working thermometer for lost for a third of the time – and, warming up at full power
 in the cold, one value far below the target for up to 5.3 h. On a floor, a reading within `frozen_band` (1 °C) of
@@ -33,7 +33,7 @@ class FrozenSensor:
     def step(self, now: datetime, value: float | None, heating: bool, target: float | None = None) -> bool:
         """True while the reading is frozen. value: the fresh reading (None: no reading – nothing to judge);
         heating: the heat source runs now (counted from the previous step on); target: the room's target – a value
-        within `frozen_band` of it is not judged (0.52.1)."""
+        within `frozen_band` of it is not judged."""
         hours, burn_min = float(self.cfg.frozen_after_h or 0), float(self.cfg.frozen_burn_min or 0)
         dt = 0.0 if self._last is None else max((now - self._last).total_seconds(), 0.0)
         self._last = now

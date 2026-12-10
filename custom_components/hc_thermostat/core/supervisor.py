@@ -9,14 +9,14 @@ from __future__ import annotations
 from dataclasses import replace
 from datetime import datetime, time, timedelta
 
-from .emitter_profiles import floor_limit_of, temper_offset_of  # 0.104.0 (M2c)
-from . import schedule  # 0.67.0
-from . import week  # 0.72.0
+from .emitter_profiles import floor_limit_of, temper_offset_of  # M2c
+from . import schedule
+from . import week
 from .cooling import DewGuard
 from .fancoil import FanCoil
 from .storage import Discharge, StorageCharger, charge_fraction
 from .curve import CurveRegulator, RunGate
-from .drives import AC, CURVE, ONOFF, STORAGE, TRV, Drive, drive  # 0.104.0 (M2b): what the control can do
+from .drives import AC, CURVE, ONOFF, STORAGE, TRV, Drive, drive  # M2b: what the control can do
 from .exercise import ValveExercise
 from .flatline import FrozenSensor
 from .heat_need import HeatNeedEstimator
@@ -45,23 +45,23 @@ class Supervisor:
         self.shadow_kind = shadow_control(cfg)
         self.shadow_regulator = make_regulator(cfg, self.shadow_kind)
         self.ac = AcController(cfg.ac_ki_per_hour, cfg.ac_min_change_s)
-        self._assist_since = None  # 0.70.1: since when the house's door is open (assist waits)
-        self._assisting = None  # 0.71.3: was the last heat step helping the house (None: not known yet)
+        self._assist_since = None  # since when the house's door is open (assist waits)
+        self._assisting = None  # was the last heat step helping the house (None: not known yet)
         self.shadow_pwm = Pwm(cfg)
         self.shadow_stats: dict = {"day": None, "shadow_on_s": 0.0, "live_on_s": 0.0, "yesterday": None}
         self.pwm = Pwm(cfg)
         self.dew = DewGuard(cfg)
-        self.storage = StorageCharger(cfg)  # storage heater (0.31.0)
+        self.storage = StorageCharger(cfg)  # storage heater
         self.discharge = Discharge()
-        self.fan = FanCoil(cfg)  # fan coil (0.32.0)
-        self._return_hot = False  # district heating return limit (0.32.0)  # floor cooling with dew point protection (0.29.0)
-        self.load = None  # LoadClient: shared load limit of electric zones (0.28.0), set by the coordinator
+        self.fan = FanCoil(cfg)  # fan coil
+        self._return_hot = False  # district heating return limit  # floor cooling with dew point protection
+        self.load = None  # LoadClient: shared load limit of electric zones, set by the coordinator
         self.learner = Learner(cfg)
         self.exercise = ValveExercise(cfg)
-        self.frozen = FrozenSensor(cfg)  # 0.41.0: a room thermometer that repeats one value while heated
+        self.frozen = FrozenSensor(cfg)  # a room thermometer that repeats one value while heated
         self.curve = CurveRegulator(cfg)
         self._gate = RunGate()
-        self._indoor_log: list[tuple[datetime, float]] = []  # 0.44.3: recent room readings (coasting)
+        self._indoor_log: list[tuple[datetime, float]] = []  # recent room readings (coasting)
         self._drops: dict[str, DropDetector] = {}
         self.drop_open: tuple[str, float] | None = None  # (entity, °C/h) while a drop counts as an open window
         self._window_active_flag = False
@@ -69,9 +69,9 @@ class Supervisor:
         self._last_target: float | None = None
         self._target_since: datetime | None = None
         self.heat_need = HeatNeedEstimator(cfg.house_loss_w_k / 1000, cfg.house_gains_kw)
-        self.tau = TauEstimator(cfg.house_tau_h, cfg.tau_min_quiet_h, cfg.tau_settle_min)  # 0.50.0
-        self._early: dict | None = None  # 0.50.0: the optimal start running (until the night end)
-        self.week = week.parse(cfg.week_program)  # 0.72.0: the weekly program (None: the night window)
+        self.tau = TauEstimator(cfg.house_tau_h, cfg.tau_min_quiet_h, cfg.tau_settle_min)
+        self._early: dict | None = None  # the optimal start running (until the night end)
+        self.week = week.parse(cfg.week_program)  # the weekly program (None: the night window)
         self.manual_target: float | None = None
         self.preset: str | None = None
         self.preset_until: datetime | None = None  # a preset chosen by hand ends here...
@@ -83,20 +83,20 @@ class Supervisor:
         self._base_target: float | None = None
         self._frost = False
         self._floor_hot = False  # the floor reached floor_max; cleared below floor_max - floor_hysteresis
-        self._contact_backup = False  # the wall thermostat's contact is lost, the room thermometer regulates (0.39.3)
-        self._temper_on = False  # floor tempering latch (0.35.0): on below floor target - hysteresis, off at it
+        self._contact_backup = False  # the wall thermostat's contact is lost, the room thermometer regulates
+        self._temper_on = False  # floor tempering latch: on below floor target - hysteresis, off at it
         self._temper_run = False  # on/off control: the running gate was started by the tempering
         self._target_shown = 0.0
-        self._pre_hold: dict | None = None  # 0.48.3: the scheduled lowering that holds a new start (see _pre_change)
-        self._preheat_hold: dict | None = None  # 0.79.0: the optimal start soon – no short run before it (_preheat_soon)
+        self._pre_hold: dict | None = None  # the scheduled lowering that holds a new start (see _pre_change)
+        self._preheat_hold: dict | None = None  # the optimal start soon – no short run before it (_preheat_soon)
         self._window_since: datetime | None = None
         self._boost_until: datetime | None = None  # safety limit of the running boost
         self._boost_armed = True
         self._boost_flame_s = 0.0
         self._boost_last: datetime | None = None
-        self._boost_prior_min = 0.0  # 0.44.4: weighted burn minutes before this boost (after-heat still coming)
-        self._boost_saved_at: datetime | None = None  # 0.44.4: a boost restored from storage, saved at this time
-        self._flame_log: list[list] = []  # 0.44.4: recent burns [start, end or None]
+        self._boost_prior_min = 0.0  # weighted burn minutes before this boost (after-heat still coming)
+        self._boost_saved_at: datetime | None = None  # a boost restored from storage, saved at this time
+        self._flame_log: list[list] = []  # recent burns [start, end or None]
         self._quiet_until: datetime | None = None
         self._quiet_cap: datetime | None = None
         self._quiet_peak: float | None = None
@@ -109,24 +109,24 @@ class Supervisor:
         self._fail_off_s = 0.0
         self._fail_strikes = 0
         self._last_now: datetime | None = None
-        # 0.69.0 fast catch-up: since when the room is catchup_gap below its target, and whether it has the whole cycle
+        # fast catch-up: since when the room is catchup_gap below its target, and whether it has the whole cycle
         self._catchup_since: datetime | None = None
         self._catchup = False
         self._catchup_target: float | None = None
-        # 0.74.0 low-temperature catch-up: the mode in use (confirmed), the one seen and since when, the last exit
+        # low-temperature catch-up: the mode in use (confirmed), the one seen and since when, the last exit
         self._low = False
         self._low_seen: bool | None = None
         self._low_seen_since: datetime | None = None
         self._low_info: dict | None = None
         self._catchup_exit: dict | None = None
-        self.response = ResponseMeter()  # 0.69.0: how the room answers its runs (shown only)
+        self.response = ResponseMeter()  # how the room answers its runs (shown only)
         self._last_partial = False  # the step before regulated with only a part of the cycle (the fault check runs first)
-        self._fail_partial = False  # 0.69.0: this fault window had a heating step with only a part of the cycle
+        self._fail_partial = False  # this fault window had a heating step with only a part of the cycle
 
     # --- persistence -----------------------------------------------------------
     @property
     def drive(self) -> Drive:
-        """0.104.0 (M2b): the heat source driver of the current settings (core/drives.py)."""
+        """M2b: the heat source driver of the current settings (core/drives.py)."""
         return drive(self.cfg.control)
 
     def state(self) -> dict:
@@ -169,9 +169,9 @@ class Supervisor:
                 "flames": [[iso(s), iso(e)] for s, e in self._flame_log]}
 
     def _restore_boost(self, data: dict) -> None:
-        """0.44.4: before, a restart forgot a running boost – the next one started from zero burn minutes, with a
+        """before, a restart forgot a running boost – the next one started from zero burn minutes, with a
         fresh time limit, and the heat already in the radiators overshot the house (11-12: 22.9 °C for 22.5)."""
-        when = parse_dt  # 0.92.1 (audit HC-195): a broken time is None
+        when = parse_dt  # audit HC-195: a broken time is None
         saved = when(data.get("saved_at"))
         if saved is None:
             return
@@ -247,7 +247,7 @@ class Supervisor:
         self.curve.restore(data.get("curve", {}))
         self.exercise.restore(data.get("exercise") or {})
         self.manual_target = data.get("manual_target")
-        self.preset = {"night": "sleep"}.get(data.get("preset"), data.get("preset"))  # 0.6.0 renamed night
+        self.preset = {"night": "sleep"}.get(data.get("preset"), data.get("preset"))  # renamed night
         self.preset_until = parse_dt(data.get("preset_until"))
         self.preset_until_home = bool(data.get("preset_until_home", False))
         self._base_target = data.get("base_target")
@@ -311,7 +311,7 @@ class Supervisor:
             self.preset, self.preset_until, self.preset_until_home = None, None, False
 
     def _safety_stop(self, inputs: Inputs) -> Decision:
-        """0.77.0: a life-safety stop – the relay off at once (no minimum run), the regulator held, a managed thermostat
+        """a life-safety stop – the relay off at once (no minimum run), the regulator held, a managed thermostat
         or air conditioner switched off, no flow asked for. The wired chain does the real stop; this keeps HC from
         starting anything against it until the latch is acknowledged."""
         cfg, now = self.cfg, inputs.now
@@ -327,7 +327,7 @@ class Supervisor:
                         details={"safety_by": list(inputs.safety)})
 
     def _catchup_limits(self) -> tuple[float, float, float]:
-        """The catch-up's threshold, wait and release now: the low-temperature ones (0.74.0) while that mode is
+        """The catch-up's threshold, wait and release now: the low-temperature ones while that mode is
         confirmed, else the room's own. A catch-up switched off (catchup_gap 0) stays off in both."""
         cfg = self.cfg
         if not self._low or cfg.catchup_gap <= 0:
@@ -337,7 +337,7 @@ class Supervisor:
                 cfg.catchup_low_floor_release if floor else cfg.catchup_low_release)
 
     def _catchup_mode(self, now: datetime, circuits: tuple, starting: bool = False) -> dict | None:
-        """0.74.0: is this room on a low-temperature circuit? Every circuit that lists it must have asked for a flow
+        """is this room on a low-temperature circuit? Every circuit that lists it must have asked for a flow
         strictly below catchup_low_limit (45.0 °C: not low any more) – the demanded target, not the measured flow
         (a stopped pump or a cold tank would look like a low-temperature system) nor the tank-capped one. A room in
         two circuits (a bathroom: radiator + floor) is low only when both are, and waits like a floor when one is a
@@ -388,10 +388,10 @@ class Supervisor:
         self._catchup_since, self._catchup = None, False
 
     def _catchup_step(self, now: datetime, target: float | None, indoor: float | None, yielding: bool) -> dict | None:
-        """0.69.0 (a tester's first night on a buffer house): a room catchup_gap (0.5 °C) below its target for
+        """a tester's first night on a buffer house: a room catchup_gap (0.5 °C) below its target for
         catchup_after_s (30 min) gets the whole cycle until it is within catchup_release (0.2 °C) – the TPI's
         proportional share left it 0.75 °C below with 64 % and a pause every cycle. A changed target, a pause in the
-        regulation or another source in charge (yield) start the count again. 0.74.0: on a confirmed low-temperature
+        regulation or another source in charge (yield) start the count again. On a confirmed low-temperature
         circuit the thresholds of _catchup_limits."""
         gap_on, after_s, release = self._catchup_limits()
         if gap_on <= 0 or indoor is None or target is None or yielding:
@@ -421,7 +421,7 @@ class Supervisor:
         return out
 
     def _coasting(self, now: datetime, target: float, indoor: float | None) -> dict | None:
-        """0.44.3: after a burn the radiators keep heating for a while. While the room is just under (or at) the target
+        """after a burn the radiators keep heating for a while. While the room is just under (or at) the target
         and still rising (at least `coast_rise` over `coast_lookback_s`), within `coast_window_s` of the burn's end, a
         new start would only add to the overshoot. Returns what it saw, or None (a normal start)."""
         cfg = self.cfg
@@ -443,7 +443,7 @@ class Supervisor:
         return {"rise": round(rise, 2), "since_off_min": round(since_off / 60, 1)}
 
     def _pre_change(self, inputs: Inputs, target: float, indoor: float | None) -> dict | None:
-        """0.48.3: the target goes down soon (night start, a preset or manual target running out) and the room is
+        """the target goes down soon (night start, a preset or manual target running out) and the room is
         already at or above the coming target – a burn started now would give its heat after the change. Returns
         the change (time, coming target, minutes left) or None (start as usual)."""
         cfg = self.cfg
@@ -463,8 +463,8 @@ class Supervisor:
             return None
         hold = {"at": at, "target": round(after, 2), "min_left": round(left / 60, 1)}
         if tau is not None and outdoor is not None:
-            # 0.50.0: left alone, where will the room be at the change? Further out than pre_change_s it must stay at
-            # or above the coming target and within pre_change_sag of the current one. 0.52.1: within pre_change_s
+            # left alone, where will the room be at the change? Further out than pre_change_s it must stay at
+            # or above the coming target and within pre_change_sag of the current one. Within pre_change_s
             # too, the room may not fall more than pre_change_sag (from the target, or from the room when it is
             # already below it) – a light house loses ~1 °C in 30 minutes, a heavy one barely moves in two hours.
             predicted = predict(indoor, self.equilibrium(outdoor), tau, left / 3600)
@@ -477,7 +477,7 @@ class Supervisor:
         return hold
 
     def equilibrium(self, outdoor: float | None) -> float | None:
-        """0.50.0: where the room settles without heat – the outdoor temperature lifted by the free heat."""
+        """where the room settles without heat – the outdoor temperature lifted by the free heat."""
         if outdoor is None:
             return None
         model = self.heat_need.model()
@@ -486,17 +486,17 @@ class Supervisor:
         return outdoor + max(model[1], 0.0) / model[0]
 
     def _night(self) -> tuple:
-        """0.67.0: the night's times with the optional weekend ones (core/schedule.py)."""
+        """the night's times with the optional weekend ones (core/schedule.py)."""
         cfg = self.cfg
         return cfg.night_start, cfg.night_end, cfg.night_start_weekend or None, cfg.night_end_weekend or None
 
     def _night_end_at(self, now: datetime) -> datetime | None:
-        if self.week:  # 0.72.0: the end of the program's sleep level
+        if self.week:  # the end of the program's sleep level
             return week.level_end(self.week, now) if week.level_at(self.week, now) == "sleep" else None
         return schedule.night_end_at(now, *self._night())
 
     def level_target(self, level: str) -> float:
-        """0.72.0: a weekly program level's temperature."""
+        """a weekly program level's temperature."""
         cfg = self.cfg
         return {"comfort": cfg.target_comfort, "sleep": cfg.target_night, "eco": cfg.target_eco}.get(level, cfg.target_home)
 
@@ -507,11 +507,11 @@ class Supervisor:
         return self.cfg.target_home
 
     def _optimal_start(self, inputs: Inputs, base: float) -> bool:
-        """0.50.0: the night target would hold until the night end, but the room has to be at the home target by
+        """the night target would hold until the night end, but the room has to be at the home target by
         then. With the time constant the room's fall until the night end is predicted; the burn minutes per degree
         (learned from the boosts) plus the radiators' delay tell how long the rise takes. When that is as long as
         the time left, the home target starts now (and stays until the night end)."""
-        cfg, now = self.cfg, inputs.now
+        now = inputs.now
         if self._early is not None:
             if now < self._early["until"] and self._is_night(now) and self.preset is None \
                     and inputs.presence == Presence.HOME:
@@ -525,14 +525,14 @@ class Supervisor:
         return True
 
     def _early_plan(self, inputs: Inputs, base: float) -> dict | None:
-        """The optimal start's sum (0.79.0: apart, so the time left before it can be told too): the minutes left until
+        """The optimal start's sum (apart, so the time left before it can be told too): the minutes left until
         the night end and the minutes the rise would take. None when no optimal start is in question."""
         cfg, now = self.cfg, inputs.now
         if not (cfg.optimal_start and self.drive.relay) or self.preset is not None \
                 or self.manual_target is not None or inputs.presence != Presence.HOME or not self._is_night(now):
             return None
         until = self._night_end_at(now)
-        goal = self._wake_target(until)  # 0.72.0: with a weekly program the level after the night
+        goal = self._wake_target(until)  # with a weekly program the level after the night
         if goal <= base:
             return None
         indoor = inputs.indoor.fresh(cfg.sensor_max_age_s)
@@ -554,7 +554,7 @@ class Supervisor:
         return {"until": until, "goal": goal, "left_min": left_min, "needed_min": needed, "expected": expected, "tau": tau}
 
     def _preheat_soon(self, inputs: Inputs, target: float, indoor: float | None) -> dict | None:
-        """0.79.0 (the developer's house, 11-23 and 11-24 mornings): a 6-minute regulating run 1 and 14 minutes before
+        """the developer's house, 11-23 and 11-24 mornings: a 6-minute regulating run 1 and 14 minutes before
         the optimal start, then the start waited out the minimum pause – two burner starts minutes apart. When the
         optimal start begins within preheat_hold_min and the room is at most preheat_hold_gap under its night target,
         no new run starts: the room's small fall only brings the optimal start a little earlier. A running burn is
@@ -602,7 +602,7 @@ class Supervisor:
         return self._next_boundary(inputs.now)
 
     def _next_boundary(self, now: datetime) -> datetime | None:
-        """The next night start or end (0.67.0: the weekend night's too; 0.72.0: the weekly program's next change)."""
+        """The next night start or end (the weekend night's too; the weekly program's next change)."""
         if self.week:
             return week.next_change(self.week, now)
         return schedule.next_boundary(now, *self._night())
@@ -613,19 +613,19 @@ class Supervisor:
         return schedule.is_night(now, *self._night())
 
     def active_preset(self, now: datetime) -> str:
-        """The preset the target comes from now (0.24.0): a set preset, or for auto the presence and the schedule."""
+        """The preset the target comes from now: a set preset, or for auto the presence and the schedule."""
         if self.preset and self.preset != "boost":
             return self.preset
         if self._last_presence == Presence.VACATION:
             return "vacation"
         if self._last_presence == Presence.AWAY:
             return "away"
-        if self.week:  # 0.72.0: the weekly program's level
+        if self.week:  # the weekly program's level
             return week.level_at(self.week, now)
         return "sleep" if self._is_night(now) else "home"
 
     def summary_context(self, now: datetime) -> dict:
-        """0.84.0: where the target comes from and when it changes next – for the plain "why (not) heating" summary
+        """where the target comes from and when it changes next – for the plain "why (not) heating" summary
         (core/summary.py). Read only: nothing here changes the supervisor's state."""
         presence = self._last_presence or Presence.HOME
         if self.preset is not None:
@@ -667,7 +667,7 @@ class Supervisor:
             return cfg.target_vacation
         if inputs.presence == Presence.AWAY:
             return cfg.target_away
-        if self.week:  # 0.72.0
+        if self.week:
             return self.level_target(week.level_at(self.week, inputs.now))
         return cfg.target_night if self._is_night(inputs.now) else cfg.target_home
 
@@ -706,7 +706,7 @@ class Supervisor:
         if self._window_since is None:
             self._window_since = inputs.now
             if inputs.uptime_s < self.cfg.restart_grace_s:
-                # 0.44.5 (as Versatile Thermostat #2147): open already when Home Assistant started – no new delay
+                # as Versatile Thermostat #2147: open already when Home Assistant started – no new delay
                 self._window_since = inputs.now - timedelta(seconds=self.cfg.window_delay_s)
         return (inputs.now - self._window_since).total_seconds() >= self.cfg.window_delay_s
 
@@ -739,7 +739,7 @@ class Supervisor:
             self._fail_start_temp = indoor
             self._fail_partial = False
         if cfg.catchup_gap > 0 and self.drive.pwm_cycle and self._last_partial:
-            # 0.69.0: after a catch-up the room settles back towards where the TPI's share holds it – it cools while
+            # after a catch-up the room settles back towards where the TPI's share holds it – it cools while
             # the relay still runs part of the cycle. Only a window with the whole cycle given counts: a dead source
             # still shows, the catch-up gives the whole cycle 30 min after the room is 0.5 °C behind.
             self._fail_partial = True
@@ -912,7 +912,7 @@ class Supervisor:
 
     def _storage_decision(self, inputs: Inputs, reason: Reason, target: float, indoor: float | None,
                           outdoor: float | None, loss, need) -> Decision:
-        """Storage heater: night charge by the outdoor daily average, day discharge by the room (0.31.0)."""
+        """Storage heater: night charge by the outdoor daily average, day discharge by the room."""
         cfg, now = self.cfg, inputs.now
         frost = reason == Reason.FROST
         if frost:
@@ -969,16 +969,16 @@ class Supervisor:
                 # a run the floor tempering started does not keep going as a regulating run
                 want = (self._gate.output and not self._temper_run) or indoor <= target - cfg.onoff_hysteresis
                 if want and not self._gate.output and self._pre_hold is not None:
-                    want = False  # 0.48.3: the target goes down soon, the room is warm enough for it
+                    want = False  # the target goes down soon, the room is warm enough for it
                     details = {"pre_change": self._pre_hold}
                 elif want and not self._gate.output and self._preheat_hold is not None:
-                    want = False  # 0.79.0: the optimal start begins soon – one start instead of two
+                    want = False  # the optimal start begins soon – one start instead of two
                     details = {"preheat_soon": self._preheat_hold}
             else:
                 want = demand > 0  # boost, frost; at target, window, summer, off: no
             min_on, min_off = (cfg.hp_min_on_s, cfg.hp_min_off_s) if cfg.heat_pump else (cfg.min_on_s, cfg.min_off_s)
             if reason == Reason.SENSOR_LOST and demand > 0 and not floor_led:
-                # 0.39.3: no room reading and no floor fallback (0.36.0, that one follows the floor reading) – the
+                # no room reading and no floor fallback (that one follows the floor reading) – the
                 # blind demand is a share of the time, not "on": one minimum run, then a pause long enough to keep
                 # that share (without PWM the source would heat without end).
                 share = max(0.05, min(1.0, demand))
@@ -1004,7 +1004,7 @@ class Supervisor:
         if cfg.demand_contact:
             if inputs.call is not None:
                 return self._contact(inputs, window)
-            # The wall thermostat's contact is lost. 0.39.3: with a room reading the instance regulates by it and
+            # The wall thermostat's contact is lost. With a room reading the instance regulates by it and
             # its own target until the contact is back; without one, the lost-sensor path (floor fallback or blind).
             self._contact_backup = indoor is not None
         if indoor is None and inputs.uptime_s < cfg.restart_grace_s:
@@ -1026,7 +1026,7 @@ class Supervisor:
             if warm or not (inputs.enabled or cold):
                 return (Reason.SENSOR_LOST if inputs.enabled else Reason.DISABLED), 0.0
             if window and not cold:
-                # 0.92.0 (audit HC-066): an open window stops the blind fallback too (frost weather still heats)
+                # audit HC-066: an open window stops the blind fallback too (frost weather still heats)
                 return Reason.WINDOW, 0.0
             # Below the minimum run time the burner would never start at all.
             return Reason.SENSOR_LOST, max(cfg.sensor_lost_demand, cfg.min_on_s / cfg.cycle_s)
@@ -1039,10 +1039,10 @@ class Supervisor:
         if indoor >= target - cfg.restart_margin and (
                 inputs.uptime_s < cfg.restart_grace_s
                 or (not inputs.indoor_confirmed and inputs.uptime_s < cfg.restart_sensor_wait_s)):
-            # 0.77.3: a restored, not yet re-reported room reading starts no burn and ends no after-heat watch
+            # a restored, not yet re-reported room reading starts no burn and ends no after-heat watch
             return Reason.RESTART_HOLD, 0.0
         if indoor >= target + cfg.overshoot_stop:
-            # 0.48.2: the after-heat watch goes on above the target too – the boost's lesson used to wait until the
+            # the after-heat watch goes on above the target too – the boost's lesson used to wait until the
             # house fell back to regulating (and a restart in between lost it)
             self._quiet(inputs.now, target, indoor)
             return Reason.AT_TARGET, 0.0
@@ -1056,7 +1056,7 @@ class Supervisor:
         return Reason.REGULATING, -1.0
 
     def _contact(self, inputs: Inputs, window: bool) -> tuple[Reason, float]:
-        """A wired wall thermostat gives the demand (0.38.0): its contact on = heat, off = no heat. No boost, no
+        """A wired wall thermostat gives the demand: its contact on = heat, off = no heat. No boost, no
         after-heat, the regulator is held; restart, off, window and summer still come first."""
         if inputs.uptime_s < self.cfg.restart_grace_s:
             return Reason.RESTART_HOLD, 0.0
@@ -1072,7 +1072,7 @@ class Supervisor:
         """Floor temperature limit: details when heating must stop (the floor is too warm, or – where the floor
         sensor is required – it has no fresh reading); None when the floor allows heat."""
         cfg = self.cfg
-        limit = floor_limit_of(cfg)  # floor_max, or by the covering and the probe position (0.37.0)
+        limit = floor_limit_of(cfg)  # floor_max, or by the covering and the probe position
         if limit <= 0 and not cfg.floor_required:
             return None
         # Many sensors report only on a change: a cold, still floor may stay silent for an hour. While heating the
@@ -1103,7 +1103,7 @@ class Supervisor:
         return round(shown + temper_offset_of(cfg), 2)
 
     def _floor_latch(self, inputs: Inputs, shown: float, use: bool) -> dict | None:
-        """Floor tempering (0.35.0) and the floor fallback of a lost room thermometer (0.36.0): the latch on the floor
+        """Floor tempering and the floor fallback of a lost room thermometer: the latch on the floor
         reading, with hysteresis. None when it does not apply (not used now, not a floor system, not a relay control,
         no fresh floor reading)."""
         cfg = self.cfg
@@ -1131,7 +1131,7 @@ class Supervisor:
         if reason in (Reason.DISABLED, Reason.WINDOW, Reason.SEASON_OFF):
             return reason, ExternalCommand("off", target)
         if inputs.managed_off and self.drive.adopt_manual:
-            # 0.42.0: switched off by hand on the thermostat itself – respected (only frost overrides it)
+            # switched off by hand on the thermostat itself – respected (only frost overrides it)
             return Reason.MANAGED_OFF, ExternalCommand("off", target)
         if (inputs.uptime_s < cfg.restart_burn_window_s and inputs.actual_heating and indoor is not None
                 and indoor >= target + cfg.overshoot_stop):
@@ -1155,7 +1155,7 @@ class Supervisor:
         elif reason in (Reason.EXTERNAL,):
             mode, aim = "heat", target
             assist = inputs.assist_target is not None and inputs.assist_target > target
-            # 0.70.1: only a door open for `assist_delay_s` counts; a quick walk through does not raise the unit
+            # only a door open for `assist_delay_s` counts; a quick walk through does not raise the unit
             if not assist:
                 self._assist_since = None
             elif getattr(self, "_assist_since", None) is None:
@@ -1163,8 +1163,8 @@ class Supervisor:
             if assist and (now - self._assist_since).total_seconds() >= cfg.assist_delay_s:
                 aim = inputs.assist_target  # cheaper than the boiler and the door is open: help the house
                 if cfg.assist_max_setpoint > 0:
-                    hi = max(lo, min(hi, cfg.assist_max_setpoint))  # 0.70.1: and not past this on the unit
-            # 0.71.3: the integral gathered for one aim does not belong to the other – when help for the house
+                    hi = max(lo, min(hi, cfg.assist_max_setpoint))  # and not past this on the unit
+            # the integral gathered for one aim does not belong to the other – when help for the house
             # starts or ends, it starts again from zero (11-17: +1 °C left from the morning's help kept the terrace
             # unit at 21 °C for its own 18 °C target)
             assisting = aim != target
@@ -1176,7 +1176,7 @@ class Supervisor:
             # heat setpoint must fit the unit (frost asks for 8 °C, most units start at 16 °C and refuse less).
             if command.hvac == "heat":
                 command = ExternalCommand("heat", min(max(command.target, lo), hi))
-            self.ac.hold(now)  # 0.44.1: no integral jump when regulation resumes
+            self.ac.hold(now)  # no integral jump when regulation resumes
             return reason, command, {}
         c = self.ac.step(now, mode, aim, indoor, inputs.unit_temp, step, lo, hi)
         details = {"ac_mode": mode, "setpoint": c.setpoint, "aim": aim, "assist": aim != target and mode == "heat",
@@ -1190,7 +1190,7 @@ class Supervisor:
 
     def step(self, inputs: Inputs) -> Decision:
         if inputs.safety_stop:
-            return self._safety_stop(inputs)  # 0.77.0: before everything – no frost heat, no valve exercise
+            return self._safety_stop(inputs)  # before everything – no frost heat, no valve exercise
         decision = self._step(inputs)
         if self._early is not None:
             early = {k: v for k, v in self._early.items() if k != "since"}
@@ -1231,11 +1231,11 @@ class Supervisor:
         self.heat_need.update(now, indoor, outdoor, inputs.heat_energy_kwh, window=bool(window or inputs.window_open))
         loss = self.heat_need.loss_kw_per_k
         need = self.heat_need.need_kw(shown, outdoor) if outdoor is not None else None  # shown: what the user set
-        # 0.92.0 (audit HC-059): the regulation (feed-forward, the sensor-lost model) asks for the heat of the target it
+        # audit HC-059: the regulation (feed-forward, the sensor-lost model) asks for the heat of the target it
         # really runs to – lower while a cheaper source leads
         need_ctl = self.heat_need.need_kw(target, outdoor) if outdoor is not None and yielding else need
         if self.drive.relay:
-            # 0.50.0: τ from the quiet stretches (no burn, window closed, no other source counted)
+            # τ from the quiet stretches (no burn, window closed, no other source counted)
             self.tau.update(now, bool(heating), not window and not inputs.window_open and inputs.other_heat_kw < 0.05
                             and not self._frost and not inputs.hp_mode, indoor, self.equilibrium(outdoor))
         frost_temp = indoor
@@ -1249,7 +1249,7 @@ class Supervisor:
         blind = None
         if (reason == Reason.SENSOR_LOST and demand > 0 and cfg.sensor_lost_model and need_ctl is not None
                 and cfg.boiler_power_kw > 0 and cfg.sensor_lost_demand > 0):
-            # 0.40.0: the learned heat loss tells how much the house needs now – a fixed 35 % overheats it in mild
+            # the learned heat loss tells how much the house needs now – a fixed 35 % overheats it in mild
             # weather and may be short in a cold spell. Never below one minimum run per cycle.
             share = max(need_ctl - inputs.other_heat_kw, 0.0) / cfg.boiler_power_kw
             demand = round(min(1.0, max(share, cfg.min_on_s / cfg.cycle_s)), 3)
@@ -1258,8 +1258,8 @@ class Supervisor:
         floor_block = self._floor_block(inputs)
         if floor_block is not None and reason not in (Reason.DISABLED, Reason.WINDOW, Reason.SEASON_OFF):
             reason, demand = Reason.FLOOR_LIMIT, 0.0
-        # Floor tempering (0.35.0): the room is warm enough, the floor slab is kept warm; never above the room margin.
-        # Lost room thermometer (0.36.0): the floor sensor keeps the floor at the same target instead of a blind demand.
+        # Floor tempering: the room is warm enough, the floor slab is kept warm; never above the room margin.
+        # Lost room thermometer: the floor sensor keeps the floor at the same target instead of a blind demand.
         lost = reason == Reason.SENSOR_LOST and cfg.floor_fallback
         latch = self._floor_latch(inputs, shown, cfg.floor_temper or lost)
         fallback = None
@@ -1269,7 +1269,7 @@ class Supervisor:
             fallback = {"floor_fallback": True, "floor": latch["floor"], "floor_target": latch["floor_target"]}
         tempering = None
         # A wall thermostat that asks for nothing counts as at target. Without a room thermometer there is no margin
-        # check and the instance's own room target means nothing (the wall thermostat has its own): 0.39.3 – then
+        # check and the instance's own room target means nothing (the wall thermostat has its own): then
         # only the absolute night value tempers, in its own hours; "room target + offset" would heat against it.
         absolute = cfg.floor_temper_night > 0 and (self._is_night(now) or self.active_preset(now) == "sleep")
         if (cfg.floor_temper and latch is not None and latch["on"]
@@ -1296,7 +1296,7 @@ class Supervisor:
         if cfg.floor_cooling and self.drive.may_cool and reason == Reason.SEASON_OFF:
             return self._cool_decision(inputs, indoor, outdoor, loss, need)
 
-        if self.drive.finish == TRV:  # 0.81.0: TRV heads only – the rooms' heads get their targets; nothing to switch here
+        if self.drive.finish == TRV:  # TRV heads only – the rooms' heads get their targets; nothing to switch here
             return Decision(now, reason, target, indoor, outdoor, fault=self.fault, loss_kw_per_k=loss, heat_need_kw=need,
                             other_heat_kw=inputs.other_heat_kw, details=dict(floor_details))
         if self.drive.managed:
@@ -1315,7 +1315,7 @@ class Supervisor:
         settled = self._target_since is not None and (now - self._target_since).total_seconds() >= cfg.learning_settle_s
         if (reason in (Reason.REGULATING, Reason.AT_TARGET) and inputs.presence == Presence.HOME and settled
                 and indoor is not None and self.learner.boost is None and not yielding and tempering is None
-                and self.drive.pwm_cycle):  # 0.92.0 (audit HC-054): the TPI strength learns from TPI / PID only
+                and self.drive.pwm_cycle):  # audit HC-054: the TPI strength learns from TPI / PID only
             self.learner.regulating(now, dt, target, indoor, saturated=self._catchup)
         if self.drive.finish == CURVE:
             return self._curve_decision(inputs, reason, target, indoor, outdoor, loss, need)
@@ -1333,14 +1333,14 @@ class Supervisor:
             if decision.reason == Reason.FLOOR_TEMPER:
                 floor_details = {**floor_details, **tempering}
             return replace(decision, details={**decision.details, **floor_details}) if floor_details else decision
-        if indoor is not None:  # 0.44.3: the recent room readings for coasting (every step, not only regulating)
+        if indoor is not None:  # the recent room readings for coasting (every step, not only regulating)
             self._indoor_log.append((now, indoor))
             cut = now - timedelta(seconds=cfg.coast_lookback_s + 600)
             while len(self._indoor_log) > 2 and self._indoor_log[1][0] <= cut:
                 self._indoor_log.pop(0)
         no_power = inputs.power_available is False  # controlled power off: no heat now, no integral wind-up
         if self.drive.pwm_cycle:
-            self._catchup_mode(now, inputs.circuits, inputs.uptime_s < cfg.catchup_low_confirm_s)  # 0.74.0: before the catch-up – it sets its thresholds
+            self._catchup_mode(now, inputs.circuits, inputs.uptime_s < cfg.catchup_low_confirm_s)  # before the catch-up – it sets its thresholds
         if reason == Reason.REGULATING and not no_power:
             if hasattr(self.regulator, "offset"):
                 self.regulator.coef_int = self.learner.tpi_coef_int
@@ -1353,7 +1353,7 @@ class Supervisor:
             demand = self.regulator.update(target, indoor, outdoor, now, feedforward)
             coast = self._coasting(now, target, indoor) if 0 < demand <= cfg.coast_max_demand else None
             if coast is not None:
-                # 0.44.3: the room still rises towards a near target after a burn – wait for it instead of starting
+                # the room still rises towards a near target after a burn – wait for it instead of starting
                 # again (11-12: a second 7-min burn at 22.4 / 22.5 took the room to 22.8), and keep the integral
                 if integral_before is not None and self.regulator.integral > integral_before:
                     self.regulator.integral = integral_before
@@ -1365,10 +1365,10 @@ class Supervisor:
                 demand = max(demand, min(1.0, (cfg.min_on_s + 60) / cfg.cycle_s))
             catchup = self._catchup_step(now, target, indoor, yielding)
             if catchup is not None:
-                demand, coasting = 1.0, None  # 0.69.0: a room long behind gets the whole cycle, no PWM pause
+                demand, coasting = 1.0, None  # a room long behind gets the whole cycle, no PWM pause
             if (self._pre_hold is not None or (self._preheat_hold is not None and demand < 1.0)) and demand > 0 \
                     and not self.pwm.output:
-                # 0.48.3: the target goes down soon and the room is already warm enough for it – no new start
+                # the target goes down soon and the room is already warm enough for it – no new start
                 if integral_before is not None and self.regulator.integral > integral_before:
                     self.regulator.integral = integral_before
                 demand = 0.0

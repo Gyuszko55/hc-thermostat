@@ -1,4 +1,4 @@
-"""0.46.0: the rooms in the options – areas ticked in a list, then every room in its own fold-out section.
+"""the rooms in the options – areas ticked in a list, then every room in its own fold-out section.
 
 Step 1 (rooms): the home's name, the areas as a check list (with what each has), rooms without an area.
 Step 2 (room_details): the leading room and the tolerance on top, then one section per room with the area's devices
@@ -142,7 +142,7 @@ def new_room(area: dict, taken_heads: set[str]) -> dict:
     return {"key": area["area"], "name": area["name"], "area": area["area"], "sensors": sensors, "trvs": heads,
             "mode": FOLLOW, "offset": 0.0, "presence": presence if heads else [], "absent_min": 15.0,
             "setback": 2.0, "demand": False, "windows": windows, "new": True,
-            "radiators": [r["id"] for r in area.get("radiators") or []],  # 0.48.0
+            "radiators": [r["id"] for r in area.get("radiators") or []],
             "humidity": [h["id"] for h in area.get("humidity") or []]}
 
 
@@ -207,7 +207,7 @@ def room_candidates(room: dict, area: dict | None, tracking: list[dict], exclude
                  *mine("trvs")],
         "presence": [*[p["id"] for p in area.get("presence") or []], *[x["id"] for x in tracking], *mine("presence")],
         "windows": [*[w["id"] for w in area.get("windows") or []], *mine("windows")],
-        # 0.48.0: radiator thermometers (named so, then the area's other thermometers) and humidity sensors
+        # radiator thermometers (named so, then the area's other thermometers) and humidity sensors
         "radiators": [*[r["id"] for r in area.get("radiators") or []],
                       *[s["id"] for s in area.get("sensors") or [] if not s.get("head")], *mine("radiators")],
         "humidity": [*[h["id"] for h in area.get("humidity") or []], *mine("humidity")],
@@ -236,7 +236,7 @@ def room_section(hass, lang: str, room: dict, cands: dict, leading: str | None, 
         vol.Required(w["name"], default=room["name"]): TextSelector(),
         vol.Optional(w["sensors"], default=list(room.get("sensors") or [])): _checks(_options(hass, cands["sensors"], head_marks)),
     }
-    if room["key"] != leading:  # 0.53.0: a room of the house this source does not heat (measured only)
+    if room["key"] != leading:  # a room of the house this source does not heat (measured only)
         fields[vol.Required(w["unheated"], default=room.get("heated") is False)] = BooleanSelector()
     if cands["trvs"]:
         fields[vol.Optional(w["trvs"], default=list(room.get("trvs") or []))] = _checks(_options(hass, cands["trvs"]))
@@ -249,7 +249,7 @@ def room_section(hass, lang: str, room: dict, cands: dict, leading: str | None, 
     if cands.get("radiators"):
         fields[vol.Optional(w["radiators"], default=list(room.get("radiators") or []))] = \
             _checks(_options(hass, cands["radiators"]))
-    # 0.50.0: a room without one gets the humidity sensors of its thermometers' devices ticked
+    # a room without one gets the humidity sensors of its thermometers' devices ticked
     from .rooms_ha import humidity_of
     auto_rh = [] if room.get("humidity") else humidity_of(hass, room.get("sensors") or [])
     if auto_rh:
@@ -307,7 +307,7 @@ def read_section(hass, lang: str, room: dict, data: dict) -> dict:
     """One section's answer back into a room dict (the fields not shown keep the room's values)."""
     w = WORDS[lang]
     out = {**room, "name": str(data.get(w["name"], room["name"]) or "").strip()}
-    if w["unheated"] in data:  # 0.53.0
+    if w["unheated"] in data:
         if data.get(w["unheated"]):
             out["heated"] = False
         else:
@@ -357,7 +357,7 @@ def check_rooms(lang: str, rooms: list[dict], leading: str | None, confirm: bool
         if r["name"].casefold() in seen_names:
             return problem_text(lang, "room_name_taken", label)
         seen_names.add(r["name"].casefold())
-        # 0.72.1: a room without a thermometer or a head is allowed – a hallway on the house drawing, heated through
+        # a room without a thermometer or a head is allowed – a hallway on the house drawing, heated through
         # the boiler, nothing measured there (it was refused, and then no room of the instance could be saved)
         if r.get("heated") is False and r.get("trvs") and r["key"] != leading:
             return problem_text(lang, "unheated_trv", label)

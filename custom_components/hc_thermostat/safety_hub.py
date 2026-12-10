@@ -1,4 +1,4 @@
-"""0.77.0: one life-safety latch for every HC instance that watches safety inputs (core/safety.py). Kept in hass.data,
+"""one life-safety latch for every HC instance that watches safety inputs (core/safety.py). Kept in hass.data,
 saved at once when it trips or clears, announced by an event, a persistent notification and a Repairs entry."""
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ _LOGGER = logging.getLogger(__name__)
 EVENT_STOP = f"{DOMAIN}_safety_stop"
 EVENT_CLEAR = f"{DOMAIN}_safety_clear"
 ISSUE_ID = "safety_stop"
-LOST_ISSUE_ID = "safety_input_lost"  # 0.78.2
+LOST_ISSUE_ID = "safety_input_lost"
 NOTE_ID = f"{DOMAIN}_safety_stop"
 
 
@@ -47,7 +47,7 @@ class SafetyHub:
         self._listen()
 
     def _listen(self) -> None:
-        """0.92.1 (audit HC-125): an input's change wakes every HC instance at once (its next decision checks the latch)
+        """audit HC-125: an input's change wakes every HC instance at once (its next decision checks the latch)
         instead of waiting up to 30 s for the next step. The wired chain stays the real stop."""
         unsub = getattr(self, "_unsub", None)
         if unsub is not None:
@@ -62,7 +62,7 @@ class SafetyHub:
         except Exception:  # noqa: BLE001 – without the event the 30 s step still checks
             _LOGGER.debug("Could not listen to the safety inputs", exc_info=True)
 
-    @callback  # 0.93.1 (review): in the event loop – unmarked, HA ran it in a worker thread and async_create_task failed there
+    @callback  # review: in the event loop – unmarked, HA ran it in a worker thread and async_create_task failed there
     def _changed(self, event) -> None:
         new = event.data.get("new_state")
         if new is None or new.state not in ALARM_STATES:
@@ -83,7 +83,7 @@ class SafetyHub:
 
     def check(self, now: datetime) -> bool:
         states = {}
-        # 0.92.1 (audit HC-130): while the stop holds, the inputs that tripped it are read too – taking one out of the
+        # audit HC-130: while the stop holds, the inputs that tripped it are read too – taking one out of the
         # settings cannot let the stop go with that detector still in alarm (or unread)
         ids = sorted(set(self.inputs()) | (set(self.latch.by) if self.latch.tripped else set()))
         for eid in ids:
@@ -93,7 +93,7 @@ class SafetyHub:
         held = self.latch.check(now, states)
         grew = held and was and sorted(getattr(self.latch, "by", []) or []) != sorted(was_by)
         if (held and not was) or grew:
-            # 0.92.1 (audit HC-110): a further alarm during a held stop is saved and announced too (the stop itself
+            # audit HC-110: a further alarm during a held stop is saved and announced too (the stop itself
             # holds either way; the record says every source)
             self.hass.async_create_task(self._store.async_save(self.latch.state()))
         if held and (not self._announced or grew):
@@ -105,7 +105,7 @@ class SafetyHub:
         return held
 
     def _sync_lost(self, now: datetime) -> None:
-        """0.78.2 (security review): a safety input without a reading does not trip the stop (the wired chain is the
+        """security review: a safety input without a reading does not trip the stop (the wired chain is the
         real stop) – but after UNKNOWN_REPORT_S it is a Repairs entry, so nobody believes it is watched."""
         lost = tuple(self.latch.lost(now))
         if lost == self._lost_shown:
@@ -131,7 +131,7 @@ class SafetyHub:
         self._announced = False
         self.hass.async_create_task(self._store.async_save(self.latch.state()))
         self.hass.bus.async_fire(EVENT_CLEAR, {"by": who, "at": now.isoformat()})
-        self._wake_all()  # 0.92.1 (audit HC-128): every instance back together, not at its own next step
+        self._wake_all()  # audit HC-128: every instance back together, not at its own next step
         try:
             ir.async_delete_issue(self.hass, DOMAIN, ISSUE_ID)
             from homeassistant.components import persistent_notification
@@ -154,7 +154,7 @@ class SafetyHub:
         self._notices()
 
     def _notices(self) -> None:
-        """The Repairs entry and the notification of a held stop. 0.92.1 (audit HC-142): one that could not be made is
+        """The Repairs entry and the notification of a held stop. audit HC-142: one that could not be made is
         made again on the next check (the event is not sent again)."""
         info = self.latch.info()
         hu = str(getattr(self.hass.config, "language", "") or "").startswith("hu")
@@ -180,7 +180,7 @@ class SafetyHub:
 
 
 def sync_source_problem(hass, entry, entity: str | None, error: str | None, owner) -> None:
-    """0.92.1 (audit HC-171 / 172): a heat source HC switches directly (central boiler, buffer) that cannot be switched –
+    """audit HC-171 / 172: a heat source HC switches directly (central boiler, buffer) that cannot be switched –
     the call raises, or the entity is unavailable – for three steps in a row is a Repairs entry ("write_error"); it
     goes when a switch works again. `owner` keeps the streak and what is shown."""
     owner._src_streak = (getattr(owner, "_src_streak", 0) + 1) if error else 0
@@ -203,7 +203,7 @@ def sync_source_problem(hass, entry, entity: str | None, error: str | None, owne
 
 
 def sync_stop_unconfirmed(hass, entry, stop: bool, entity: str | None, owner) -> None:
-    """0.92.1 (audit HC-116): a life-safety stop whose heat source HC cannot see off (unavailable, unknown, gone, or
+    """audit HC-116: a life-safety stop whose heat source HC cannot see off (unavailable, unknown, gone, or
     still on after the command) for two steps in a row is a Repairs entry – the decision is off, the device is not
     confirmed. `owner` (the coordinator) keeps the streak and what is shown."""
     state = hass.states.get(entity) if entity else None
@@ -228,7 +228,7 @@ def sync_stop_unconfirmed(hass, entry, stop: bool, entity: str | None, owner) ->
 
 
 def stop_hub(hass, own: SafetyHub | None = None) -> SafetyHub | None:
-    """0.78.2 (security review M3): the latch an instance has to honour – its own (it watches safety inputs), else the
+    """security review M3: the latch an instance has to honour – its own (it watches safety inputs), else the
     shared one whenever any HC instance watches inputs or the latch holds. A central boiler, a buffer, a circuit or a
     room without inputs of its own stops with the house all the same."""
     if own is not None:
@@ -240,7 +240,7 @@ def stop_hub(hass, own: SafetyHub | None = None) -> SafetyHub | None:
 
 
 def stop_held(hass, now: datetime, own: SafetyHub | None = None) -> tuple[bool, list[str]]:
-    """0.78.2: (the stop holds?, the inputs that tripped it); a check that fails counts as what the latch last knew –
+    """(the stop holds?, the inputs that tripped it); a check that fails counts as what the latch last knew –
     unknown as tripped."""
     hub = stop_hub(hass, own)
     if hub is None:

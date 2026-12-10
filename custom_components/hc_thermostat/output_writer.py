@@ -1,4 +1,4 @@
-"""0.56.0: writes one target out – a flow target to a number / input_number / climate, or ON/OFF to a switch /
+"""writes one target out – a flow target to a number / input_number / climate, or ON/OFF to a switch /
 input_boolean / climate – through core/output_guard.py (one writer, no write in shadow, grace after a start,
 conflict detection, keep-alive). The value is clamped to the output's own min / max and rounded to its step."""
 
@@ -10,7 +10,7 @@ import logging
 from homeassistant.components import persistent_notification as pn
 from homeassistant.helpers import issue_registry as ir
 
-from .calls import call_service  # 0.93.1: a time limit on every output write
+from .calls import call_service  # a time limit on every output write
 from .core.output_guard import MODES, OutputGuard, effective, round_target
 from .const import DOMAIN
 from .units import CELSIUS, climate_temp_c, from_c, state_value_c, system_unit, to_c
@@ -23,8 +23,8 @@ class OutputWriter:
                  confirm_s: float = 60.0, round_mode: str = "device", restore_s: float = 0.0,
                  restore_tries: int = 3) -> None:
         self.hass = hass
-        self.round_mode = round_mode if round_mode in ("device", "half_up", "whole_up") else "device"  # 0.64.0
-        self.sent: float | None = None  # 0.64.0: the last value really sent (in the entity's unit)
+        self.round_mode = round_mode if round_mode in ("device", "half_up", "whole_up") else "device"
+        self.sent: float | None = None  # the last value really sent (in the entity's unit)
         self.entity_id = entity_id or None
         self.onoff = onoff
         self.guard = OutputGuard(tolerance=0.0 if onoff else 0.25, keepalive_s=keepalive_s, confirm_s=confirm_s,
@@ -45,9 +45,9 @@ class OutputWriter:
         if self.domain == "climate":
             if self.onoff:
                 if state.state in ("off", "cool", "dry", "fan_only"):
-                    # 0.92.0 (audit HC-080): a unit cooling, drying or only fanning is not giving heat
+                    # audit HC-080: a unit cooling, drying or only fanning is not giving heat
                     return 0.0, changed
-                # 0.73.0: with the supervised restore on, "on" is the heating mode HC switches to (heat, else
+                # with the supervised restore on, "on" is the heating mode HC switches to (heat, else
                 # heat_cool / auto) – a unit put into another mode (LocalTuya: auto instead of heat) differs
                 if self.guard.restore_after_s > 0 and state.state != self._heat_mode(state):
                     return 0.5, changed
@@ -65,7 +65,7 @@ class OutputWriter:
         value = from_c(value_c, attrs.get("unit_of_measurement"))
         step = attrs.get("step")
         step = step if isinstance(step, (int, float)) and step > 0 else 0
-        value = round_target(value, step, self.round_mode)  # 0.64.0: the entity's step, or up to 0.5 / 1
+        value = round_target(value, step, self.round_mode)  # the entity's step, or up to 0.5 / 1
         lo, hi = attrs.get("min"), attrs.get("max")
         if isinstance(lo, (int, float)):
             value = max(float(lo), value)
@@ -74,14 +74,14 @@ class OutputWriter:
         return value
 
     def _climate_value(self, state, value_c: float) -> float:
-        """0.57.1: a climate target as it will land – in the system unit, on the entity's own step (0.5 °C / 1 °F when
+        """a climate target as it will land – in the system unit, on the entity's own step (0.5 °C / 1 °F when
         it has none), within its min_temp / max_temp – so HC writes and compares what the device can hold."""
         attrs, unit = state.attributes, system_unit(self.hass)
         value = value_c if unit == CELSIUS else from_c(value_c, unit)
         step = attrs.get("target_temp_step")
         if not isinstance(step, (int, float)) or step <= 0:
             step = 0.5 if unit == CELSIUS else 1.0
-        value = round(round_target(value, step, self.round_mode), 2)  # 0.64.0: or up to 0.5 / 1
+        value = round(round_target(value, step, self.round_mode), 2)  # or up to 0.5 / 1
         lo, hi = attrs.get("min_temp"), attrs.get("max_temp")
         if isinstance(lo, (int, float)):
             value = max(float(lo), value)
@@ -91,7 +91,7 @@ class OutputWriter:
 
     @staticmethod
     def _heat_mode(state) -> str | None:
-        """0.57.1: the mode an ON request switches a climate to – heat, else heat_cool, else auto; never cool / dry /
+        """the mode an ON request switches a climate to – heat, else heat_cool, else auto; never cool / dry /
         fan_only (None: the climate has no heating mode, nothing is switched)."""
         modes = list(state.attributes.get("hvac_modes") or [])
         if not modes:
@@ -126,7 +126,7 @@ class OutputWriter:
                     force: bool = False) -> str:
         """Write `want` when the guard allows it; returns (and keeps) the status.
 
-        0.78.2 (security review H1): `force` – a life-safety stop. Shadow, a trial that ended, paused writing, the grace
+        security review H1: `force` – a life-safety stop. Shadow, a trial that ended, paused writing, the grace
         after a start and a conflict / an unaccepted / a given-up value do not hold it back: whenever the output shows
         another value than the stop's, it is written (every step, until it lands). Status "safety"."""
         if not self.entity_id:
@@ -147,7 +147,7 @@ class OutputWriter:
             unit = state.attributes.get("unit_of_measurement")
             want_cmp = to_c(landed, unit) if landed is not None else None
         elif current is not None and not self.onoff and want is not None:
-            # 0.57.1: a climate too – its step and min / max (it was compared and written unrounded before)
+            # a climate too – its step and min / max (it was compared and written unrounded before)
             state = self.hass.states.get(self.entity_id)
             landed = self._climate_value(state, want)
             want_cmp = landed if system_unit(self.hass) == CELSIUS else to_c(landed, system_unit(self.hass))
@@ -160,7 +160,7 @@ class OutputWriter:
                 self.guard.wrote(now, want_cmp)
                 self.error = None
             except Exception as err:  # a failed write must not stop the next decision
-                # 0.92.0 (audit HC-042 / 081): logged once per failure streak (tried again every step; the fault is in
+                # audit HC-042 / 081: logged once per failure streak (tried again every step; the fault is in
                 # the info and, with the WriteControl, a Repairs entry)
                 if self.error is None:
                     _LOGGER.warning("HC could not write %s: %s", self.entity_id, err)
@@ -194,7 +194,7 @@ class OutputWriter:
         return self.status
 
     def reported(self) -> float | None:
-        """0.64.0: the target the output reports back now (°C; None: unavailable / an ON-OFF output)."""
+        """the target the output reports back now (°C; None: unavailable / an ON-OFF output)."""
         if not self.entity_id or self.onoff:
             return None
         value, _ = self.read()
@@ -206,7 +206,7 @@ class OutputWriter:
 
 
 class WriteControl:
-    """The writing mode of a circuit / heat pump coordination instance (0.56.0): shadow, a supervised trial for
+    """The writing mode of a circuit / heat pump coordination instance: shadow, a supervised trial for
     `trial_hours` (it ends by itself: back to shadow, with a notification), or permanent; plus the pause switch."""
 
     def __init__(self, hass, entry, conf: dict) -> None:
@@ -251,7 +251,7 @@ class WriteControl:
         self.hass.config_entries.async_update_entry(self.entry, options=options)
 
     def note_conflict(self, writer: "OutputWriter") -> None:
-        """One notification when a target gets a second writer; cleared when it gives way. 0.73.0: a restore that
+        """One notification when a target gets a second writer; cleared when it gives way. A restore that
         failed every try is also a Repairs entry (cleared with it)."""
         key = writer.entity_id or ""
         self._sync_failed(writer)
@@ -267,7 +267,7 @@ class WriteControl:
                             "változik, vagy az eszköz magától vissza nem áll – nézd meg az eszközt és az üzemmódját.",
                             title="HC Thermostat", notification_id=f"hc_conflict_{self.entry.entry_id}_{key}")
         elif writer.status in ("conflict", "not_accepted") and key not in self._conflicts and getattr(writer.guard, "restore_after_s", 0) > 0:
-            # 0.73.0: the first lasting difference – a warning; the restore comes after the set time
+            # the first lasting difference – a warning; the restore comes after the set time
             self._conflicts.add(key)
             g = writer.guard
             mins = round(g.restore_after_s / 60)
@@ -294,12 +294,12 @@ class WriteControl:
                             "amíg az érték újra az övé nem lesz.",
                             title="HC Thermostat", notification_id=f"hc_conflict_{self.entry.entry_id}_{key}")
         elif writer.status not in ("conflict", "not_accepted", "failed") and key in self._conflicts \
-                and not (getattr(writer.guard, "restore_count", 0) and not getattr(writer.guard, "failed", False)):  # 0.73.0: kept while restoring
+                and not (getattr(writer.guard, "restore_count", 0) and not getattr(writer.guard, "failed", False)):  # kept while restoring
             self._conflicts.discard(key)
             pn.async_dismiss(self.hass, f"hc_conflict_{self.entry.entry_id}_{key}")
 
     def _sync_error(self, writer: "OutputWriter") -> None:
-        """0.92.0 (audit HC-025 / 042 / safety write): a write that keeps failing (the service call raises – the device
+        """audit HC-025 / 042 / safety write: a write that keeps failing (the service call raises – the device
         is offline, its integration broken) is a Repairs entry; it goes when a write works again."""
         key = writer.entity_id or ""
         issue_id = f"write_error_{self.entry.entry_id}_{key}"
@@ -322,7 +322,7 @@ class WriteControl:
                 shown.discard(key)
                 ir.async_delete_issue(self.hass, DOMAIN, issue_id)
         except Exception:  # the Repairs entry is a report – it must never stop the writing
-            shown.symmetric_difference_update({key})  # 0.92.1 (audit HC-100): undone – tried again next step
+            shown.symmetric_difference_update({key})  # audit HC-100: undone – tried again next step
             _LOGGER.debug("The Repairs entry could not be updated", exc_info=True)
 
     def _sync_failed(self, writer: "OutputWriter") -> None:
@@ -346,7 +346,7 @@ class WriteControl:
                 shown.discard(key)
                 ir.async_delete_issue(self.hass, DOMAIN, issue_id)
         except Exception:  # the Repairs entry is a report – it must never stop the writing
-            shown.symmetric_difference_update({key})  # 0.92.1 (audit HC-100): undone – tried again next step
+            shown.symmetric_difference_update({key})  # audit HC-100: undone – tried again next step
             _LOGGER.debug("The Repairs entry could not be updated", exc_info=True)
 
     def info(self, now: datetime) -> dict:

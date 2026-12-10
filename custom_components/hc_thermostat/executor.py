@@ -8,7 +8,7 @@ from typing import Any
 
 from homeassistant.util import dt as dt_util
 
-from .calls import call_service  # 0.93.1: a time limit on every output write
+from .calls import call_service  # a time limit on every output write
 from .const import DOMAIN, MODE_ACTIVE
 from .core.adapters import GenericAdapter, adapter_for
 from .core.fancoil import fan_at_level, fan_level
@@ -69,19 +69,19 @@ class Executor:
         self._cool_mode = cool_mode  # floor cooling: the heat pump's cooling switch
         self._cool_flow = cool_flow  # floor cooling: its own flow setpoint (else the heating flow entity)
         self._discharge = discharge  # storage heater: discharge fan / damper
-        self._keep_script = keep_script  # 0.41.0: re-arms a device-side off timer while the relay should stay on
+        self._keep_script = keep_script  # re-arms a device-side off timer while the relay should stay on
         self._fan = fan  # fan coil: its fan, by percentage  # air conditioner: heat and cool are both real modes, set exactly
-        self.adapter: GenericAdapter = adapter_for(None)  # 0.42.0: the managed thermostat's integration (coordinator)
-        self.paused = False  # 0.42.0: "HC supervision paused" – nothing is written to the managed thermostat
-        self.failed: set[str] = set()  # 0.47.0: the parts whose last call failed (relay, flow, fan, ...)
-        self.guard = None  # 0.76.0: a local guard (guard_client.GuardSender) takes the relay command as a lease
+        self.adapter: GenericAdapter = adapter_for(None)  # the managed thermostat's integration (coordinator)
+        self.paused = False  # "HC supervision paused" – nothing is written to the managed thermostat
+        self.failed: set[str] = set()  # the parts whose last call failed (relay, flow, fan, ...)
+        self.guard = None  # a local guard (guard_client.GuardSender) takes the relay command as a lease
 
     async def apply(self, decision: Decision) -> None:
-        # 0.78.2 (security review H1): a life-safety stop goes out also in shadow and with "HC supervision paused" –
+        # security review H1: a life-safety stop goes out also in shadow and with "HC supervision paused" –
         # switching heat off can never be the wrong thing then, and the latch was asked for by setting safety inputs
         if (self.mode != MODE_ACTIVE or self.paused) and decision.reason != Reason.SAFETY_STOP:
             return
-        # 0.47.0: every part on its own – a failing cooling switch, discharge fan or fan coil fan no longer takes the
+        # every part on its own – a failing cooling switch, discharge fan or fan coil fan no longer takes the
         # relay / flow / managed thermostat write of the same step with it; what failed is kept for the fault sensor
         parts = [("cool_mode", self._apply_cool_mode), ("discharge", self._apply_discharge), ("fan", self._apply_fan)]
         if decision.external is not None:
@@ -104,21 +104,21 @@ class Executor:
         if not self._actuator:
             return
         if self.guard is not None:
-            # 0.76.0: the guard switches the relay (one writer, its minimum times); the lease is renewed here, from
+            # the guard switches the relay (one writer, its minimum times); the lease is renewed here, from
             # HC's own decision step – the relay entity only shows what the guard did
-            # 0.78.2 (M1): a life-safety stop as the guard's own "safety" command – off at once, latched there
+            # M1: a life-safety stop as the guard's own "safety" command – off at once, latched there
             await self.guard.send(decision.now, bool(decision.output), safety=getattr(decision, "reason", None) == Reason.SAFETY_STOP)
             return
         state = self._hass.states.get(self._actuator)
         if state is None:
-            # 0.78.2 (security review): a relay entity that is gone (removed, renamed without HC knowing) is a failed
+            # security review: a relay entity that is gone (removed, renamed without HC knowing) is a failed
             # relay part – the fault sensor and Repairs show it; before, nothing was said while the device ran on
             raise LookupError(f"{self._actuator} does not exist")
         if state.state not in ("on", "off"):
             return
         want = "on" if decision.output else "off"
         if want == "on" and self._keep_script:
-            # 0.41.0: e.g. a Shelly "turn on with a 15-minute timer" – re-armed at every keep-alive, so a long burn is
+            # e.g. a Shelly "turn on with a 15-minute timer" – re-armed at every keep-alive, so a long burn is
             # never cut, while a dead Home Assistant leaves the relay on for 15 minutes at most. 0.78.2 (security
             # review): the relay goes ON only through the script, run to its end (a failing script is a failed relay
             # part, not a relay switched on without its timer)
@@ -138,7 +138,7 @@ class Executor:
             return
         state = self._hass.states.get(self._external)
         if state is None:
-            # 0.91.1 (code review): a managed thermostat that is gone (removed, renamed without HC knowing) is a failed
+            # code review: a managed thermostat that is gone (removed, renamed without HC knowing) is a failed
             # external part – the fault sensor and Repairs show it, as for the relay since 0.78.2; before, HC did
             # nothing and said nothing
             raise LookupError(f"{self._external} does not exist")
@@ -147,12 +147,12 @@ class Executor:
         command = decision.external
         attrs = state.attributes
         hvac, target = command.hvac, command.target
-        # 0.45.0: a climate takes its temperatures in Home Assistant's unit system – a °C target goes in as °F there
+        # a climate takes its temperatures in Home Assistant's unit system – a °C target goes in as °F there
         unit = system_unit(self._hass)
         if target is not None and unit != CELSIUS:
             target = from_c(target, unit)
         if not self._exact:
-            # 0.42.0: external control – the mode that means heat for this entity, the target fitted to its own step
+            # external control – the mode that means heat for this entity, the target fitted to its own step
             # and range (a 1 °C-step unit refuses 22.5). The AC control already steps and clamps its setpoint.
             if hvac == "heat":
                 hvac = self.adapter.heat_mode(attrs)
@@ -174,7 +174,7 @@ class Executor:
                 )
             except Exception:
                 if hasattr(log, "take_back"):
-                    log.take_back(self._external, before, mode=True)  # 0.92.1 (audit HC-106)
+                    log.take_back(self._external, before, mode=True)  # audit HC-106
                 raise
         if command.hvac in ("heat", "cool") and target is not None and not _same(attrs.get("temperature"), target):
             before = getattr(log, "_last", {}).get(self._external)
@@ -185,7 +185,7 @@ class Executor:
                 )
             except Exception:
                 if hasattr(log, "take_back"):
-                    log.take_back(self._external, before)  # 0.92.1 (audit HC-106)
+                    log.take_back(self._external, before)  # audit HC-106
                 raise
 
     async def _apply_fan(self, decision: Decision) -> None:
@@ -238,7 +238,7 @@ class Executor:
         if state is None or state.state in ("unavailable", "unknown"):
             return
         value = decision.flow_setpoint if decision.output and decision.flow_setpoint is not None else None
-        if value is not None:  # 0.45.0: a flow setpoint number in °F gets °F (its min / max below are its own)
+        if value is not None:  # a flow setpoint number in °F gets °F (its min / max below are its own)
             value = from_c(value, state.attributes.get("unit_of_measurement"))
         if value is None:
             if self._enable:
@@ -247,12 +247,12 @@ class Executor:
                 value = float(state.attributes.get("max", 30) or 30)
             else:
                 value = float(state.attributes.get("min", 0) or 0)  # no enable switch: the lowest setpoint means off
-        value = snap_number(state.attributes, value)  # 0.93.1 (review): on the entity's step, as it will show it
-        try:  # 0.92.0 (audit HC-024): against what the entity shows now – a setpoint changed elsewhere is written back
+        value = snap_number(state.attributes, value)  # review: on the entity's step, as it will show it
+        try:  # audit HC-024: against what the entity shows now – a setpoint changed elsewhere is written back
             shown = float(state.state)
         except (TypeError, ValueError):
             shown = self._last_flow
-        # 0.92.1 (audit HC-123): also the off value – written once, not every 30 s while it is already there
+        # audit HC-123: also the off value – written once, not every 30 s while it is already there
         if shown is not None and (abs(value - shown) < 0.5 if decision.output else abs(value - shown) < 0.05):
             self._last_flow = value
             return  # do not chase tenths

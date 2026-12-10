@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-# 0.105.0 (M3): the defaults by heat source and system live in core/defaults.py (common base), so the control core,
+# M3: the defaults by heat source and system live in core/defaults.py (common base), so the control core,
 # the Home Assistant side and hcd use them without the matrix; the names stay importable from here.
 from .defaults import (ELECTRIC_SOURCES, FLOOR_SYSTEMS as _FLOOR, ROOM_SOURCES, default_curve,  # noqa: F401
                        default_timing, electric_floor, fit_cycle, floor_system, min_cycle_s, source_defaults,
@@ -24,7 +24,7 @@ class Status(StrEnum):
 
 SOURCES = ("onoff_boiler", "modulating_boiler", "heat_pump", "electric_boiler", "air_conditioner", "electric_heater",
            "storage_heater", "district_heating", "pellet_boiler", "external_heat")
-# 0.47.0: a heat source HC does not drive (a PLC, a heat pump's own controller, a boiler with its own logic): HC only
+# a heat source HC does not drive (a PLC, a heat pump's own controller, a boiler with its own logic): HC only
 # switches the rooms' zone valves – it need not know what makes the heat
 SYSTEMS = (
     "radiator_single", "radiator_trv", "radiator_zones", "floor_single", "floor_zones",
@@ -167,12 +167,12 @@ def controls(source: str, system: str | None = None) -> list[str]:
     if own_control_supported(source):
         out += ["tpi", "pid"]
     if source in TRV_SOURCES and system not in _FLOOR:
-        # 0.81.0: TRV heads only – no zone valve, no boiler (a flat on district heating); first on a TRV system
+        # TRV heads only – no zone valve, no boiler (a flat on district heating); first on a TRV system
         out = ["trv"] + out if system == "radiator_trv" else out + ["trv"]
     return out + ["external"]
 
 
-TRV_SOURCES = ("district_heating",)  # 0.81.0: the heat comes from the building – HC only sets the heads
+TRV_SOURCES = ("district_heating",)  # the heat comes from the building – HC only sets the heads
 
 
 def curve_supported(source: str) -> bool:

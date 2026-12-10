@@ -1,4 +1,4 @@
-"""0.75.0 (a tester's request, a heat pump charging a 1000 l tank through its lower coil): the heat pump's water-side
+"""a tester's request, a heat pump charging a 1000 l tank through its lower coil: the heat pump's water-side
 heat meter and its COP, from three readings – flow (outlet) and return (inlet) water temperature and the water flow.
 
     P_thermal [kW] = flow [l/min] × (T_out − T_in) [K] × 0.06977 × factor      (water: 4.186 kJ/(kg·K) / 60 s)

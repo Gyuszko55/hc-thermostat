@@ -1,4 +1,4 @@
-"""0.105.0 (M3) – one settings schema for every body of HC: the integration, hcd and the tools build an instance's
+"""M3: one settings schema for every body of HC: the integration, hcd and the tools build an instance's
 HcConfig the same way, and a second body can follow the first one's settings.
 
 - `build_config(conf, *, demand_contact=None)` – an instance's settings (its entry's data + options) as the decision

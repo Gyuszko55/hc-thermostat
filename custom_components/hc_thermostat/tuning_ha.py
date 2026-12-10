@@ -1,4 +1,4 @@
-"""0.89.0: the numbers of the last days for the goals' estimate and the advice (core/tuning.py), from the
+"""the numbers of the last days for the goals' estimate and the advice (core/tuning.py), from the
 recorder. Read only; cached for half an hour per instance."""
 
 from __future__ import annotations
@@ -13,8 +13,8 @@ from homeassistant.util import dt as dt_util
 import voluptuous as vol
 from homeassistant.components import websocket_api
 
-from .core.drives import drive  # 0.104.0 (M2b)
-from .recorder_read import history as _history, series as _series  # 0.108.0 (M6a): not from the AI report
+from .core.drives import drive  # M2b
+from .recorder_read import history as _history, series as _series  # M6a: not from the AI report
 from .const import DOMAIN
 from .core import day_report as dr
 
@@ -115,7 +115,7 @@ async def async_stats(hass, entry, conf: dict) -> dict | None:
         r = runs(series, begin, end)
         if days > 0 and r:
             out["starts_day"] = len(r) / days
-            from .core.matrix import default_timing  # 0.89.3: the recommended run, not today's setting
+            from .core.matrix import default_timing  # the recommended run, not today's setting
             min_on = float(default_timing(conf.get("system") or "", conf.get("heat_source"))["min_on_s"])
             out["short_runs_pct"] = 100.0 * sum(1 for x in r if x < 1.5 * min_on) / len(r)
     if indoor and data.get(indoor):
@@ -143,7 +143,7 @@ async def async_advice(hass, entry, lang: str) -> dict:
 @websocket_api.require_admin
 @websocket_api.async_response
 async def ws_advice(hass, connection, msg) -> None:
-    """0.89.0: advice from the last days' numbers, for the HC info panel."""
+    """advice from the last days' numbers, for the HC info panel."""
     entry = hass.config_entries.async_get_entry(msg["entry_id"])
     if entry is None or entry.domain != DOMAIN:
         connection.send_error(msg["id"], "not_found", "no such HC instance")

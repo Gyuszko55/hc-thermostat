@@ -1,4 +1,4 @@
-"""Temperatures of other entities, in °C (0.45.0).
+"""Temperatures of other entities, in °C.
 
 HC works in °C inside. A Home Assistant with °F (or a single sensor in °F or K) is converted here:
 - a sensor's state by its own `unit_of_measurement`;
@@ -38,7 +38,7 @@ def system_unit(hass: Any) -> str:
 
 
 def finite(value: Any) -> float | None:
-    """0.51.1: a state as a number – None when it is no number, or "nan" / "inf"."""
+    """a state as a number – None when it is no number, or "nan" / "inf"."""
     try:
         v = float(value)
     except (TypeError, ValueError):
@@ -53,7 +53,7 @@ def to_c(value: Any, unit: Any) -> float | None:
     except (TypeError, ValueError):
         return None
     if not math.isfinite(v):
-        return None  # 0.51.1 (as Better Thermostat 2.0): "nan" / "inf" is no reading – every comparison with it is false
+        return None  # as Better Thermostat 2.0: "nan" / "inf" is no reading – every comparison with it is false
     u = temp_unit(unit)
     if u is None or u == CELSIUS:
         return v

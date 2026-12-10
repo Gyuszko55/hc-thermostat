@@ -12,7 +12,7 @@ def _clamp(value: float) -> float:
 
 
 
-MAX_STEP_S = 300.0  # 0.44.5: a longer gap between two updates is a pause, not regulation
+MAX_STEP_S = 300.0  # a longer gap between two updates is a pause, not regulation
 
 class TpiRegulator:
     """Time proportional: indoor error plus outdoor compensation."""
@@ -47,20 +47,20 @@ class PidRegulator:
         self.integral = 0.0
         self._last: datetime | None = None
         self._last_indoor: float | None = None
-        self.d_filtered = 0.0  # 0.40.0: the derivative after the low-pass filter
+        self.d_filtered = 0.0  # the derivative after the low-pass filter
 
     def update(self, target: float, indoor: float, outdoor: float | None, now: datetime,
                feedforward: float | None = None) -> float:
         cfg = self._cfg
         dt = 0.0 if self._last is None else max((now - self._last).total_seconds(), 0.0)
         if dt > MAX_STEP_S:
-            dt = 0.0  # 0.44.5 (as in the AC since 0.44.1): a stalled update is not integrated in one step
-            self.d_filtered = 0.0  # 0.92.1 (audit HC-194): nor does the slope from before the gap go on acting
+            dt = 0.0  # as in the AC since 0.44.1: a stalled update is not integrated in one step
+            self.d_filtered = 0.0  # audit HC-194: nor does the slope from before the gap go on acting
         error = target - indoor
         raw = 0.0
         if dt > 0 and self._last_indoor is not None:
             raw = -(indoor - self._last_indoor) / dt
-        # 0.40.0: most room sensors report in 0.1 °C steps, only on a change – the raw slope is a spike on a report
+        # most room sensors report in 0.1 °C steps, only on a change – the raw slope is a spike on a report
         # and 0 between reports. A first-order low-pass (time constant pid_d_filter_s) smooths it into a slope.
         tau = float(getattr(cfg, "pid_d_filter_s", 0.0) or 0.0)
         if tau > 0 and dt > 0:
@@ -94,7 +94,7 @@ class PidRegulator:
         return {"integral": self.integral}
 
     def restore(self, data: dict) -> None:
-        try:  # 0.92.1 (audit HC-192): a damaged integral is zero, a valid one back within -1 … +1
+        try:  # audit HC-192: a damaged integral is zero, a valid one back within -1 … +1
             v = float(data.get("integral", 0.0))
         except (TypeError, ValueError):
             v = 0.0
@@ -111,14 +111,14 @@ def shadow_control(cfg: HcConfig) -> str:
 
 
 def controller_attributes(cfg, sup, demand: float, now) -> dict:
-    """The settings and the inner state of the controller, readable like the Smart Thermostat's (0.24.0):
+    """The settings and the inner state of the controller, readable like the Smart Thermostat's:
     the target of each preset (<preset>_temp), the night of the schedule, the preset auto follows now, and
     kp / ki / kd / ke / pid_i for PID or the TPI coefficients – for templates, cards and the daily evaluation."""
     out = {
         "comfort_temp": cfg.target_comfort, "home_temp": cfg.target_home, "sleep_temp": cfg.target_night,
         "eco_temp": cfg.target_eco, "away_temp": cfg.target_away, "vacation_temp": cfg.target_vacation,
         "night_start": str(cfg.night_start)[:5], "night_end": str(cfg.night_end)[:5],  # HH:MM (the options store HH:MM:SS)
-        "night_start_weekend": str(cfg.night_start_weekend)[:5] or None,  # 0.67.0
+        "night_start_weekend": str(cfg.night_start_weekend)[:5] or None,
         "night_end_weekend": str(cfg.night_end_weekend)[:5] or None,
         "active_preset": sup.active_preset(now),
         "control_output": round(demand * 100, 1),  # %, the same as demand, under the Smart Thermostat's name

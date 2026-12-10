@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.112.2 – 2026-12-10
+
+**Maintenance – nothing that runs changed.** The two clean-ups below (version tags out of the comments, ruff) as a
+release; the decisions are the same at every step (golden replay) and all tests pass.
+
+## Version tags out of the comments – 2026-12-10 (no version change)
+
+- An external review: about 1 200 "0.71.3:"-style tags made the code noisy – that is the changelog's and git's job.
+  Taken out of the comments and docstrings of the integration, hcd and the tools (131 files, about 1 780 tags): a
+  leading tag goes, its reason stays ("0.92.1 (audit HC-100): …" → "audit HC-100: …", "0.104.0 (M2b)" → "M2b"),
+  a bare tag goes with its comment, a sentence that began with one starts with a capital. Only full x.y.z tags
+  were touched; a version that carries meaning in the text stays ("before 0.92.0 the PWM did not heat at all").
+  The tests keep theirs (they are named by version anyway). Nothing that runs changed: Python parses and the
+  JavaScript checks; the five tests that looked for a tagged line in the source look for the line itself.
+
+## Ruff cleanup – 2026-12-10 (no version change)
+
+- The ruff findings of an external review (classic rules E4, E7, E9, F): 36 unused imports, 6 unused variables, 5 lines
+  with two statements and one double import removed or split – in the integration (config flow, coordinator, wizard,
+  home plan, learning, supervisor) and the tests. Nothing that runs changed: every unused name was checked not to be
+  reached from another module or a test; the golden replay and 4 449 tests pass.
+- Left as they are (style, no fault): 17 lambdas given a name, 14 variables and 3 functions named `l`.
+
 ## 0.112.1 – 2026-12-10
 
 - **The thermometer check is shown**: the fault sensor's attributes have `thermometer_check` (state, since, the

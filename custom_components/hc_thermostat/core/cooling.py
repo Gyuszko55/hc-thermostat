@@ -1,4 +1,4 @@
-"""Floor cooling with dew point protection (0.29.0) – a reversible heat pump cools through the floor in summer.
+"""Floor cooling with dew point protection – a reversible heat pump cools through the floor in summer.
 
 Water colder than the dew point of the room air makes the floor wet (condensation, slippery tiles, mould), so:
 

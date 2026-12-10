@@ -1,4 +1,4 @@
-"""0.79.2: HC Lite – a whole thermostat as a Shelly script (guard/shelly/hc_lite.js); HC only sets it up and reads it.
+"""HC Lite – a whole thermostat as a Shelly script (guard/shelly/hc_lite.js); HC only sets it up and reads it.
 
 No Home Assistant here: the settings the instance sends (`settings_payload`), whether the device holds them
 (`needs_push`) and how the device's status reads (`view`). The device heats on its own with or without HC.
@@ -9,13 +9,13 @@ from __future__ import annotations
 from dataclasses import dataclass, fields
 from typing import Any
 
-CTL = ("hyst", "tpi", "pid")  # 0.79.4: pid = TPI + an integral (the script's version 2)
+CTL = ("hyst", "tpi", "pid")  # pid = TPI + an integral (the script's version 2)
 NO_SENSOR = ("duty", "off")
-SENSORS = ("bthomesensor", "temperature", "push")  # 0.79.6: push = a Wi-Fi H&T sends its reading
+SENSORS = ("bthomesensor", "temperature", "push")  # push = a Wi-Fi H&T sends its reading
 MODES = ("auto", "away", "off")
-SOURCES = ("gas", "hp")  # 0.80.0: the heat source – a gas boiler, or a heat pump (which may also cool)
+SOURCES = ("gas", "hp")  # the heat source – a gas boiler, or a heat pump (which may also cool)
 HVACS = ("heat", "cool")
-PRESETS = ("off", "window", "vacation", "away", "comfort", "sleep", "manual", "schedule")  # 0.82.0, as the script reports
+PRESETS = ("off", "window", "vacation", "away", "comfort", "sleep", "manual", "schedule")  # as the script reports
 
 
 @dataclass(frozen=True)
@@ -33,11 +33,11 @@ class LiteSettings:
     cycle: int = 1800
     kp: float = 0.5
     bias: float = 0.15
-    ti: int = 14400  # 0.79.4: pid integral time, s
-    boost: float = 1.0  # 0.79.8: boost from this many °C below the target (0: none)
-    boost_end: float = 0.3  # 0.79.8: … until this close
-    pre: int = 30  # 0.79.7: preheat, min per °C below the day target (0: none)
-    pre_max: int = 120  # 0.79.7: the longest preheat, min
+    ti: int = 14400  # pid integral time, s
+    boost: float = 1.0  # boost from this many °C below the target (0: none)
+    boost_end: float = 0.3  # … until this close
+    pre: int = 30  # preheat, min per °C below the day target (0: none)
+    pre_max: int = 120  # the longest preheat, min
     min_on: int = 300
     min_off: int = 300
     max_on: int = 7200
@@ -48,18 +48,18 @@ class LiteSettings:
     sensor_id: int = 200
     sensor_max_age: int = 1800
     shadow: bool = True  # a new instance starts in shadow, as every HC instance does
-    src: str = "gas"  # 0.80.0: gas | hp
-    sc_day: float = 25.0  # 0.80.0: cooling targets (hp)
+    src: str = "gas"  # gas | hp
+    sc_day: float = 25.0  # cooling targets (hp)
     sc_night: float = 26.0
     sc_away: float = 28.0
-    hum_id: int = -1  # 0.80.0: the room's humidity: bthomesensor 200.., an add-on humidity 100.. (-1: none / the push)
-    dew_id: int = -1  # 0.80.0: an add-on probe on the cooled flow pipe (-1: none)
-    dew_margin: float = 2.0  # 0.80.0: cooling stops while the pipe is below dew point + this
-    buf: tuple = ()  # 0.80.0: up to 3 buffer probes (add-on temperature ids), shown only
-    bufn: tuple = ()  # 0.80.0: their names
-    cf_delta: float = 1.0  # 0.82.0: comfort = the program's target + this …
-    cf_time: int = 7200  # 0.82.0: … for this long (s)
-    btn: int = -1  # 0.82.0: the BLU device (bthomedevice id) whose button pushes the relay takes (-1: none)
+    hum_id: int = -1  # the room's humidity: bthomesensor 200.., an add-on humidity 100.. (-1: none / the push)
+    dew_id: int = -1  # an add-on probe on the cooled flow pipe (-1: none)
+    dew_margin: float = 2.0  # cooling stops while the pipe is below dew point + this
+    buf: tuple = ()  # up to 3 buffer probes (add-on temperature ids), shown only
+    bufn: tuple = ()  # their names
+    cf_delta: float = 1.0  # comfort = the program's target + this …
+    cf_time: int = 7200  # … for this long (s)
+    btn: int = -1  # the BLU device (bthomedevice id) whose button pushes the relay takes (-1: none)
 
     @classmethod
     def from_conf(cls, conf: dict[str, Any]) -> "LiteSettings":
@@ -158,7 +158,7 @@ def needs_push(device_cfg: dict[str, Any] | None, payload: dict[str, Any]) -> bo
 
 
 def sync_action(device_cfg: dict[str, Any] | None, payload: dict[str, Any], device_rev: Any, known_rev: int | None) -> str:
-    """0.79.9: who is right when the device holds other settings than the instance.
+    """who is right when the device holds other settings than the instance.
 
     The script counts its settings revision up on every change, from HC or from its own web page. HC keeps the
     revision it last synced: a higher one on the device means a change made on the relay (the web set-up), which HC
@@ -192,18 +192,18 @@ class LiteView:
     starts_today: int | None
     on_min_today: int | None
     version: int | None
-    integral: float | None = None  # 0.79.4: pid – the learnt part of the demand
-    hvac: str = "heat"  # 0.80.0: heat | cool
-    src: str = "gas"  # 0.80.0: gas | hp
+    integral: float | None = None  # pid – the learnt part of the demand
+    hvac: str = "heat"  # heat | cool
+    src: str = "gas"  # gas | hp
     humidity: float | None = None
     dew_point: float | None = None
     pipe: float | None = None
     dew_stop: bool = False
     dew_warn: bool = False
-    buffer: tuple = ()  # 0.80.0: ((name, °C or None), ...)
-    preset: str = "schedule"  # 0.82.0: off | window | vacation | away | comfort | sleep | manual | schedule
-    psrc: str | None = None  # 0.82.0: who asked for it: ha | web | button
-    puntil: int | None = None  # 0.82.0: its end (unixtime), None: open-ended / by the program
+    buffer: tuple = ()  # ((name, °C or None), ...)
+    preset: str = "schedule"  # off | window | vacation | away | comfort | sleep | manual | schedule
+    psrc: str | None = None  # who asked for it: ha | web | button
+    puntil: int | None = None  # its end (unixtime), None: open-ended / by the program
     vacation: int | None = None
     window_s: int | None = None
     we_today: bool = False

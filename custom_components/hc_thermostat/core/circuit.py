@@ -1,13 +1,13 @@
-"""0.54.0 – a mixing circuit fed from a buffer tank: the flow target it should get. Shadow only (information): HC works
+"""a mixing circuit fed from a buffer tank: the flow target it should get. Shadow only (information): HC works
 the target out and shows it; the PLC / mixer keeps driving its own valve, pump and safety limits. Writing the target to
-a number comes later (0.56.0) and only after a supervised trial.
+a number comes later and only after a supervised trial.
 
 The rooms keep their own HC zones (TPI / PWM on their valves). The circuit only reads them:
 - a zone has a lasting demand when it asked for heat (hvac_action heating) at any time in the last `circuit_hold_s`
   (30 minutes): a TPI pulse switching off for some minutes does not drop the demand;
 - raw target = curve at the room target + room correction:
       t_room + slope × max(t_room − outdoor, 0) + shift + kp × min(deficit, DEFICIT_CAP)
-  t_room: the highest target of the zones with a lasting demand; with none (0.62.0) the highest target of all the
+  t_room: the highest target of the zones with a lasting demand; with none the highest target of all the
   circuit's zones, so a TPI / PWM pause does not drop the water to a 20 °C room's curve – whether the water flows is
   the circuit's demand (the pump enable), a separate output; `circuit_room` (20 °C) only when no zone has a target, or
   always without demand when `circuit_idle_keep` is off (the behaviour before 0.62.0);
@@ -17,7 +17,7 @@ The rooms keep their own HC zones (TPI / PWM on their valves). The circuit only 
 - no outdoor reading: no raw target; the given-out one stays (no guess from a lost sensor).
 - the given-out target follows the raw one through core/setpoint_hold.py (deadband, confirmation, interval, rise limit).
 
-0.64.0 – the tank cap (`circuit_tank_cap`; a linked buffer only – off by default since 0.64.1, so an update never
+the tank cap (`circuit_tank_cap`; a linked buffer only – off by default since 0.64.1, so an update never
 changes a live PLC setpoint by itself): the mixer cannot give warmer water than the
 tank's top holds, so the target given to it is min(demanded, top − `circuit_margin`) – the limit on a 0.5 °C grid (a
 tank cooling by 0.1 °C does not rewrite the mixer). Three values: the demanded target (the hold's output – this one
@@ -42,10 +42,10 @@ from .setpoint_hold import HoldConfig, HoldResult, SetpointHold
 
 import math
 
-TANK_STALE_S = 900.0  # 0.64.0: the last tank top reading keeps capping this long
+TANK_STALE_S = 900.0  # the last tank top reading keeps capping this long
 CAP_STATES = ("off", "ok", "limited", "cold", "stale", "no_data")
 DEFICIT_CAP = 3.0  # °C of room deficit that still raises the water
-# 0.69.0 the slow room feedback (trim): a zone this far below its target while it asks is hungry; within TRIM_OK it holds
+# the slow room feedback (trim): a zone this far below its target while it asks is hungry; within TRIM_OK it holds
 TRIM_UNDER = 0.3
 TRIM_OK = 0.1
 TRIM_STEP_MAX_GAP_S = 600.0  # a longer gap between two steps is not counted
@@ -76,9 +76,9 @@ class CircuitConfig:
     circuit_min_interval_s: float = 1500.0
     circuit_max_rise: float = 3.0
     circuit_urgent: float = 5.0
-    circuit_idle_keep: bool = True  # 0.62.0: without demand the curve stays at the zones' targets
-    circuit_tank_cap: bool = False  # 0.64.0: the mixer's target at most the tank's top − margin (0.64.1: off by default)
-    # 0.69.0 (a tester's buffer house): the flow follows the rooms' lasting shortfall – every circuit_trim_s the water
+    circuit_idle_keep: bool = True  # without demand the curve stays at the zones' targets
+    circuit_tank_cap: bool = False  # the mixer's target at most the tank's top − margin (off by default)
+    # a tester's buffer house: the flow follows the rooms' lasting shortfall – every circuit_trim_s the water
     # goes up by circuit_trim_step when most zones heated almost all the time and still stayed below, and down when all
     # held their targets with less than half the time; within ±circuit_trim_max, kept over a restart. Off by default:
     # an update must not move a live mixer's setpoint by itself (as the tank cap, 0.64.1)
@@ -86,7 +86,7 @@ class CircuitConfig:
     circuit_trim_step: float = 0.5
     circuit_trim_s: float = 3600.0
     circuit_trim_max: float = 5.0
-    # 0.70.0 watching the chain demand → pump → flow (core/circuit_watch.py; watching only, never writes)
+    # watching the chain demand → pump → flow (core/circuit_watch.py; watching only, never writes)
     circuit_watch: bool = True
     circuit_watch_pump_s: float = 600.0
     circuit_watch_flow_s: float = 900.0
@@ -127,10 +127,10 @@ class CircuitDecision:
     t_room: float | None = None
     deficit: float = 0.0
     details: dict = field(default_factory=dict)
-    demand_target: float | None = None  # 0.64.0: the demanded (uncapped) target – the heat pump's need
-    cap: float | None = None  # 0.64.0: the tank's limit (top − margin, on a 0.5 °C grid; None: no cap)
-    cap_state: str = "off"  # 0.64.0: see CAP_STATES
-    shortfall: float = 0.0  # 0.64.0: demanded − given out
+    demand_target: float | None = None  # the demanded (uncapped) target – the heat pump's need
+    cap: float | None = None  # the tank's limit (top − margin, on a 0.5 °C grid; None: no cap)
+    cap_state: str = "off"  # see CAP_STATES
+    shortfall: float = 0.0  # demanded − given out
 
 
 class MixingCircuit:
@@ -138,13 +138,13 @@ class MixingCircuit:
         self.cfg = cfg or CircuitConfig()
         self.hold = SetpointHold(self.cfg.hold())
         self.last_ask: dict[str, datetime] = {}
-        # 0.64.0: the tank cap
+        # the tank cap
         self.out: float | None = None
         self.out_at: datetime | None = None
         self.limited = False
         self.top: float | None = None
         self.top_at: datetime | None = None
-        # 0.69.0: the slow room feedback and its window
+        # the slow room feedback and its window
         self.trim = 0.0
         self.trim_at: datetime | None = None
         self.trim_why: str | None = None
@@ -153,7 +153,7 @@ class MixingCircuit:
         self._tw = {"s": 0.0, "hungry": 0.0, "easy": 0.0, "ask": 0.0}
 
     def cap(self, now: datetime, given: float | None, top: float | None, linked: bool) -> tuple:
-        """0.64.0: (target for the mixer, limit, state) from the demanded target and the tank's top."""
+        """(target for the mixer, limit, state) from the demanded target and the tank's top."""
         cfg = self.cfg
         if not linked or not cfg.circuit_tank_cap:
             self.out, self.limited = given, False
@@ -204,7 +204,7 @@ class MixingCircuit:
         self._tw = {"s": 0.0, "hungry": 0.0, "easy": 0.0, "ask": 0.0}
 
     def observe_trim(self, now: datetime, zones: list[ZoneReading], outdoor: float | None) -> None:
-        """0.69.0: the rooms' lasting answer moves the water slowly – not the reading of the moment (circuit_kp),
+        """the rooms' lasting answer moves the water slowly – not the reading of the moment (circuit_kp),
         but an hour of it: most zones asking and still TRIM_UNDER below for 3/4 of it → up; every zone within TRIM_OK
         of its target for 9/10 of it while asking less than half the time → down. A tank too cold to give more (the
         cap limits) does not count as hungry: more water could not come."""
@@ -274,7 +274,7 @@ class MixingCircuit:
                    "last_change": self.hold.last_change.isoformat() if self.hold.last_change else None,
                    "changed": res.changed, "room_from": room_from}
         if outdoor is not None:
-            # 0.79.1 (shadow only, nothing acts on it): the outdoor-only reference curve at the circuit's reference room
+            # shadow only, nothing acts on it: the outdoor-only reference curve at the circuit's reference room
             # temperature, and how much the live room target, the deficit correction and the trim each add on top – the
             # data to judge a weather-led water target where the room asks for time first, not for warmer water
             ref = round(cfg.circuit_room + cfg.circuit_slope * max(cfg.circuit_room - outdoor, 0.0) + cfg.circuit_shift, 2)
@@ -320,7 +320,7 @@ class MixingCircuit:
             if trim.get("start"):
                 self._tw_start = self._tw_last = datetime.fromisoformat(trim["start"])
                 tw = {k: float((trim.get("window") or {}).get(k, 0.0)) for k in ("s", "hungry", "easy", "ask")}
-                # 0.92.1 (audit HC-188): a damaged window (NaN / inf / negative) starts again from zero
+                # audit HC-188: a damaged window (NaN / inf / negative) starts again from zero
                 ok = all(math.isfinite(v) and v >= 0 for v in tw.values())
                 self._tw = tw if ok else {"s": 0.0, "hungry": 0.0, "easy": 0.0, "ask": 0.0}
         except (TypeError, ValueError):

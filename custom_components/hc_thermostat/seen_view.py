@@ -1,4 +1,4 @@
-"""0.78.1: Home Assistant's states for the core, with the device's own "last seen" time where the device has one.
+"""Home Assistant's states for the core, with the device's own "last seen" time where the device has one.
 
 A Zigbee2MQTT device with `last_seen` turned on has a `sensor.<device>_last_seen` timestamp entity. Its time is when
 the device itself last sent a message – unlike `last_reported`, which also moves when Home Assistant restores a state

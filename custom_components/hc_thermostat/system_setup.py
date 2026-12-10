@@ -1,4 +1,4 @@
-"""0.61.0 – one setup path for a buffer system (HC setup panel → "Buffer system"): the real system is described once –
+"""one setup path for a buffer system (HC setup panel → "Buffer system"): the real system is described once –
 the tank and its thermometers, the heat pump on its coil, wood (a signal or the boiler's thermometer), the radiator
 and / or floor mixing circuit, the rooms with their thermometer, zone valve and the circuits they are on – and every
 HC instance it needs is created in the right order and linked:
@@ -13,7 +13,7 @@ HC instance it needs is created in the right order and linked:
 Everything starts in shadow mode and gets the same home name, so the HC info panel shows one house. Nothing is
 switched or written. Websocket: hc_thermostat/wizard/system (admin only).
 
-0.94.0: an existing buffer system is opened again (hc_thermostat/wizard/system_read → the panel's form, filled) and
+an existing buffer system is opened again (hc_thermostat/wizard/system_read → the panel's form, filled) and
 saved back (wizard/system with `edit` = the tank's entry id): the tank, its circuits and the heat pump coordination
 get the changed devices, a new room or circuit is created, a room taken out is only detached (its zone instance
 stays, to be removed on its own page). Nothing is deleted; a failed save puts every changed instance back.
@@ -36,7 +36,7 @@ from .const import (CONF_ACTUATOR, CONF_BOILER, CONF_BUFFER_BOTTOM, CONF_BUFFER_
                     CONF_WOOD_TEMP, CONF_ZONES, DOMAIN, MODE_SHADOW)
 from .core.circuit import DEFAULTS as CIRCUIT_DEFAULTS
 from .core.matrix import default_timing
-from . import wizard_check as wc  # 0.78.2
+from . import wizard_check as wc
 
 _LOGGER = logging.getLogger(__name__)
 KINDS = ("radiator", "floor")
@@ -105,7 +105,7 @@ def plan(msg: dict, lang: str = "hu") -> dict:
     for k, key in (("upper", CONF_BUFFER_UPPER), ("lower", CONF_BUFFER_LOWER), ("bottom", CONF_BUFFER_BOTTOM),
                    ("charge", CONF_BUFFER_CHARGE), ("relay", CONF_BOILER),
                    ("dhw_pump", "dhw_pump_entity"), ("dhw_temp", "dhw_temp_entity"),
-                   ("dhw_heater", "dhw_heater_entity")):  # 0.63.0: hot water, drawn only
+                   ("dhw_heater", "dhw_heater_entity")):  # hot water, drawn only
         if buf.get(k):
             tank[key] = buf[k]
     if home:
@@ -119,7 +119,7 @@ def plan(msg: dict, lang: str = "hu") -> dict:
                 d[k] = float(c[k])
         if c.get("output"):
             d[CONF_CIRCUIT_OUTPUT] = c["output"]
-        for k, key in (("pump", "circuit_pump_entity"), ("flow", "circuit_flow_entity")):  # 0.63.0: PLC readings, shown
+        for k, key in (("pump", "circuit_pump_entity"), ("flow", "circuit_flow_entity")):  # PLC readings, shown
             if c.get(k):
                 d[key] = c[k]
         if home:
@@ -172,11 +172,11 @@ async def _create(hass, data: dict) -> str | None:
     vol.Optional("home_name"): vol.Any(str, None), vol.Optional("prefix"): vol.Any(str, None),
     vol.Required("outdoor"): str, vol.Required("buffer"): dict, vol.Optional("heat_pump"): vol.Any(dict, None),
     vol.Optional("wood"): vol.Any(dict, None), vol.Optional("circuits", default=[]): list, vol.Required("rooms"): list,
-    vol.Optional("dry_run", default=False): bool, vol.Optional("edit"): str,  # 0.94.0: the tank of the system edited
+    vol.Optional("dry_run", default=False): bool, vol.Optional("edit"): str,  # the tank of the system edited
 })
 @websocket_api.async_response
 async def ws_system(hass: HomeAssistant, connection, msg) -> None:
-    try:  # 0.78.2 (security review): every value as the panel offers it; an existing room is an HC zone
+    try:  # security review: every value as the panel offers it; an existing room is an HC zone
         wc.check_system(msg)
         bad = [r["entry_id"] for r in msg["rooms"] if r.get("entry_id") and not wc.existing_zone_ok(hass, r["entry_id"], DOMAIN)]
         if bad:
@@ -228,7 +228,7 @@ async def ws_system(hass: HomeAssistant, connection, msg) -> None:
             hid = await _create(hass, {**p["hp"], CONF_HP_BUFFER: tank_id})
             created.append({"entry_id": hid, "title": p["hp"]["name"], "role": "hp_coord"})
     except Exception as err:  # noqa: BLE001
-        # 0.92.0 (audit HC-091): all or nothing – what this run made is taken away again (all in shadow mode, nothing
+        # audit HC-091: all or nothing – what this run made is taken away again (all in shadow mode, nothing
         # was written yet); what could not be removed is reported, to be removed by hand
         _LOGGER.exception("HC buffer system setup stopped")
         left = []
@@ -243,7 +243,7 @@ async def ws_system(hass: HomeAssistant, connection, msg) -> None:
     connection.send_result(msg["id"], {"created": created, "error": None})
 
 
-# ---------------------------------------------------------------- 0.94.0: an existing buffer system, opened again
+# ---------------------------------------------------------------- an existing buffer system, opened again
 def _prefix_of(title: str, name: str) -> str:
     t = str(title or "").strip()
     return t[: -len(name)].strip() if name and t.casefold().endswith(name.casefold()) else ""

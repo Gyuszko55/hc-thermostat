@@ -134,7 +134,7 @@ def test_translations_and_forms():
     keys = [str(k) for k in _circuit_settings({}, "floor")]
     assert "circuit_idle_keep" in keys
     src = (BASE / "config_flow.py").read_text(encoding="utf-8")
-    assert src.count("_house_select(self, current)  # 0.62.0") == 3
+    assert src.count("_house_select(self, current)") >= 3
     assert '"pump_enable": d.demand' in (BASE / "sensor.py").read_text(encoding="utf-8")
 
 

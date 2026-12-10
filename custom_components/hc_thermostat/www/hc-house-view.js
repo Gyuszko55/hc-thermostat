@@ -1,8 +1,9 @@
-// hc-house-view.js — illustrated cutaway "live house" for the HC Thermostat info panel (0.44.0).
+// hc-house-view.js — illustrated cutaway "live house" for the HC Thermostat info panel.
 // Vanilla ES module, no build step, no external libraries or fonts. Served next to hc-info-panel.js.
-// 0.44.0: fromInfo() reads the info JSON's own room list (`room_list`, in the order of the host's `rooms` option =
+// fromInfo() reads the info JSON's own room list (`room_list`, in the order of the host's `rooms` option =
 // the drawing order), `entity_areas`, `areas`, `floors`, `sun`, `heat_today` and `pipes`; extras still override.
 //
+
 // Usage
 //   import { fromInfo, renderHouse } from "./hc-house-view.js";   // also defines <hc-house-view>
 //   el.extras = { areas, floors, entityAreas, lang, sun, gasToday, ... };   // optional, set first
@@ -11,6 +12,7 @@
 //   el.dark = true|false;        // or attribute dark / hass.themes.darkMode / auto from --card-background-color
 //   el.addEventListener("hc-house-select", (e) => e.detail.key)   // "outdoor" | "hc" | "source" | "gas" | "room:<key>" | "trv:<entity_id>"
 //
+
 // ───────────────────────────── VIEW MODEL ─────────────────────────────
 // {
 //   lang: "hu" | "en",
@@ -47,7 +49,7 @@
 //     key: "konyha", name: "Konyha", kind: "living"|"bed"|"kids"|"kitchen"|"dining"|"bath"|"wc"|"hall"|"office"|"storage"|"terrace"|"generic",
 //     floor: level | null,                 // HA floor level; null -> automatic rows
 //     temp, target,                        // room reading / room target (null = follows the house)
-//     emitter: "radiator" | "floor" | "fan_coil" | "ac" | "electric" | "efloor" | "storage" | "none",  // efloor: heating cable (0.58.0)
+//     emitter: "radiator" | "floor" | "fan_coil" | "ac" | "electric" | "efloor" | "storage" | "none",  // efloor: heating cable
 //     heating: bool,                       // this room's emitter receives heat now (branch animation, glow)
 //     leading: bool,                       // this room drives the heat source (HC thermostat)
 //     zone: bool,                          // separate zone (e.g. terrace coupled via a door)
@@ -94,7 +96,7 @@ const isHydronic = (vm) => !ROOM_UNIT_KINDS.includes(vm.source?.kind) || (vm.sou
   || vm.rooms.some((r) => ["radiator", "floor", "fan_coil"].includes(r.emitter));
 
 // ───────────── helpers ─────────────
-const { esc } = await import(new URL(`./hc-common.js${new URL(import.meta.url).search}`, import.meta.url).href);  // 0.106.0: shared (hc-common.js)
+const { esc } = await import(new URL(`./hc-common.js${new URL(import.meta.url).search}`, import.meta.url).href);  // shared (hc-common.js)
 const isNum = (v) => typeof v === "number" && isFinite(v);
 const num = (s) => { if (isNum(s)) return s; const n = parseFloat(s); return isFinite(n) ? n : null; };
 const norm = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -171,7 +173,7 @@ function makeMatcher(areas) {
   };
 }
 
-// 0.59.0: the room an instance is named after: "HC Mosókonyha" -> the area "Mosókonyha" (or that name without an area)
+// the room an instance is named after: "HC Mosókonyha" -> the area "Mosókonyha" (or that name without an area)
 const GENERIC_TITLE = /^(hc|zona|zone|termosztat|thermostat|futes|heating|helyiseg|room)$/;
 function titleRoom(title, areas) {
   const t = String(title || "").replace(/^\s*hc(?=[\s:\-–]|$)[\s:\-–]*/i, "").trim();
@@ -180,7 +182,7 @@ function titleRoom(title, areas) {
   return a ? { name: a.name, area: a } : { name: t, area: null };
 }
 
-// 0.59.0: plant-room parts from the house's other instances
+// plant-room parts from the house's other instances
 function circuitOf(mi) {
   const d = mi.decision || {}, conf = mi.conf || {};
   const out = (mi.entities?.circuit_output_entity || [])[0];
@@ -200,7 +202,7 @@ function hpSources(mi) {
   const running = det.hp_running === true;
   out.push({ kind: "heat_pump", running, pump: running, flowTarget: num(d.target), power, coil: true,
     entry: mi.entry_id, title: mi.title || "", mode: mi.mode || "shadow", fault: false });
-  if (conf.wood_entity || conf.wood_temp_entity) {  // 0.61.0: or the wood boiler's thermometer
+  if (conf.wood_entity || conf.wood_temp_entity) {  // or the wood boiler's thermometer
     const wood = d.wood === "certain" || d.wood === "likely" || mi.inputs?.wood_signal === true;
     out.unshift({ kind: "wood_boiler", running: wood, pump: wood, entry: mi.entry_id, title: mi.title || "", mode: mi.mode || "shadow", fault: false });
   }
@@ -215,7 +217,7 @@ function hpSources(mi) {
 //   roomPresence: { roomName: {state, who} }, rooms: [...] (override / upcoming per-room list, see fromRoomsList)
 export function fromInfo(info, x = {}) {
   info = info || {};
-  // 0.44.0: what the backend sends for the drawing; a caller's extras win
+  // what the backend sends for the drawing; a caller's extras win
   const ht = info.heat_today;
   x = { ...x,
     areas: x.areas || info.areas || [], floors: x.floors || info.floors || [],
@@ -236,7 +238,7 @@ export function fromInfo(info, x = {}) {
   const output = !!dec.output;
   const actual = info.actual ?? inp.actual_heating;
   const flameE = E1("flame_entity");
-  // 0.92.1 (audit HC-161): an unavailable flame sensor is no "not burning" – the other signals are used then
+  // audit HC-161: an unavailable flame sensor is no "not burning" – the other signals are used then
   const flame = flameE && flameE.state === "on" ? true : flameE && flameE.state === "off" ? false : null;
   const relayE = E1("actuator_entity");
   const relay = relayE ? relayE.state === "on" : null;
@@ -248,7 +250,7 @@ export function fromInfo(info, x = {}) {
   // electric devices: relay on but almost no power drawn = own thermostat idle
   const pE0 = E1("boiler_power_entity"), pw0 = pE0 ? num(pE0.state) : null;
   if (["electric_heater", "electric_boiler", "storage_heater"].includes(kind) && pw0 != null && /^w$/i.test(pE0.unit || "W") && pw0 < 30) running = false;
-  // 0.96.0: a boiler without a flame signal but with its power measured burns only when the power says so (the relay
+  // a boiler without a flame signal but with its power measured burns only when the power says so (the relay
   // alone is the command, not the flame)
   const burnW = num(conf.power_burn_w), idleW = num(conf.power_idle_w);
   const pwr = pw0 != null && /^w$/i.test(pE0?.unit || "W") ? pw0 : null;
@@ -292,7 +294,7 @@ export function fromInfo(info, x = {}) {
     mode: det.ac_mode || det.mode || (dec.external?.hvac) || "heat",
     unitTarget: num(det.setpoint) ?? num(info.state?.ac?.sent), unitTemp: num(det.unit_temp ?? inp.unit_temp),
     power, gas, energy,
-    // 0.58.0: how a district-heated flat is connected (only the drawing uses it); the pellet store's level
+    // how a district-heated flat is connected (only the drawing uses it); the pellet store's level
     connection: kind === "district_heating" ? (conf.district_connection === "direct" ? "direct" : "station") : null,
     fuelLevel: num(info.measures?.fuel_level),
     fault: !!(dec.fault || info.live?.fault), health: info.health?.state || null,
@@ -342,7 +344,7 @@ export function fromInfo(info, x = {}) {
     return rooms.get(key);
   };
 
-  // 0.43.0+: the host's own rooms (in the order of its `rooms` option) come first, with their own data
+  // the host's own rooms (in the order of its `rooms` option) come first, with their own data
   const roomList = Array.isArray(info.room_list) ? info.room_list : [];
   const heads = Object.fromEntries(E("room_trvs").map((t) => [t.entity_id, t]));
   const presMap = { present: "home", leaving: "home", absent: "none" };
@@ -363,7 +365,7 @@ export function fromInfo(info, x = {}) {
     if (it.presence) r.presence = { state: presMap[it.presence] || "unknown", who: [] };
     if (it.advice) { r.advice = it.advice.advice ?? null; r.deviation = num(it.advice.deviation); }
     if (it.leading) r.leading = true;
-    // 0.53.0: measured only – a room of the house this source does not heat
+    // measured only – a room of the house this source does not heat
     if (it.heated === false && !it.leading) { r.unheated = true; r.emitter = "none"; r.target = null; r.trvs = []; r.heating = false; r._heatingSet = true; }
   }
   const indoorE = E1("indoor_entity");
@@ -374,7 +376,7 @@ export function fromInfo(info, x = {}) {
     lead = room({ name: nm || TXT[lang].room, area: null });
   }
   lead.leading = true;
-  // 0.59.0: a room zone (a zone of a central / mixing circuit, or a heat source with its own control) is named by its
+  // a room zone (a zone of a central / mixing circuit, or a heat source with its own control) is named by its
   // instance: "HC Mosókonyha" is the Mosókonyha, even when its thermometer's name (or area) says "konyha"
   const zoneLike = info.role === "zone" || srcRaw === "external_heat";
   const tName = zoneLike ? titleRoom(info.title, areas) : null;
@@ -386,7 +388,7 @@ export function fromInfo(info, x = {}) {
       if (tName.area?.floor_id != null) lead.floor = floorLevel[tName.area.floor_id] ?? lead.floor;
     }
   }
-  // 0.59.0: the mixing circuits this zone is in give its emitters (a bathroom: radiator and floor, one thermostat)
+  // the mixing circuits this zone is in give its emitters (a bathroom: radiator and floor, one thermostat)
   const circs = Array.isArray(info.circuits) ? info.circuits : [];
   if (circs.length && !ROOM_UNIT_KINDS.includes(kind)) {
     const ks = new Set(circs.map((q) => q.kind === "floor" ? "floor" : "radiator"));
@@ -399,7 +401,7 @@ export function fromInfo(info, x = {}) {
   lead.thermostat = { temp: lead.temp, target: lead.target, hc: true };
   if (ROOM_UNIT_KINDS.includes(kind)) {
     lead.emitter = kind === "air_conditioner" ? "ac" : kind === "storage_heater" ? "storage"
-      : kind === "electric_heater" && sys.startsWith("floor") ? "efloor" : "electric";  // 0.58.0: a heating cable in the floor
+      : kind === "electric_heater" && sys.startsWith("floor") ? "efloor" : "electric";  // a heating cable in the floor
     lead.unit = { target: source.unitTarget, temp: source.unitTemp, running, power };
   }
 
@@ -465,7 +467,7 @@ export function fromInfo(info, x = {}) {
 
   for (const [n, p] of Object.entries(x.roomPresence || {})) { const r = room(where(null, n), false); if (r) r.presence = p; }
 
-  // 0.96.0: the home plan (HC setup → the home: areas, devices, rooms) – every room of the home is drawn, the
+  // the home plan (HC setup → the home: areas, devices, rooms) – every room of the home is drawn, the
   // unheated ones too; a room only the plan knows gets the emitter its heating types name
   const plan = info.home_plan && typeof info.home_plan === "object" && info.home_plan.areas ? info.home_plan : null;
   const planTemp = new Set();
@@ -478,7 +480,7 @@ export function fromInfo(info, x = {}) {
       const r = room({ name: a.name, area: a }); if (!r) continue;
       const pr = (plan.rooms || {})[aid] || {};
       r.inPlan = true; r.types = Array.isArray(pr.types) ? pr.types : []; r.m2 = num(pr.area_m2);
-      // 0.97.0: the plan's own room thermometers – a room no instance reads still shows its number
+      // the plan's own room thermometers – a room no instance reads still shows its number
       const rd = (info.home_readings || {})[aid];
       if (rd) { r.sensors.push(...(rd.ids || []).filter((e) => !r.sensors.includes(e))); if (r.temp == null && isNum(num(rd.temp))) r.temp = num(rd.temp); }
       r.stove = r.types.includes("uncontrolled");
@@ -497,20 +499,20 @@ export function fromInfo(info, x = {}) {
     if (["radiator", "floor", "fan_coil"].includes(r.emitter)) {
       if (r._heatingSet) continue;
       r.heating = flowing && (r.trvs.length ? r.trvs.some((t) => t.state === "heating" || t.state === "unknown") : true);
-      // 0.59.0: a zone's own valve (an external heat source / a circuit) – the room heats while it asks
+      // a zone's own valve (an external heat source / a circuit) – the room heats while it asks
       if (r.leading && zoneLike) r.heating = !!(output || actual || relay);
     } else if (r.leading && ROOM_UNIT_KINDS.includes(kind)) r.heating = running;
     for (const ex of r.extras || []) if (ex.both) ex.heating = r.heating;
     if (!r.thermostat && r.temp != null) r.thermostat = { temp: r.temp, target: r.target, hc: false };
   }
 
-  // 0.53.0: one house, several heat sources – the other HC instances of this house (x.members: their info data) put
+  // one house, several heat sources – the other HC instances of this house (x.members: their info data) put
   // their rooms, room units and heat sources into this drawing
   const sources = [], circuits = [];
   let tank = null;
   for (const mi of Array.isArray(x.members) ? x.members : []) {
     if (!mi || !mi.entry_id) continue;
-    // 0.59.0: a mixing circuit, a buffer tank and a heat pump coordination are parts of the plant room – no room of
+    // a mixing circuit, a buffer tank and a heat pump coordination are parts of the plant room – no room of
     // their own (the "Helyiség 33 °C" was a circuit's flow target), and no boiler box
     const role = mi.role || "standalone";
     if (role === "circuit") { circuits.push(circuitOf(mi)); continue; }
@@ -519,7 +521,7 @@ export function fromInfo(info, x = {}) {
     let mv;
     try { mv = fromInfo(mi, { lang, areas: x.areas, floors: x.floors, sun: x.sun, members: [] }); } catch (e) { continue; }
     const who = { entry: mi.entry_id, title: mi.title || "", kind: mv.source?.kind || null, mode: mi.mode || "active" };
-    // 0.59.0: a room zone (its valve only) is not a heat source of the house
+    // a room zone (its valve only) is not a heat source of the house
     const zoneM = role === "zone" || mi.heat_source === "external_heat";
     if (!zoneM) sources.push({ ...(mv.source || {}), entry: mi.entry_id, title: mi.title || "", mode: mi.mode || "active", target: mv.target, indoor: mv.indoor });
     for (const mr of mv.rooms || []) {
@@ -553,7 +555,7 @@ export function fromInfo(info, x = {}) {
 
   let ordered = [...rooms.values()];
   if (plan) ordered = ordered.filter((r) => r.inPlan || r.leading || r.listed || (r.members || []).length || !r.area_id || !(r.area_id in plan.areas));
-  // 0.96.0: honest room readings – a room without a number says why (never a made-up one)
+  // honest room readings – a room without a number says why (never a made-up one)
   for (const r of ordered) {
     if (r.thermostat || isNum(r.temp)) continue;
     const wired = (r.sensors || []).length || [...planTemp].some((e) => x.entityAreas?.[e] === r.area_id);
@@ -564,7 +566,7 @@ export function fromInfo(info, x = {}) {
   // unlisted rooms follow. Otherwise: leading room first, then HA area order.
   const ord = Array.isArray(x.order) ? x.order.map((n) => String(n).toLowerCase()) : null;
   const oidx = (r) => { if (!ord) return 0; const i = ord.findIndex((n) => n === String(r.name).toLowerCase() || n === String(r.key).toLowerCase() || n === String(r.area_id || "").toLowerCase()); return i < 0 ? 999 : i; };
-  // 0.44.0: the host's room list gives the order (its rooms first, as listed); then the others: zone last, area order
+  // the host's room list gives the order (its rooms first, as listed); then the others: zone last, area order
   const lkeys = roomList.map((it) => it.key);
   const lidx = (r) => { const i = lkeys.indexOf(r.key); return i < 0 ? 999 : i; };
   if (lkeys.length) ordered.sort((p, q) => (oidx(p) - oidx(q)) || (lidx(p) - lidx(q)) || (p.zone - q.zone) || (aidx(p) - aidx(q)));
@@ -575,7 +577,7 @@ export function fromInfo(info, x = {}) {
   if (night == null) { const h = new Date(dec.now || inp.now || Date.now()).getHours(); night = h < 7 || h >= 17; }
 
   const demand = num(dec.demand) ?? (num(cl.demand) != null ? num(cl.demand) / 100 : null);
-  // 0.96.0: the house layout from the plan – one row per Home Assistant floor (the lowest first, the plant room on
+  // the house layout from the plan – one row per Home Assistant floor (the lowest first, the plant room on
   // it), each room as wide as its floor area says (rooms without one: the median)
   let layout = null;
   if (plan) {
@@ -590,7 +592,7 @@ export function fromInfo(info, x = {}) {
       floors = real.map((k) => ({ name: real.length > 1 ? fName[k] || "" : "", rooms: [...byFloor.get(k)] }));
       floors[0].rooms.push(...(byFloor.get(null) || []));
     }
-    // 0.97.0: with a floor plan the rooms of a floor stand left to right as drawn on it (by their leftmost edge)
+    // with a floor plan the rooms of a floor stand left to right as drawn on it (by their leftmost edge)
     const xOf = (key) => { const r = ordered.find((q) => q.key === key), rc = r?.area_id ? plan.rooms?.[r.area_id]?.rects : null;
       return Array.isArray(rc) && rc.length ? Math.min(...rc.map((q) => num(q[0]) ?? 0)) : null; };
     for (const f of floors) {
@@ -604,13 +606,13 @@ export function fromInfo(info, x = {}) {
     for (const r of ordered) w[r.key] = med && isNum(r.m2) && r.m2 > 0 ? clamp(r.m2 / med, 0.55, 1.9) : 1;
     layout = { floors: floors.map((f) => ({ name: f.name, rooms: f.rooms, w })), cell: 185 };
   }
-  // 0.96.0: what the pipes may show – flowing water only when the heat is confirmed by a measurement (a flame
+  // what the pipes may show – flowing water only when the heat is confirmed by a measurement (a flame
   // signal, or the boiler's power), the command alone dashed, shadow mode never more than the command
   const measured = flame === true ? true : byPower;
   const pipeState = !pump ? "off" : info.mode === "shadow" ? "commanded" : measured === true ? "flow" : "commanded";
   return {
     layout, pipeState,
-    lang, // 0.64.0: the house's name may be set on any of its instances (buffer, circuit, heat pump)
+    lang, // the house's name may be set on any of its instances (buffer, circuit, heat pump)
     title: conf.home_name || (Array.isArray(x.members) ? x.members : []).map((mi) => mi?.conf?.home_name).find((n) => n && String(n).trim()) || info.title || conf.name || "HC", subtitle: lang === "hu" ? info.text_hu : info.text_en,
     mode: info.mode || "active", target: num(dec.target), indoor: num(dec.indoor), demand,
     night: !!night, outdoor: (num(inp.outdoor?.value) ?? num(dec.outdoor)) != null ? { temp: num(inp.outdoor?.value) ?? num(dec.outdoor), avg: num(inp.outdoor_avg) } : null,
@@ -651,15 +653,15 @@ function mergeRoom(r, it) {
 // opts: { width (px, host width), narrow?: bool, idPrefix }
 export function renderHouse(vm, opts = {}) {
   const L = TXT[vm.lang] || TXT.hu, lang = vm.lang || "hu";
-  const LAY = vm.layout && Array.isArray(vm.layout.floors) && vm.layout.floors.length ? vm.layout : null;  // 0.96.0
+  const LAY = vm.layout && Array.isArray(vm.layout.floors) && vm.layout.floors.length ? vm.layout : null;
   const width = opts.width || 900;
   const narrow = opts.narrow ?? width < 560;
   const P = opts.idPrefix || "hv";
   const FS = narrow ? 1.22 : 1; // label scale on phones
   const src0 = vm.source || { kind: "gas_boiler" };
-  // 0.53.0: the plant room's sources – the host's own (when it heats water) and the other instances' of this house
+  // the plant room's sources – the host's own (when it heats water) and the other instances' of this house
   let plant = [src0, ...(vm.sources || [])].filter((q) => q && !ROOM_UNIT_KINDS.includes(q.kind));
-  // 0.59.0: a room zone's "heat source with its own control" is not drawn next to the house's real heat sources
+  // a room zone's "heat source with its own control" is not drawn next to the house's real heat sources
   const realP = plant.filter((q) => q.kind !== "external_heat" && !(q === src0 && vm.role === "zone" && (vm.sources || []).length));
   if (realP.length) plant = realP;
   const tank = vm.tank || null, circuits = vm.circuits || [];
@@ -667,7 +669,7 @@ export function renderHouse(vm, opts = {}) {
   const GAS_KINDS = ["gas_boiler", "modulating_boiler"];
   const gasSrc = plant.find((q) => GAS_KINDS.includes(q.kind)) || null;
   const hyd = isHydronic(vm);
-  // 0.58.0: district heating is a flat in a block of flats (no roof, garden or chimney; the building's risers in the
+  // district heating is a flat in a block of flats (no roof, garden or chimney; the building's risers in the
   // wall); electric floors and storage heaters get an electrical room with the board and a cable to every room
   const apt = src0.kind === "district_heating";
   const direct = apt && src0.connection === "direct";
@@ -685,7 +687,7 @@ export function renderHouse(vm, opts = {}) {
   const cells = rooms.map((r) => ({ room: r }));
   const util = hyd ? { util: true } : elec ? { util: true, elec: true } : null;
   let rowsBU = []; // bottom-up
-  if (LAY) {  // 0.96.0: the home plan's layout – one row per floor, widths by floor area, the plant room where it was put
+  if (LAY) {  // the home plan's layout – one row per floor, widths by floor area, the plant room where it was put
     const byKey = Object.fromEntries(cells.map((c) => [c.room.key, c]));
     const used = new Set();
     for (const f of LAY.floors) {
@@ -721,7 +723,7 @@ export function renderHouse(vm, opts = {}) {
   let R = narrow ? 176 : 222;
   if (C === 1) R = narrow ? 300 : 340;
   if (LAY) R = LAY.cell || 200;
-  // 0.96.0: a laid-out single storey is one long row – its rooms a little taller, so the house is not a strip
+  // a laid-out single storey is one long row – its rooms a little taller, so the house is not a strip
   const H = LAY && rows.length === 1 && C > 4 ? 236 : narrow ? 184 : 190, T = 10, EW = 14, S = 16, SF = 24, CD = 10, FD = 20, I = 12;
   // which side gets the AC outdoor unit: the side nearest the (first) AC room
   let acSide = null;
@@ -730,7 +732,7 @@ export function renderHouse(vm, opts = {}) {
   const hpUnits = plant.filter((q) => q.kind === "heat_pump");
   const hasHP = hpUnits.length > 0;
   const hasGas = !!gasSrc;
-  const hpSide = hasHP ? (hasGas && hyd ? "R" : "L") : null;  // 0.53.0: with a gas meter on the left the HP goes right
+  const hpSide = hasHP ? (hasGas && hyd ? "R" : "L") : null;  // with a gas meter on the left the HP goes right
   if ((hpSide === "L" || (hasGas && hyd)) && acSide === "L") acSide = "R"; // left side is taken by the HP unit / gas meter
   const wideM = narrow ? 92 : 108;
   const OL = hpSide === "L" || acSide === "L" ? wideM : hasGas ? 40 : apt ? 44 : 22;
@@ -896,13 +898,13 @@ export function renderHouse(vm, opts = {}) {
     }
     if (rt != null) over.push(pill(plx, ry + 14, `▼ ${deg(rt, lang)}`, { cls: "pr", anchor: "middle", key: "source", size: narrow ? 11 : 11.5 }));
   }
-  // 0.58.0: the building's district heating risers in the outer wall of the flat
+  // the building's district heating risers in the outer wall of the flat
   if (apt) {
     const xf = X0 - 12, xr = X0 - 4, prim = !!src0.running || flowing;
     pipe(`M${xf},0 V${Ht}`, "f", prim);
     pipe(`M${xr},${Ht} V0`, "r", prim);
   }
-  // 0.58.0: electric floor / storage heaters: one cable from the board to every room
+  // electric floor / storage heaters: one cable from the board to every room
   if (elec && ug && ug.board) {
     const cx = ug.board.cx, y0 = yFl(ug.row), tg = geo.filter((g) => g.cable);
     if (tg.length) {
@@ -921,15 +923,15 @@ export function renderHouse(vm, opts = {}) {
   function pipe(d, kind, anim) {
     pipesBase.push(`<path d="${d}" class="pp pp-${kind}"/>`);
     pipesBase.push(`<path d="${d}" class="ph"/>`);
-    // 0.96.0: commanded but not confirmed by a measurement (or shadow mode): dashed, no flowing water
+    // commanded but not confirmed by a measurement (or shadow mode): dashed, no flowing water
     if (anim && vm.pipeState === "commanded") pipesAnim.push(`<path d="${d}" class="cmd"/>`);
     else if (anim && vm.pipeState !== "off") pipesAnim.push(`<path d="${d}" class="fl fl-${kind} a-fl"/>`);
   }
 
   // ---- outdoor units (heat pump / AC) ----
   const outUnits = [];
-  const sideTop = { L: yG + 2, R: yG + 2 };  // 0.53.0: units on one side stack upwards
-  // 0.57.1: the electrical power the unit draws now, above it (W, or kW as the sensor gives it)
+  const sideTop = { L: yG + 2, R: yG + 2 };  // units on one side stack upwards
+  // the electrical power the unit draws now, above it (W, or kW as the sensor gives it)
   const toW = (p) => p && isNum(p.value) ? (/^kw$/i.test(p.unit || "") ? p.value * 1000 : /^w$/i.test(p.unit || "W") ? p.value : null) : null;
   const powerTxt = (w) => w >= 1000 ? `${tn(w / 1000, lang, 2)} kW` : `${tn(w, lang, 0)} W`;
   const unitPower = (ux, uw, uy, w, on, key) => {
@@ -1074,9 +1076,9 @@ export function renderHouse(vm, opts = {}) {
   function drawUtility(g) {
     if (g.cell.elec) return drawElec(g);
     const b = roomBox(g, "util");
-    // 0.53.0: every water-heating source of the house side by side (the host's first), one expansion tank
+    // every water-heating source of the house side by side (the host's first), one expansion tank
     let list = plant.length ? plant : [src];
-    // 0.59.0: a heat pump on the tank's coil (heat pump coordination) has no box in here – only its outdoor unit,
+    // a heat pump on the tank's coil (heat pump coordination) has no box in here – only its outdoor unit,
     // piped to the tank's lower third
     const coilHp = tank ? list.filter((q) => q.coil) : [];
     if (coilHp.length && coilHp.length < list.length) list = list.filter((q) => !q.coil);
@@ -1119,14 +1121,14 @@ export function renderHouse(vm, opts = {}) {
         p2.push(`<g transform="translate(${x + bw / 2},${cy})"><circle r="9" class="hpico ${on ? "on" : ""}"/><path d="M-4,2 L0,-4 L4,2" class="hparr"/></g>`);
       } else if (k === "district_heating") {
         for (let j = 0; j < 6; j++) p2.push(`<rect x="${x + 7 + j * ((bw - 14) / 6)}" y="${by + 32}" width="${(bw - 14) / 6 - 2}" height="${bh - 40}" class="hex ${on ? "on" : ""}"/>`);
-        if (apt && i === 0) {  // 0.58.0: flat station – primary from the building's risers, the heat meter on top
+        if (apt && i === 0) {  // flat station – primary from the building's risers, the heat meter on top
           pipe(`M${X0 - 12},${by + 30} H${x}`, "f", on || flowing);
           pipe(`M${x},${by + bh - 10} H${X0 - 4}`, "r", on || flowing);
           const mw = bw * 0.7, mx = x + (bw - mw) / 2;
           p2.push(`<rect x="${mx}" y="${by - 17}" width="${mw}" height="15" rx="2.5" class="hmeter" filter="url(#${P}sh)"/><rect x="${mx + 3}" y="${by - 14}" width="${mw - 6}" height="7" rx="1" class="lcd"/><rect x="${x + bw / 2 - 1.5}" y="${by - 3}" width="3" height="4" class="radl2"/>`);
         }
       }
-      if (big && n === 1) {  // 0.58.0: the pellet store with its level and the feed screw
+      if (big && n === 1) {  // the pellet store with its level and the feed screw
         const sw = narrow ? 24 : 30, sx = x + bw + 8, sy = by + 4, sh = 44, cone = sh * 0.34, box = sh - cone;
         const lv = isNum(q.fuelLevel) ? clamp(q.fuelLevel / 100, 0, 1) : null, fl = lv ?? 0.6;
         siloW = sw + 10;
@@ -1158,7 +1160,7 @@ export function renderHouse(vm, opts = {}) {
     if (tx + 16 < rfx - 4) used = tx + 16;
     if (tx + 16 < rfx - 4) parts.push(`<path d="M${tx + 8},${ty + 40} V${g.yRH}" class="pp pp-r" style="stroke-width:3"/><rect x="${tx}" y="${ty}" width="16" height="40" rx="8" fill="url(#${P}tank)" filter="url(#${P}sh)"/>`);
     const bufSrc = tank ? null : list.find((q) => q.buffer);
-    if (tank && b.w > 150) {  // 0.59.0: the stratified tank – its layers top to bottom, the charge under it
+    if (tank && b.w > 150) {  // the stratified tank – its layers top to bottom, the charge under it
       // below the plant room's two label lines, above the circuits' rows
       const cx = tx + 26, cw = Math.min(34, rfx - cx - 8), ty0 = Math.max(by - 4, b.y0 + CD + 44);
       const th = Math.max(40, Math.min(bh + 8, b.yB - 14 - Math.min(circuits.length, 3) * 19 * FS - ty0 - 16));
@@ -1184,7 +1186,7 @@ export function renderHouse(vm, opts = {}) {
       if (cw > 18) parts.push(`<rect x="${cx}" y="${by - 4}" width="${cw}" height="${bh + 8}" rx="${cw / 2.6}" fill="url(#${P}steel)" filter="url(#${P}sh)"/>${isNum(bufSrc.bufferTemp) ? `<text x="${cx + cw / 2}" y="${by + bh / 2}" class="tiny" text-anchor="middle">${esc(deg(bufSrc.bufferTemp, lang))}</text>` : ""}`);
       if (cw > 18) used = cx + cw;
     }
-    // 0.58.0: the floor heating's manifold (flow and return bars with their loop valves) when there is room for it
+    // the floor heating's manifold (flow and return bars with their loop valves) when there is room for it
     if (rooms.some((r) => r.emitter === "floor")) {
       const mw = narrow ? 30 : 36, mx = rfx - mw - 10;
       if (mx - used > 4) {
@@ -1198,7 +1200,7 @@ export function renderHouse(vm, opts = {}) {
     // pump on the return stub
     const py = by + bh + 14;
     roomOverlays.push(`<g transform="translate(${rx1},${py})"><circle r="8" class="pump" filter="url(#${P}sh)"/><g class="${flowing ? "a-spin" : ""}"><path d="M0,-5 L1.5,0 L0,5 L-1.5,0Z M-5,0 L0,1.5 L5,0 L0,-1.5Z" class="rotor"/></g></g>`);
-    // 0.59.0: the mixing circuits – a mixing valve and the circuit's flow target (not a room)
+    // the mixing circuits – a mixing valve and the circuit's flow target (not a room)
     circuits.slice(0, 3).forEach((c, j) => {
       const yy = b.yB - 11 - j * (19 * FS), xr = b.x1 - I - 4;
       const name = String(c.title || "").replace(/^\s*hc(?=[\s:\-–]|$)[\s:\-–]*/i, "") || (c.kind === "floor" ? (lang === "hu" ? "Padlófűtési kör" : "Floor circuit") : (lang === "hu" ? "Radiátoros kör" : "Radiator circuit"));
@@ -1211,7 +1213,7 @@ export function renderHouse(vm, opts = {}) {
     plantLabels(b, [...list, ...coilHp], parts, extra);
   }
 
-  // 0.58.0: a district-heated flat with its radiators straight on the building's risers: shut-off valves and the
+  // a district-heated flat with its radiators straight on the building's risers: shut-off valves and the
   // flat's heat meter in the hall, no exchanger, pump or expansion tank (the building has them)
   function drawDirect(g, b, list) {
     const parts = [];
@@ -1233,7 +1235,7 @@ export function renderHouse(vm, opts = {}) {
   }
   function labels2(x, y, t) { roomOverlays.push(pill(x, y, t, { cls: "poff2", anchor: "middle", size: 10, key: "source" })); }
 
-  // 0.58.0: electric floor heating / storage heaters – the distribution board (and the meter of the controlled tariff)
+  // electric floor heating / storage heaters – the distribution board (and the meter of the controlled tariff)
   function drawElec(g) {
     const b = roomBox(g, "util");
     const parts = [], on = !!src0.running;
@@ -1274,7 +1276,7 @@ export function renderHouse(vm, opts = {}) {
 
   function drawRoom(g) {
     const r = g.cell.room;
-    // 0.96.0: water heat only glows when a measurement confirms it; commanded (or shadow mode) stays cool
+    // water heat only glows when a measurement confirms it; commanded (or shadow mode) stays cool
     const warmOk = !(hyd && vm.pipeState === "commanded" && ["radiator", "floor", "fan_coil"].includes(r.emitter));
     const b = roomBox(g, `room k-${r.kind}${r.heating && warmOk ? " warm" : ""}${r.zone ? " zone" : ""}`);
     const parts = [], labels = [];
@@ -1299,7 +1301,7 @@ export function renderHouse(vm, opts = {}) {
           parts.push(`<rect x="${x}" y="${ry}" width="${rw}" height="${rh}" rx="3" fill="url(#${P}${hot ? "radh" : "radc"})" class="rad"/>`);
           for (let c = x + 5; c < x + rw - 3; c += 5) parts.push(`<line x1="${c}" y1="${ry + 3}" x2="${c}" y2="${ry + rh - 3}" class="radl"/>`);
           parts.push(`<rect x="${x + 2}" y="${b.yB - 7}" width="3" height="5" class="radl2"/><rect x="${x + rw - 5}" y="${b.yB - 7}" width="3" height="5" class="radl2"/>`);
-          // 0.58.0: radiators on the building's risers carry a heat cost allocator
+          // radiators on the building's risers carry a heat cost allocator
           if (direct) parts.push(`<rect x="${x + rw / 2 - 7}" y="${ry + rh / 2 - 7}" width="14" height="13" rx="2" class="alloc"/><rect x="${x + rw / 2 - 4.5}" y="${ry + rh / 2 - 4.5}" width="9" height="5" rx="1" class="alloclcd"/>`);
         }
         if (hot) for (let s = 0; s < 3; s++) parts.push(`<path d="M${x + rw * (0.25 + s * 0.25)},${ry - 4} q-3,-5 0,-10 q3,-5 0,-10" class="shim a-rise" style="animation-delay:${(-s * 0.7).toFixed(1)}s"/>`);
@@ -1338,7 +1340,7 @@ export function renderHouse(vm, opts = {}) {
       g.branch.push({ fx: start[0], rx: P2(u1 + 0.02, 1)[0], fpath: `M${start[0]},${yFl(rowI)} V${b.y1}`, rpath: `M${P2(u1 + 0.02, 1)[0]},${b.y1} V${yRt(rowI)}` });
       slotL = b.x1 - I; // free
     } else if (em === "efloor") {
-      // 0.58.0: an electric heating cable laid as a spiral in the floor, fed from the board
+      // an electric heating cable laid as a spiral in the floor, fed from the board
       const P2 = (u, v) => [lerp(lerp(b.x0 + I, b.x0, v), lerp(b.x1 - I, b.x1, v), u), lerp(b.yB, b.y1, v)];
       let u0 = 0.05, u1 = 0.95, v0 = 0.12, v1 = 0.9;
       const pts = [P2(u0, 1)];
@@ -1363,7 +1365,7 @@ export function renderHouse(vm, opts = {}) {
       }
       if (r.unit && (isNum(r.unit.target) || isNum(r.unit.temp))) {
         const t = `${L.unit}: ${isNum(r.unit.temp) ? deg(r.unit.temp, lang) + " → " : ""}${tn(r.unit.target, lang)}°`;
-        // 0.53.0: above the unit unless it would run into the room's name (narrow rooms): then under it
+        // above the unit unless it would run into the room's name (narrow rooms): then under it
         const nameEnd = b.x0 + I + 4 + tw(fit(r.name, 12.5, usable - 10, 700), 12.5 * FS, 700) + 20;
         const below = ux + uw - (tw(t, 10.5 * FS, 600) + 12) < nameEnd;
         labels.push(pill(ux + uw, below ? b.y0 + CD + 30 + (narrow ? 40 : 34) + 13 : uy - 11, t, { cls: on ? "pon2" : "poff2", size: 10.5, anchor: "end" }));
@@ -1376,7 +1378,7 @@ export function renderHouse(vm, opts = {}) {
         const n = 6, fw = ew / n;
         for (let i = 0; i < n; i++) parts.push(`<rect x="${ex + i * fw + 0.6}" y="${ey}" width="${fw - 1.2}" height="${eh}" rx="${fw / 2.2}" ${on ? `fill="url(#${P}oil)"` : ""} class="oil ${on ? "on" : ""}"/>`);
         parts.push(`<rect x="${ex + 3}" y="${ey + eh - 2}" width="${ew - 6}" height="4" rx="2" class="oilb"/><circle cx="${ex + 6}" cy="${b.yB}" r="2.4" class="oilb"/><circle cx="${ex + ew - 6}" cy="${b.yB}" r="2.4" class="oilb"/>`);
-      } else {  // 0.58.0: a storage heater cabinet – top cover, outlet grille below, warm air rising when it gives heat
+      } else {  // a storage heater cabinet – top cover, outlet grille below, warm air rising when it gives heat
         parts.push(`<rect x="${ex}" y="${ey}" width="${ew}" height="${eh}" rx="4" class="stor ${on ? "on" : ""}" filter="url(#${P}sh)"/><rect x="${ex}" y="${ey}" width="${ew}" height="6" rx="3" class="stort"/>`);
         for (let i = 0; i < 6; i++) parts.push(`<line x1="${ex + 6 + i * (ew - 12) / 5}" y1="${ey + eh - 12}" x2="${ex + 6 + i * (ew - 12) / 5}" y2="${ey + eh - 4}" class="storg"/>`);
         if (on) for (let s = 0; s < 3; s++) parts.push(`<path d="M${ex + ew * (0.25 + s * 0.25)},${ey - 3} q-3,-5 0,-10 q3,-5 0,-10 m-3.5,3.5 l3.5,-3.5 l3.5,3.5" class="harr a-rise" style="animation-delay:${(-s * 0.7).toFixed(1)}s"/>`);
@@ -1391,7 +1393,7 @@ export function renderHouse(vm, opts = {}) {
       slotL = ex - 8;
     }
 
-    // ---- 0.53.0: another instance's emitter in this room (an AC up on the wall, a heater on the floor) ----
+    // ---- another instance's emitter in this room (an AC up on the wall, a heater on the floor) ----
     let acTop = false;
     for (const ex of r.extras || []) {
       const on = !!(ex.unit?.running ?? ex.heating), kx = `member:${esc(ex.entry || "")}`, p3 = [];
@@ -1420,7 +1422,7 @@ export function renderHouse(vm, opts = {}) {
         if (pw && isNum(pw.value)) labels.push(pill(exx + ew / 2, ey - 12, `${tn(pw.value, lang, pw.value < 10 ? 1 : 0)} ${pw.unit}`, { cls: on ? "pon2" : "poff2", anchor: "middle", size: 10, key: kx }));
         slotL = exx - 8;
       } else if (ex.emitter === "floor" && ex.both) {
-        // 0.59.0: the same room's floor loop on its own mixing circuit (a bathroom with a radiator too), one thermostat
+        // the same room's floor loop on its own mixing circuit (a bathroom with a radiator too), one thermostat
         const P2 = (u, v) => [lerp(lerp(b.x0 + I, b.x0, v), lerp(b.x1 - I, b.x1, v), u), lerp(b.yB, b.y1, v)];
         const pts = [P2(0.06, 1)];
         [0.82, 0.55, 0.28].forEach((v, i) => { const a = i % 2 === 0 ? [0.06, 0.94] : [0.94, 0.06]; pts.push(P2(a[0], v), P2(a[1], v)); });
@@ -1442,7 +1444,7 @@ export function renderHouse(vm, opts = {}) {
       let wx = em === "radiator" || em === "fan_coil" || em === "electric" || em === "storage" ? Math.min(b.x1 - I - 8 - ww, (slotL + right) / 2 - ww / 2 + 4) : em === "ac" && g.ac ? ((b.x0 + I + 8 + (narrow ? 58 : 56)) + g.ac.x) / 2 - ww / 2 : b.x0 + b.w * 0.6 - ww / 2;
       const wy = b.y0 + CD + 22 + (acTop ? 8 : 0);
       const open = r.window === true;
-      // 0.96.0: a narrow room (a WC, a store room): the window never covers the thermostat – moved right, or left out
+      // a narrow room (a WC, a store room): the window never covers the thermostat – moved right, or left out
       const thR = b.x0 + I + 8 + 66 + 6;
       if (wx < thR) wx = thR;
       const fits = wx + ww <= b.x1 - I - 2;
@@ -1483,7 +1485,7 @@ export function renderHouse(vm, opts = {}) {
     // ---- wall thermostat (left) ----
     const th = r.thermostat || (isNum(r.temp) ? { temp: r.temp, target: r.target } : null);
     const tx = b.x0 + I + 8, ty = b.y0 + CD + 30;
-    if (!th && r.dataState) {  // 0.96.0: no reading / no thermometer – said so, never a made-up number
+    if (!th && r.dataState) {  // no reading / no thermometer – said so, never a made-up number
       const ds = r.dataState === "unwired" ? ["–", L.ds_unwired] : ["?", L.ds_none];
       const tW = 66, tH = 34;
       parts.push(`<rect x="${tx}" y="${ty}" width="${tW}" height="${tH}" rx="6" class="tstat ds-${r.dataState}"/>`);
@@ -1511,7 +1513,7 @@ export function renderHouse(vm, opts = {}) {
       r.window ? `${L.open}` : null, r.door ? L.door : null, r.leading ? L.leading : null, r.zone ? L.zone : null,
       r.advice && r.advice !== "ok" ? `${r.advice}${isNum(r.deviation) ? ` (${r.deviation > 0 ? "+" : ""}${tn(r.deviation, lang, 2)} K)` : ""}` : null,
       ...(r.members || []).map((m) => `${m.title}${m.kind && m.kind !== "external_heat" ? ` (${L.kinds[m.kind] || m.kind})` : ""}`)].filter(Boolean).join(" · ");
-    // 0.53.0: a room another instance heats (alone, or in the host's unheated room) opens that instance
+    // a room another instance heats (alone, or in the host's unheated room) opens that instance
     const rkey = r.memberOnly || r.member ? `member:${esc(r.memberOnly || r.member)}` : `room:${esc(r.key)}`;
     out.push(`<g class="hs" data-key="${rkey}" role="button" tabindex="0" aria-label="${esc(tip)}"><title>${esc(tip)}</title><rect x="${b.x0}" y="${b.y0}" width="${b.w}" height="${b.h}" class="hit"/>${parts.join("")}</g>`);
     roomOverlays.push(`<g class="hs" data-key="${rkey}">${labels.join("")}</g>`);
@@ -1528,7 +1530,7 @@ export function renderHouse(vm, opts = {}) {
       <rect x="${mirror ? x + w * 0.08 : x + w * 0.78}" y="${y + 8}" width="${w * 0.14}" height="${h - 16}" rx="2" class="oduside"/>${air}</g>`;
   }
 
-  // 0.58.0: a flat in a block – the facade around it, the flats above and below with their windows, a neighbour block
+  // a flat in a block – the facade around it, the flats above and below with their windows, a neighbour block
   // far away in the gap on the left
   function drawBlock() {
     const fx = X0 - 18;
@@ -1838,7 +1840,7 @@ class HcHouseView extends _Base {
       });
     }
     let w = measured || 900;
-    // 0.96.0: [scroll] (a phone held upright): a laid-out house is drawn at its own width and scrolls sideways, so
+    // [scroll] (a phone held upright): a laid-out house is drawn at its own width and scrolls sideways, so
     // its labels stay readable instead of shrinking to the screen
     let natural = 0;
     if (this.hasAttribute("scroll") && this._vm.layout) {

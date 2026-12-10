@@ -1,14 +1,14 @@
-"""0.89.0: recommendations for laymen – nothing is ever written by itself.
+"""recommendations for laymen – nothing is ever written by itself.
 
-- `profile()` (0.89.0): the settings that differ from what HC recommends for this heat source and system
+- `profile()`: the settings that differ from what HC recommends for this heat source and system
   (core/matrix.py default_timing / source_defaults, HcConfig). A safety value is only ever recommended in the
   stricter direction.
-- `goal_changes()` (0.89.0): goals instead of parameters – "fewer switching", "steadier", "thriftier",
+- `goal_changes()`: goals instead of parameters – "fewer switching", "steadier", "thriftier",
   "as recommended"; which settings change and what to expect from the last days' numbers (a rough estimate).
-- `advise()` (0.89.0): advice from the last days' recorder numbers (starts, short runs, cold and overheated hours,
+- `advise()`: advice from the last days' recorder numbers (starts, short runs, cold and overheated hours,
   a thermometer going quiet); each says which number it comes from and where to change it.
 
-Every adoption goes through the settings' "what changes" page (0.88.0) and can be restored.
+Every adoption goes through the settings' "what changes" page and can be restored.
 """
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Mapping
 
-from .drives import drive  # 0.104.0 (M2b)
+from .drives import drive  # M2b
 from .matrix import default_timing, electric_floor, source_defaults
 from .model import HcConfig
 
@@ -60,7 +60,7 @@ def _differs(a, b) -> bool:
 
 
 def profile(conf: Mapping[str, Any], both: bool = False) -> list[Rec]:
-    """Live 0.89.0: a cycle, run or pause longer than recommended is a choice (fewer switching – the goal of that
+    """Live a cycle, run or pause longer than recommended is a choice (fewer switching – the goal of that
     name sets it), so only the shorter side is recommended; `both` (the "as recommended" goal) brings back both."""
     system, source = conf.get("system") or "", conf.get("heat_source")
     eff = effective(conf)
@@ -110,7 +110,7 @@ def goal_changes(goal: str, conf: Mapping[str, Any]) -> dict[str, Any]:
     if goal == "recommended":
         return {r.key: r.recommended for r in profile(conf, both=True)}
     if goal in ("fewer_switching", "steadier") and _pwm(conf):
-        # live 0.89.0 (applied twice, the cycle went 30 → 45 → 60 min): the goals aim at a value set from the
+        # live applied twice, the cycle went 30 → 45 → 60 min: the goals aim at a value set from the
         # system's recommendation, not from the current one – applying a goal again changes nothing, and a setting
         # already further in the goal's direction stays as it is
         rec = default_timing(system, source)
@@ -165,13 +165,13 @@ def advise(stats: Mapping[str, Any] | None, conf: Mapping[str, Any]) -> list[dic
                  "step": "sensors"}] if gaps else []
     starts, short = stats.get("starts_day"), stats.get("short_runs_pct")
     rec_t = default_timing(conf.get("system") or "", conf.get("heat_source"))
-    # 0.90.2 (review): short runs at low demand are TPI working as designed – only a real excess counts (over half
+    # review: short runs at low demand are TPI working as designed – only a real excess counts (over half
     # of what the recommended cycle could start at most a day), and a cycle set shorter than recommended (the
     # "steadier" goal) is a choice the advice does not argue with
     many = 0.5 * 86400 / rec_t["cycle_s"]
     if pwm and starts is not None and starts > many and (short or 0) >= 50 \
             and float(eff.get("cycle_s") or 0) >= rec_t["cycle_s"]:
-        # 0.89.3: "short" is measured against the system's recommended shortest run (the past runs were made under
+        # "short" is measured against the system's recommended shortest run (the past runs were made under
         # the settings of then), and once "fewer switching" is set it only says the effect is still to come
         rec_on = default_timing(conf.get("system") or "", conf.get("heat_source"))["min_on_s"]
         done = not goal_changes("fewer_switching", conf)

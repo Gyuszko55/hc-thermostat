@@ -1,4 +1,4 @@
-"""0.95.0 – the home setup's Home Assistant side (core/home_plan.py holds the rules).
+"""the home setup's Home Assistant side (core/home_plan.py holds the rules).
 
 Websocket commands (admin only):
 - hc_thermostat/home/scan  – every area with its state (heated / unheated / out, taken by another home), the
@@ -9,7 +9,7 @@ Websocket commands (admin only):
 - hc_thermostat/home/save  – save a home's plan (the store `hc_thermostat.homes`); a plan made before its first
                               instance moves to that instance with `host`;
 - hc_thermostat/home/delete – forget a plan (nothing else changes).
-- hc_thermostat/home/ai_image – 0.99.0: the house's picture made by the AI Task (Gemini) from the panel's dollhouse
+- hc_thermostat/home/ai_image – the house's picture made by the AI Task (Gemini) from the panel's dollhouse
                               drawing and a text from the plan; only on a button press, at most AI_PER_DAY a day.
 
 The plan is information only: no instance controls differently because of it.
@@ -23,7 +23,7 @@ import secrets
 import voluptuous as vol
 
 from homeassistant.components import websocket_api
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.core import HomeAssistant
 from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er
 from homeassistant.helpers.storage import Store
 
@@ -60,7 +60,7 @@ async def async_homes(hass) -> dict:
 
 
 async def async_check_plan(hass, plan_id: str, plan: dict) -> dict:
-    """0.110.1: an edited plan checked as the setup saves it (KeyError: no such home, ValueError: its problems) –
+    """an edited plan checked as the setup saves it (KeyError: no such home, ValueError: its problems) –
     the System tab checks every plan before it writes anything."""
     _, homes = await _plans(hass)
     if plan_id not in homes:
@@ -73,7 +73,7 @@ async def async_check_plan(hass, plan_id: str, plan: dict) -> dict:
 
 
 async def async_set_plan(hass, plan_id: str, plan: dict) -> None:
-    """0.109.0 (M6b): save an edited plan (the System tab's heated / heating types) – checked as the setup saves it."""
+    """M6b: save an edited plan (the System tab's heated / heating types) – checked as the setup saves it."""
     new = await async_check_plan(hass, plan_id, plan)
     store, homes = await _plans(hass)
     homes[plan_id] = new
@@ -81,7 +81,7 @@ async def async_set_plan(hass, plan_id: str, plan: dict) -> None:
 
 
 def plan_for(hass, host: str | None) -> dict | None:
-    """0.96.0: the saved plan of the home whose host instance is `host` (the house drawing's layout); None when there
+    """the saved plan of the home whose host instance is `host` (the house drawing's layout); None when there
     is none or the store has not been read yet (async_setup_wizard reads it at start)."""
     data = (getattr(hass, "data", None) or {}).get(_DATA)
     if not host or not data:
@@ -93,7 +93,7 @@ def plan_for(hass, host: str | None) -> dict | None:
 
 
 def plan_readings(hass, plan: dict) -> dict:
-    """0.97.0: per room of the plan its room thermometers' reading now (°C, their mean) – so a room only the plan
+    """per room of the plan its room thermometers' reading now (°C, their mean) – so a room only the plan
     knows (no HC instance reads it) is drawn with its number, not as "not wired"."""
     out: dict[str, dict] = {}
     for eid, role in (plan.get("devices") or {}).items():
@@ -118,7 +118,7 @@ def _members(hass, host: str | None) -> list:
     """The instances of the home whose host is `host` (the info panel's house)."""
     if not host:
         return []
-    from .system_ha import house_links  # 0.106.0: the designer works it out
+    from .system_ha import house_links  # the designer works it out
     links = house_links(hass)
     out = []
     for e in hass.config_entries.async_entries(DOMAIN):
@@ -416,7 +416,7 @@ async def ws_home_save(hass: HomeAssistant, connection, msg) -> None:
     old = msg.get("home_id")
     prev_plan = (homes.get(old) if old else None) or (homes.get(raw.get("host")) if raw.get("host") else None)
     prev_img = (prev_plan or {}).get("image")
-    # 0.98.0: a new picture comes as data (written below, once the home has its key); without data the one saved
+    # a new picture comes as data (written below, once the home has its key); without data the one saved
     # before stays (its corners may have moved); no picture in the request: it was taken off
     img = raw.get("image")
     new_image = img.get("data") if isinstance(img, dict) else None
@@ -478,7 +478,7 @@ async def ws_home_list(hass: HomeAssistant, connection, msg) -> None:
          "floor_area_m2": hp.floor_area(p)} for k, p in homes.items()])
 
 
-# --- 0.98.0: the home's picture ----------------------------------------------------------------------------------
+# --- the home's picture ----------------------------------------------------------------------------------
 IMAGE_DIR = "hc_thermostat"
 _MAGIC = {"webp": (b"RIFF", 8, b"WEBP"), "png": (b"\x89PNG", None, None), "jpeg": (b"\xff\xd8\xff", None, None)}
 
@@ -557,7 +557,7 @@ async def ws_home_image(hass: HomeAssistant, connection, msg) -> None:
     connection.send_result(msg["id"], {"url": url, **image})
 
 
-# --- 0.97.0: the floor plan's replay – the rooms' temperatures of the last hours, every half hour --------------------
+# --- the floor plan's replay – the rooms' temperatures of the last hours, every half hour --------------------
 REPLAY_STEP_S = 1800
 
 
@@ -636,7 +636,7 @@ async def ws_home_history(hass: HomeAssistant, connection, msg) -> None:
                                        "outdoor": series.get(outdoor, []) if outdoor else []})
 
 
-# --- 0.99.0: the house's picture made by the AI Task --------------------------------------------------------------
+# --- the house's picture made by the AI Task --------------------------------------------------------------
 AI_STORE_KEY = f"{DOMAIN}.ai_images"
 _AI_DATA = f"{DOMAIN}_ai_images"
 AI_TIMEOUT_S = 150
@@ -748,7 +748,7 @@ _RECTS = vol.All(list, vol.Length(min=1, max=hp.MAX_RECTS))
     vol.Required("rooms"): vol.All([{vol.Required("key"): vol.All(str, vol.Length(max=100)),
                                      vol.Optional("state"): vol.In(hp.AREA_STATES), vol.Optional("types"): [str],
                                      vol.Required("rects"): _RECTS}], vol.Length(min=1, max=hp.MAX_AREAS)),
-    vol.Optional("openings"): vol.All([dict], vol.Length(max=hp.MAX_OPENINGS)),  # 0.101.0
+    vol.Optional("openings"): vol.All([dict], vol.Length(max=hp.MAX_OPENINGS)),
     vol.Optional("style", default=0): vol.All(int, vol.Range(min=0, max=len(hp.AI_STYLES) - 1)),
     vol.Optional("note", default=""): vol.All(str, vol.Length(max=hp.AI_NOTE_MAX * 2)),
     vol.Optional("ref"): vol.All(str, vol.Length(max=AI_REF_MAX)),
@@ -782,7 +782,7 @@ async def ws_home_ai_image(hass: HomeAssistant, connection, msg) -> None:
     if not rooms:
         connection.send_error(msg["id"], "invalid", "rooms")
         return
-    keys = [r["key"] for r in msg["rooms"] if hp.parse_rects(r["rects"])]  # 0.101.0: doors and windows in words
+    keys = [r["key"] for r in msg["rooms"] if hp.parse_rects(r["rects"])]  # doors and windows in words
     ow = hp.opening_words(hp.parse_openings(msg.get("openings"), set(keys)),
                           {r["key"]: hp.parse_rects(r["rects"]) for r in msg["rooms"]}, {k: rm["word"] for k, rm in zip(keys, rooms)})
     for k, rm in zip(keys, rooms):

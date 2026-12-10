@@ -1,7 +1,7 @@
-// hc-panel.js — 0.106.0 (M4b): the one HC sidebar entry (0.110.0: the System tab hands a drawn instance to Setup). Tabs:
+// hc-panel.js — M4b: the one HC sidebar entry (the System tab hands a drawn instance to Setup). Tabs:
 //   Home        – the house, its instances, the drawing and the overview (the HC info page, as it was)
 //   Rooms       – every room of every house: now, target, which instance heats it (the state API, live)
-//   System      – the system model, read only (0.103.0)
+//   System      – the system model, read only
 //   Setup       – new instances, the home, the buffer system (the HC setup page, as it was)
 //   Diagnostics – per instance: why it heats or not, and the go-live checklist
 // The tab is in the address (#rooms …), so a link or a bookmark opens it. The old addresses /hc-info and /hc-wizard
@@ -34,7 +34,7 @@ class HcPanel extends HTMLElement {
     }
     this._onHash = () => this._show(this._tabFromHash());
     window.addEventListener("hashchange", this._onHash);
-    // 0.110.0 (M6c): a new instance drawn on the System tab opens in the Setup tab's wizard, filled from the drawing
+    // M6c: a new instance drawn on the System tab opens in the Setup tab's wizard, filled from the drawing
     if (!this._onDraft) {
       this._onDraft = async (ev) => {
         if (location.hash !== "#setup") history.replaceState(null, "", `${location.pathname}${location.search}#setup`);
