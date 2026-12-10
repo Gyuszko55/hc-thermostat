@@ -21,6 +21,7 @@ from homeassistant.helpers.selector import (
 from .core.drives import ONOFF, drive  # 0.105.0 (M3): the setup asks the heat source driver
 from .validate import cross_errors, taken_central_outputs
 from .const import (
+    CONF_INDOOR_CHECK,
     CONF_ACTUATOR, CONF_KEEP_ALIVE_SCRIPT, CONF_GUARD_URL, CONF_GUARD_TOKEN, CONF_GUARD_PASSWORD, CONF_GUARD_PUSH, CONF_SAFETY, CONF_BOILER_LIMIT, CONF_BOILER_PRICE, CONF_BOILER_PRICE_MANUAL, CONF_COP_HIGH, CONF_COP_LOW,
     CONF_OTHER_LIMIT, CONF_OTHER_PRICE, CONF_OTHER_PRICE_MANUAL, CONF_CONFIRM, CONF_CONTROL, CONF_ENERGY_FACTOR, CONF_EXTERNAL, CONF_EXTRA_FACTOR, CONF_EXTRA_HEAT, CONF_HEAT_ENERGY, CONF_HEAT_SOURCE, CONF_INDOOR, CONF_MODE,
     CONF_OUTDOOR, CONF_PRESENCE, CONF_RATING_OUTDOOR, CONF_REFERENCE, CONF_SYSTEM, CONF_WINDOWS, CONF_FLAME, CONF_WINDOW_DROP, CONF_BOILER_POWER, CONF_FLOW, CONF_HEAT_ENABLE, CONF_ZONE_DIFF, CONF_ZONE_DOORS, CONF_ZONE_TEMP, CONF_ROLE, ROLES, CONF_ZONES, CONF_BOILER, CONF_PUMP, CONF_VALVE_FEEDBACK, CONF_HUMIDITY, CONF_COOL_MODE, CONF_COOL_FLOW, CONF_POWER_AVAILABLE, CONF_DISCHARGE, CONF_FAN, CONF_COIL, CONF_RETURN, CONF_BUFFER_TOP, CONF_BUFFER_BOTTOM, CONF_BUFFER_UPPER, CONF_BUFFER_LOWER, CONF_BUFFER_CHARGE, CONF_CIRCUIT_BUFFER, CONF_HP_BUFFER, CONF_HP_RUNNING, CONF_WOOD, CONF_WOOD_TEMP, CONF_CIRCUIT_OUTPUT, CONF_HP_SWITCH, CONF_HP_TARGET_OUT, CONF_HP_DEMAND_OUT, CONF_HP_SUMMER_OUT, CONF_HP_EXERCISE_OUT, CONF_HP_TARGET_ROUND, CONF_HP_WATER_TEMP, CONF_HM_OUT, CONF_HM_IN, CONF_HM_FLOW, CONF_HP_POWER, CONF_HP_ENERGY, CONF_HM_COMPRESSOR, CONF_WRITE_KEEPALIVE, CONF_WRITE_CONFIRM, CONF_WRITE_RESTORE, CONF_WRITE_RESTORE_TRIES, WRITE_CONFIRM_DEFAULT, CONF_TRIAL_HOURS, DOMAIN, EXPIRY, MODE_ACTIVE, MODE_SHADOW, PRESETS, TIMED_PRESETS,
@@ -781,6 +782,16 @@ def _cycle_too_short(values: dict) -> bool:
 
 
 MEASURES = "measures"  # 0.48.0: the settings' fold-out section of the measurements
+
+
+def _leading_sensors(conf: dict) -> list[str]:
+    """0.112.0: the thermometers of the leading room (the reading HC regulates by, when the rooms give it)."""
+    rooms = conf.get("rooms") if isinstance(conf.get("rooms"), list) else []
+    lead = conf.get("leading_room")  # core/room_model.CONF_LEADING
+    for room in rooms:
+        if isinstance(room, dict) and lead is not None and room.get("key") == lead:
+            return [e for e in (room.get("sensors") or []) if isinstance(e, str)]
+    return []
 
 
 def _measure_section(system: str | None, source: str | None, control: str | None, current: dict,
@@ -1569,11 +1580,17 @@ class HcOptionsFlow(OptionsFlow):
         relay = drive(control).relay
         rooms = bool(current.get("rooms"))  # the room setup (leading room) gives the indoor thermometer
         keys = ([] if rooms else [CONF_INDOOR]) + [CONF_OUTDOOR, CONF_WINDOWS, CONF_PRESENCE]
+        if drive(control).own_demand:
+            keys.append(CONF_INDOOR_CHECK)  # 0.112.0: the witnesses of the reading HC regulates by
         errors = {}
         if user_input is not None:
             needs_indoor = not rooms and drive(control).own_demand
+            # 0.112.0: a witness is another thermometer – not the reading itself (the indoor entity, the leading room's)
+            reference = {user_input.get(CONF_INDOOR) or current.get(CONF_INDOOR), *_leading_sensors(current)}
             if needs_indoor and not user_input.get(CONF_INDOOR) and not (relay and current.get(CONF_DEMAND)):
                 errors[CONF_INDOOR] = "indoor_required"
+            elif set(user_input.get(CONF_INDOOR_CHECK) or []) & {r for r in reference if r}:
+                errors[CONF_INDOOR_CHECK] = "check_is_reference"
             elif drive(control).flow and not user_input.get(CONF_OUTDOOR):
                 errors[CONF_OUTDOOR] = "outdoor_required"
             elif cross_errors({**current, **user_input}).get(CONF_EXTRA_HEAT):
@@ -1592,6 +1609,9 @@ class HcOptionsFlow(OptionsFlow):
         fields[_key(False, CONF_WINDOWS, current.get(CONF_WINDOWS))] = _ent(CONF_WINDOWS, "binary_sensor", multiple=True)
         fields[_key(False, CONF_PRESENCE, current.get(CONF_PRESENCE))] = _ent(
             CONF_PRESENCE, "person", "binary_sensor", "sensor", "input_select", multiple=True)
+        if drive(control).own_demand:  # 0.112.0: witnesses of the reading HC regulates by
+            fields[_key(False, CONF_INDOOR_CHECK, current.get(CONF_INDOOR_CHECK))] = _ent(
+                CONF_INDOOR_CHECK, "sensor", multiple=True)
         return self.async_show_form(step_id="sensors", data_schema=vol.Schema(fields), errors=errors,
                                     description_placeholders={"name": self.config_entry.title,
                                                               "rooms": _ROOMS_NOTE[_lang_of(self)] if rooms else ""})

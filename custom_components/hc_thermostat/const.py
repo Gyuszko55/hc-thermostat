@@ -20,6 +20,7 @@ CONF_SYSTEM = "system"
 CONF_CONTROL = "control"
 CONF_MODE = "mode"
 CONF_INDOOR = "indoor_entity"
+CONF_INDOOR_CHECK = "indoor_check_entities"  # 0.112.0: witness thermometers of the reading (warnings only)
 CONF_OUTDOOR = "outdoor_entity"
 CONF_ACTUATOR = "actuator_entity"
 CONF_KEEP_ALIVE_SCRIPT = "keep_alive_script"  # 0.41.0: a script run at every keep-alive of an on relay (device watchdog)

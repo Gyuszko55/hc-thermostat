@@ -78,8 +78,12 @@ class HcFault(HcEntity, BinarySensorEntity):
     @property
     def extra_state_attributes(self) -> dict:
         since = getattr(self.coordinator, "degraded_since", None)
-        return {"heating_fault": self.coordinator.data.fault, "sensors": dict(self.coordinator.sensor_problems),
-                "degraded_since": since.isoformat() if since else None}  # 0.51.1
+        out = {"heating_fault": self.coordinator.data.fault, "sensors": dict(self.coordinator.sensor_problems),
+               "degraded_since": since.isoformat() if since else None}  # 0.51.1
+        drift = getattr(self.coordinator, "drift", None)
+        if drift is not None and drift.state != "unwatched":
+            out["thermometer_check"] = drift.attributes()  # 0.112.1: the witness thermometers – state, offsets
+        return out
 
 
 class HcBoilerProblem(HcEntity, BinarySensorEntity):

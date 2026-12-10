@@ -149,6 +149,8 @@ Wi-Fi or the internet. Home Assistant (an HC Lite instance) only sets it up and 
 - Circulation from the flow and return pipe temperatures (measurement options): no heat output (a stopped pump, an air
   lock), poor circulation (closed valves, a blockage), flow too hot – warnings only, in Repairs and the notification bell;
   hot-water burns of a combi boiler are left out, a burn fault counts after two heating burns in a row.
+- Witness thermometers (optional): the regulating reading checked against other thermometers in the room, each with its
+  learned offset – a reading more than 1 °C off them for 2 hours is a warning (Repairs and the bell), nothing else changes.
 - Weekly valve and pump exercise; controlled power signal; district heating return limit.
 
 **Tools**

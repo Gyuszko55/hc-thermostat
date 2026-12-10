@@ -1658,6 +1658,7 @@ class HcInfoPanel extends HTMLElement {
         d.inputs ? this._section("inputs", t.inputs, this._inputs(), "mdi:import") : "",
         this._section("inner", t.inner, d.state ? this._rows({ ...(d.live || {}), ...d.state }) : this._rows({ state: d.state, zones: d.zones }), "mdi:memory"),
         d.health ? this._section("health", t.health, this._rows(d.health), "mdi:heart-pulse") : "",
+        d.drift ? this._section("drift", this._hu ? "Hőmérő-ellenőrzés (tanúk)" : "Thermometer check (witnesses)", this._rows(d.drift), "mdi:thermometer-check") : "",
         d.role === "standalone" || d.role === "zone" ? this._section("measures", t.measures, this._measures(), "mdi:gauge") : "",
         d.live?.house ? this._section("house_model", this._hu ? "Ház-modell" : "House model", this._houseModel(), "mdi:home-thermometer-outline") : "",
         (d.room_list || []).length ? this._section("room_list", t.roomList, this._roomTable(), "mdi:home-group") : "",

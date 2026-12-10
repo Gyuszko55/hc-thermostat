@@ -197,6 +197,8 @@ fűt. A Home Assistant (egy HC Lite példány) csak beállítja és megmutatja.
 - Keringésfigyelés az előremenő és visszatérő csőhőmérőből (mérési beállítások): nincs hőleadás (álló szivattyú, légzsák),
   gyenge keringés (elzárt szelepek, dugulás), túl forró előremenő – csak figyelmeztet, a Javítások között és az értesítések
   között; a kombi kazán melegvíz-égéseit kihagyja, egy égés hibája két egymás utáni fűtési égés után számít.
+- Ellenőrző (tanú) hőmérők (nem kötelező): a szabályozó mérést a helyiség más hőmérőivel veti össze, mindegyik megtanult
+  eltérésével – ha 2 órán át 1 °C-nál jobban eltér tőlük, figyelmeztet (Javítások és értesítés), mást nem változtat.
 - Heti szelep- és szivattyúmozgatás; vezérelt áram jelzése; távfűtésnél visszatérő-korlát.
 
 **Eszközök**

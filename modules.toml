@@ -78,6 +78,7 @@ files = [
   "custom_components/hc_thermostat/core/regulators.py",
   "custom_components/hc_thermostat/core/response.py",
   "custom_components/hc_thermostat/core/schedule.py",
+  "custom_components/hc_thermostat/core/sensor_drift.py",
   "custom_components/hc_thermostat/core/settings_schema.py",
   "custom_components/hc_thermostat/core/supervisor.py",
   "custom_components/hc_thermostat/core/target_source.py",

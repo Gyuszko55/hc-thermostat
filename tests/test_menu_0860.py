@@ -87,11 +87,12 @@ def test_thermometers_and_windows_save_only_their_keys():
     flow = _flow({"mode": "active", "target_home": 22.5, "window_entities": ["binary_sensor.old"]})
     kind, kw = asyncio.run(flow.async_step_sensors())
     assert kind == "form" and [str(k) for k in kw["data_schema"].schema] == [
-        "indoor_entity", "outdoor_entity", "window_entities", "presence_entities"]
+        "indoor_entity", "outdoor_entity", "window_entities", "presence_entities", "indoor_check_entities"]
     assert asyncio.run(flow.async_step_sensors({"outdoor_entity": "sensor.out"}))[1]["errors"] == {"indoor_entity": "indoor_required"}
     kind, kw = asyncio.run(flow.async_step_sensors({"indoor_entity": "sensor.new", "window_entities": []}))
     assert kind == "create" and kw["data"] == {"mode": "active", "target_home": 22.5, "indoor_entity": "sensor.new",
-                                               "outdoor_entity": None, "window_entities": None, "presence_entities": None}
+                                               "outdoor_entity": None, "window_entities": None, "presence_entities": None,
+                                               "indoor_check_entities": None}  # 0.112.0
     curve = _flow({}, data={"role": "standalone", "control": "curve", "flow_setpoint_entity": "number.flow"})
     assert asyncio.run(curve.async_step_sensors({"indoor_entity": "sensor.t"}))[1]["errors"] == {"outdoor_entity": "outdoor_required"}
     rooms = _flow({"rooms": [{"area": "living"}]})
@@ -116,5 +117,6 @@ def test_texts_in_both_languages():
                                                     "change_control", "go_live", "go_shadow"}
         assert "{status}" in st["init"]["description"]
         assert "{summary}" in st["check"]["description"] and "{checklist}" in st["check"]["description"]
-        assert set(st["sensors"]["data"]) == {"indoor_entity", "outdoor_entity", "window_entities", "presence_entities"}
+        assert set(st["sensors"]["data"]) == {"indoor_entity", "outdoor_entity", "window_entities", "presence_entities",
+                                             "indoor_check_entities"}  # 0.112.0: the witnesses
         assert "{rooms}" in st["sensors"]["description"] and err["outdoor_required"] and err["indoor_required"]

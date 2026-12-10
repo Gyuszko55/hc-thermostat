@@ -165,6 +165,9 @@ def _instance(hass, entry) -> dict:
                            "rating": jsonable(c.energy_rating()) if hasattr(c, "energy_rating") else None},
                  "load": jsonable(sup.load.details(d.now)) if sup.load is not None and d else None},
         "health": {"state": c.health.state, **jsonable(c.health.attributes())} if getattr(c, "health", None) else None,
+        # 0.112.1: the witness thermometers of the reading (state, difference, each one's learned offset)
+        "drift": (jsonable(c.drift.attributes()) if getattr(c, "drift", None) is not None
+                  and c.drift.state != "unwatched" else None),
         "climate": (clim := _climate(hass, entry)),
         "circuits": _circuits_of(hass, (clim or {}).get("entity_id")),  # 0.59.0: the mixing circuits this zone is in
         "cost": jsonable(c.cost),

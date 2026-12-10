@@ -354,6 +354,13 @@ class HcConfig:
     circ_confirm_burns: int = 2  # heating burns in a row (one hot-water burn of a combi boiler is no fault)
     circ_no_data_min: float = 30.0
     circ_dhw_margin_k: float = 0.5  # the return this much above the flow: a hot-water burn, not judged
+    # 0.112.0: the room reading against witness thermometers (core/sensor_drift.py) – warnings only
+    drift_limit_k: float = 1.0
+    drift_after_min: float = 120.0
+    drift_learn_h: float = 24.0  # each witness's offset: the mean of its first hours
+    drift_tau_h: float = 168.0  # then followed this slowly
+    drift_learn_band_k: float = 0.5  # only by samples this close to it (a jump is not learned away)
+    drift_min_witnesses: int = 2  # this many agreeing witnesses say the reading is the wrong one
     # 0.23.0: overheating – this far above the target, still rising, and heating this many of the last 30 minutes
     health_overheat_margin: float = 2.0
     health_overheat_min: float = 20.0

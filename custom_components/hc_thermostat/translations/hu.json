@@ -1914,13 +1914,15 @@
           "indoor_entity": "Benti hőmérő",
           "outdoor_entity": "Kinti hőmérő",
           "window_entities": "Ablakok és ajtók",
-          "presence_entities": "Jelenlét"
+          "presence_entities": "Jelenlét",
+          "indoor_check_entities": "Ellenőrző hőmérők (tanúk)"
         },
         "data_description": {
           "indoor_entity": "Ehhez szabályoz. Új hőmérő vagy újrapárosítás után itt válaszd ki újra.",
           "outdoor_entity": "Időjárás-entitás is lehet. Fűtési görbénél kötelező; egyébként a hőigény becsléséhez és a nyári pihenőhöz kell.",
           "window_entities": "Nyitásukkor a fűtés szünetel.",
-          "presence_entities": "Személy, jelenlét-érzékelő vagy háztartás-állapot: ha senki sincs otthon, a távolléti cél jár."
+          "presence_entities": "Személy, jelenlét-érzékelő vagy háztartás-állapot: ha senki sincs otthon, a távolléti cél jár.",
+          "indoor_check_entities": "Ugyanabban a helyiségben lévő más hőmérők – nem szólnak bele a fűtésbe, csak ellenőrzik azt a mérést, amely szerint a HC szabályoz. Mindegyik szokásos eltérését (kalibrációját) az első napon megtanulja; ha a mérés 2 órán át 1 °C-nál jobban eltér a tanúk középértékétől, jelez (Javítások és értesítés). Legalább kettő kell ahhoz, hogy megmondja, a mérés téved-e. Ne válaszd ki a szabályozó hőmérőt vagy a vezető helyiség hőmérőit."
         }
       },
       "confirm_changes": {
@@ -1995,7 +1997,8 @@
       "lite_unreachable": "Az eszköz nem válaszol ezen a címen",
       "readiness_failed": "Az élesítés előtti ellenőrzés nem tudott lefutni, ezért most nem élesíthető (az árnyék mód tovább számol). Próbáld újra, vagy nézd meg a Home Assistant naplóját.",
       "not_ready": "Még nem élesíthető: van legalább egy akadály. A HC info panel „Élesíthető?” blokkja sorolja fel, mit kell előbb rendbe tenni (az árnyék mód közben tovább számol).",
-      "outdoor_required": "Fűtési görbénél kinti hőmérő kell."
+      "outdoor_required": "Fűtési görbénél kinti hőmérő kell.",
+      "check_is_reference": "Az ellenőrző hőmérő nem lehet maga a szabályozó hőmérő (vagy a vezető helyiség hőmérője)."
     }
   },
   "selector": {

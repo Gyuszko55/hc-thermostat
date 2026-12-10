@@ -1,5 +1,45 @@
 # Changelog
 
+## 0.112.1 – 2026-12-10
+
+- **The thermometer check is shown**: the fault sensor's attributes have `thermometer_check` (state, since, the
+  difference from the witnesses' median, each witness's learned offset and whether its learning day is over), the
+  HC info has `drift`, and the panel's details a *Thermometer check (witnesses)* section – only for an instance with
+  witnesses. Before, the check was seen only once it warned.
+
+## 0.112.0 – 2026-12-10
+
+**A drifted room thermometer: the reading HC regulates by against witness thermometers (warnings only).**
+
+- `core/sensor_drift.py` (new, in the control core): a thermometer that goes wrong in a believable way (a battery
+  running down, moved next to a radiator or into the sun, a recalibration) passes every other check. Witness
+  thermometers in the same room see it. Each witness's usual offset is learned (the mean of its first 24 hours, then
+  followed slowly – τ 7 days – only by samples within 0.5 °C of it, so a jump is not learned away; the offsets survive
+  a restart). When the reading is more than 1 °C off the witnesses' corrected median for 2 hours: **reference_off**
+  with two or more witnesses that agree among themselves (the reading is the odd one out), **disagree** with one
+  witness or witnesses that do not agree either (a difference, not who is wrong). Settings `drift_*`.
+- Checked on the author's living room (12-03..10, the reading and three witnesses every 30 s): after the learning
+  day the largest difference was 0.36 °C – no warning; a fault of +1.5 / −1.2 °C put into the last day was found
+  after exactly 2 hours, without flicker; one witness going wrong by 3 °C does not blame the reading.
+- Settings: *Thermometers and windows* has **Witness thermometers** (several sensors; an instance with its own
+  demand only); a witness cannot be the regulating thermometer or one of the leading room's. Emptied, it is cleared.
+- A warning is a sensor problem of the reading's entity (the fault sensor, Repairs, after `sensor_problem_after_s`)
+  and a notification in the bell with the difference; both go when it ends. The heating still follows the reading.
+
+## 0.111.1 – 2026-12-10
+
+**No silent catch-alls on the decision path (an external review: 172 `except Exception`).**
+
+- Checked every one on the decision and switching path (executor, output writer, the boiler, buffer, circuit and
+  heat pump coordinators, the life-safety hub, the guard client): each reports its failure (log once per streak, the
+  fault sensor, Repairs, the failsafe) – they stay. About a hundred more are in the panels, the setup and the reports,
+  where a display fault must not stop the heating – they stay too.
+- Four did not report: rooms that could not be read dropped the **room windows that stop the boiler**, the room
+  sensors' problems and the room measurements without a word; a failing household presence became "home" in silence.
+  They go on the same way (the instance's own window contacts still count; home is the safe side) but now say so:
+  logged once per failure streak, `hc_step:rooms_config` / `hc_step:household` on the fault sensor until it works
+  again. Without a Home Assistant (a bare test object) there are no rooms, as before.
+
 ## 0.111.0 – 2026-12-10
 
 **Circulation watch: the boiler's flow and return pipe temperatures (warnings only).**

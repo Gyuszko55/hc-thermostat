@@ -1914,13 +1914,15 @@
           "indoor_entity": "Indoor thermometer",
           "outdoor_entity": "Outdoor thermometer",
           "window_entities": "Windows and doors",
-          "presence_entities": "Presence"
+          "presence_entities": "Presence",
+          "indoor_check_entities": "Witness thermometers"
         },
         "data_description": {
           "indoor_entity": "It regulates by this one. After a new thermometer or a re-pairing, pick it again here.",
           "outdoor_entity": "A weather entity also works. Required for a heating curve; otherwise used for the heat need and the summer rest.",
           "window_entities": "While one is open, the heating pauses.",
-          "presence_entities": "A person, a presence sensor or a household state: when nobody is home, the away target applies."
+          "presence_entities": "A person, a presence sensor or a household state: when nobody is home, the away target applies.",
+          "indoor_check_entities": "Other thermometers in the same room – they take no part in the heating, they only check the reading HC regulates by. Each one's usual offset (calibration) is learned in the first day; when the reading is more than 1 °C off the witnesses' median for 2 hours, it warns (Repairs and a notification). Two or more are needed to tell that the reading is the wrong one. Do not pick the regulating thermometer or the leading room's thermometers."
         }
       },
       "confirm_changes": {
@@ -1995,7 +1997,8 @@
       "lite_unreachable": "The device does not answer at that address",
       "readiness_failed": "The go-live checklist could not run, so going live is not allowed now (shadow mode keeps calculating). Try again, or look at the Home Assistant log.",
       "not_ready": "Not ready to go live yet: at least one blocker is open. The HC info panel's \"Ready to go live?\" block lists what to fix first (shadow mode keeps calculating meanwhile).",
-      "outdoor_required": "A heating curve needs an outdoor thermometer."
+      "outdoor_required": "A heating curve needs an outdoor thermometer.",
+      "check_is_reference": "A witness cannot be the regulating thermometer (or a thermometer of the leading room)."
     }
   },
   "selector": {
