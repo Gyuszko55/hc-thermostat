@@ -146,6 +146,9 @@ Wi-Fi or the internet. Home Assistant (an HC Lite instance) only sets it up and 
 **Safety and supervision**
 - Open window pause (sensor or a fast temperature drop), summer rest, frost protection, restart protection, implausible readings, lost sensor fallback.
 - Boiler health from power and flame (no response, no ignition, short cycling, uncommanded burn, overheating) with a fault sensor.
+- Circulation from the flow and return pipe temperatures (measurement options): no heat output (a stopped pump, an air
+  lock), poor circulation (closed valves, a blockage), flow too hot – warnings only, in Repairs and the notification bell;
+  hot-water burns of a combi boiler are left out, a burn fault counts after two heating burns in a row.
 - Weekly valve and pump exercise; controlled power signal; district heating return limit.
 
 **Tools**
@@ -824,7 +827,7 @@ information: the HC info panel shows them (*Measurements*, and per room), and no
 
 ### Safety
 
-This software does not replace the safety devices of your boiler. Keep an independent backup, for example a conventional room thermostat set low, wired in parallel. Use at your own risk (MIT, no warranty).
+This software does not replace the safety devices of your boiler. Keep an independent backup, for example a conventional room thermostat set low, wired in parallel. Use at your own risk (AGPL-3.0, no warranty – see "Authors and license").
 
 Going live is a separate, confirmed step (Configure → Go live). Nothing else may control the same output while active mode is on.
 if the decision itself fails three times in a row (an internal error), HC switches its output off and the

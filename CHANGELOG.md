@@ -1,5 +1,51 @@
 # Changelog
 
+## 0.111.0 – 2026-12-10
+
+**Circulation watch: the boiler's flow and return pipe temperatures (warnings only).**
+
+- `core/circulation.py` (new, in the heat source module): a burn is judged from its first flame in a relay run –
+  **no heat output** (`no_circulation`): 5 minutes after the flame the flow rose less than 4 °C (a stopped pump, an air
+  lock, or the pipe sensor came off its pipe); **poor circulation**: 15 minutes after it the return rose less than
+  3 °C or flow minus return is above 30 °C (closed valves, a blockage); **flow too hot**: 85 °C or more (at once, ends
+  5 °C below). A burn fault counts after two heating burns in a row. A hot-water burn of a combi boiler (the
+  instance's hot-water entity on, or the return above the flow) is not judged; a run found burning after a restart
+  neither. A pipe reading missing for 30 minutes with the relay on is reported, not warned. All limits are settings
+  (`circ_*`).
+- The limits come from the author's boiler (12-03..10, 174 burns judged): the flow rose 11–15 °C in 4 minutes, the
+  return 7–11 °C in 15 minutes, flow minus return at most 21 °C, the flow at most 57 °C. Run over that week: no
+  warning (with a single burn instead of two: one false warning, a hot-water burn).
+- The boiler health (`Boiler health` sensor) has three more states: `flow_too_hot` (after overheating),
+  `no_circulation`, `poor_circulation` (after no ignition, before the heating fault). The flow and return entities of
+  the measurement options turn the watch on (both are needed); a burner only (gas, oil, pellet). The attributes show
+  the circulation's state and the last judged burn.
+- Lasting 5 minutes, a circulation warning is a Repairs entry (as every source problem; no heat output and flow too
+  hot as errors) and a notification in the bell, with what was measured; both go when it ends. **Nothing is
+  switched** – whether a warning should stop the boiler is for later, after weeks without false warnings.
+- No decision changed: the combination matrix and the golden replay pass as before.
+
+## README and CI – 2026-12-10 (no version change)
+
+- README (en, hu): the safety section still named the MIT license; the license is AGPL-3.0 since 0.71.1 (an external
+  review).
+- CI: the tests run under the oldest supported Home Assistant (2026.10.0, hacs.json) and the newest release
+  (2026.12.1), each pinned. Checked here under both: 4 420 tests pass.
+
+## Combination matrix test – 2026-12-10 (no version change)
+
+- `tests/test_combo_matrix.py`: every heat source × system × control the setup offers (198 combinations: those the
+  matrix does not call unfit, with every control `controls()` gives) built as the integration and hcd build them
+  (`build_config`) and run through the rules that must hold in each: a life-safety stop (also over frost), an
+  instance switched off, an open window, a warm room, a hot floor and a restart at the target start no heat; frost
+  heats even switched off or with the window open; a cold room heats (each drive its own way); without a room
+  reading only a water loop's blind fallback heats, never an electric heater or a heating mat, and a managed
+  thermostat is left at the target; the away target is not above the home one; a restored state decides the same;
+  a day on a simulated house keeps a relay's minimum on / off times and ends near the target (2 686 cases).
+- The golden replay checks that a change decides as before; this one checks the rules themselves in every
+  combination. Checked that it catches a broken rule (an open window ignored: 198 cases fail; an electric heater
+  heating blind: 2).
+- No running code changed.
+
 ## 0.110.1 – 2026-12-09
 
 **Fixes from an external review of v0.110.0.**

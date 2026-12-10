@@ -2289,7 +2289,10 @@
           "heating_fault": "Heating fault",
           "short_cycling": "Short cycling",
           "learning": "Learning the boiler's power levels",
-          "unwatched": "Not watched (no power or flame reading)"
+          "unwatched": "Not watched (no power or flame reading)",
+          "flow_too_hot": "Flow too hot",
+          "no_circulation": "No heat output (circulation?)",
+          "poor_circulation": "Poor circulation"
         }
       },
       "shadow_regulator": {

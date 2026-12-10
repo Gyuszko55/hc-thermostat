@@ -194,6 +194,9 @@ fűt. A Home Assistant (egy HC Lite példány) csak beállítja és megmutatja.
 **Biztonság és felügyelet**
 - Szünet nyitott ablaknál (érzékelő vagy gyors hőesés), nyári pihenő, fagyvédelem, újraindítás-védelem, hihetetlen mérések kiszűrése, tartalék üzem érzékelő-kiesésnél.
 - Kazán-egészség a fogyasztásból és a lángjelzésből (nem reagál, nem gyújt be, taktol, parancs nélküli égés, túlfűtés), fűtési hiba jelző.
+- Keringésfigyelés az előremenő és visszatérő csőhőmérőből (mérési beállítások): nincs hőleadás (álló szivattyú, légzsák),
+  gyenge keringés (elzárt szelepek, dugulás), túl forró előremenő – csak figyelmeztet, a Javítások között és az értesítések
+  között; a kombi kazán melegvíz-égéseit kihagyja, egy égés hibája két egymás utáni fűtési égés után számít.
 - Heti szelep- és szivattyúmozgatás; vezérelt áram jelzése; távfűtésnél visszatérő-korlát.
 
 **Eszközök**
@@ -886,7 +889,7 @@ info panel mutatja őket (*Mérések*, és helyiségenként), a fűtési dönté
 
 ### Biztonság
 
-A program nem helyettesíti a kazán saját védelmeit. Tarts független tartalékot is, például alacsonyra állított, párhuzamosan kötött hagyományos helyiségtermosztátot. Használat saját felelősségre (MIT, garancia nélkül).
+A program nem helyettesíti a kazán saját védelmeit. Tarts független tartalékot is, például alacsonyra állított, párhuzamosan kötött hagyományos helyiségtermosztátot. Használat saját felelősségre (AGPL-3.0, garancia nélkül – lásd „Szerzők és licenc”).
 
 Az éles mód külön, megerősített lépés (Konfigurálás → Élesítés). Ilyenkor ugyanazt a kimenetet más nem vezérelheti.
 ha maga a döntés háromszor egymás után hibára fut (belső hiba), a HC lekapcsolja a kimenetét és a hiba-szenzor

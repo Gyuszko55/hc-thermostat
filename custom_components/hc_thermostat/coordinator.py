@@ -61,16 +61,24 @@ from .units import climate_attrs_c, finite, climate_temp_c, source_value_c, to_s
 _LOGGER = logging.getLogger(__name__)
 _INTERVAL = timedelta(seconds=30)
 SOURCE_REPAIR_AFTER_S = 300.0  # 0.66.0: a source problem lasting this long goes to Repairs
-SOURCE_SEVERE = ("no_flame", "no_response", "heating_fault", "uncommanded_burn")
+SOURCE_SEVERE = ("no_flame", "no_response", "heating_fault", "uncommanded_burn", "flow_too_hot", "no_circulation")
+CIRCULATION_STATES = ("flow_too_hot", "no_circulation", "poor_circulation")  # 0.111.0: also a notification (bell)
+PIPE_MAX_AGE_S = 3 * 3600.0  # 0.111.0: a pipe sensor reports on change – a quiet pipe keeps its value this long
 SOURCE_WORDS = {
     "hu": {"no_data": "a teljesítménymérő vagy lángjel nem ad adatot", "uncommanded_burn": "parancs nélkül ég (beragadt relé vagy kézi kapcsolás?)",
            "overheating": "túlfűt: a helyiség jóval a cél fölött van, és még fűt", "no_response": "a kazán nem reagál a relére (nincs áramfelvétel)",
            "no_flame": "nem gyújt be (a szivattyú megy, láng nincs)", "heating_fault": "fűtési hiba: sokáig fűt, a ház mégis hűl",
-           "short_cycling": "taktol: óránként túl sok indítás"},
+           "short_cycling": "taktol: óránként túl sok indítás",
+           "flow_too_hot": "túl forró az előremenő: a hő nem jut ki a fűtőkörbe",
+           "no_circulation": "nincs hőleadás: égés közben az előremenő alig melegszik (áll a szivattyú, légzsák, vagy leesett a csőhőmérő?)",
+           "poor_circulation": "gyenge keringés: a visszatérő nem követi az előremenőt (elzárt szelepek, dugulás, levegős kör?)"},
     "en": {"no_data": "the power or flame reading gives no data", "uncommanded_burn": "burns without command (a stuck relay or a hand switch?)",
            "overheating": "overheating: the room is well above the target and still heated", "no_response": "the boiler does not answer the relay (no power draw)",
            "no_flame": "no ignition (the pump runs, no flame)", "heating_fault": "heating fault: long heating, the house still cools",
-           "short_cycling": "short cycling: too many starts an hour"},
+           "short_cycling": "short cycling: too many starts an hour",
+           "flow_too_hot": "flow too hot: the heat does not leave for the heating circuit",
+           "no_circulation": "no heat output: the flow hardly warms while burning (a stopped pump, an air lock, or a pipe sensor off its pipe?)",
+           "poor_circulation": "poor circulation: the return does not follow the flow (closed valves, a blockage, air in the circuit?)"},
 }
 _SAVE_EVERY = timedelta(minutes=10)
 _LOG_SIZE = 200
@@ -1597,9 +1605,15 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
         flame = self.actual if conf.get(CONF_FLAME) else None
         # a wall thermostat's own setpoint rules the room (0.38.0): the overheating check has no target to compare to
         target = None if self.cfg.demand_contact else decision.target
+        # 0.111.0: the flow and return pipe temperatures (the measurement options) – the circulation watch; a pipe
+        # sensor reports on change, so a quiet one keeps its last value for up to PIPE_MAX_AGE_S
+        pipes = bool(conf.get(CONF_FLOW_TEMP) and conf.get(CONF_RETURN))
+        flow = self._reading(conf.get(CONF_FLOW_TEMP), now).fresh(PIPE_MAX_AGE_S) if pipes else None
+        ret = self._reading(conf.get(CONF_RETURN), now).fresh(PIPE_MAX_AGE_S) if pipes else None
         self.health.update(now, relay_on, power, flame, decision.fault, decision.indoor, target,
                            busy=bool(decision.details.get("hp_mode")),
-                           watched=bool(conf.get(CONF_BOILER_POWER) or conf.get(CONF_FLAME)))  # 0.62.0
+                           watched=bool(conf.get(CONF_BOILER_POWER) or conf.get(CONF_FLAME)),  # 0.62.0
+                           flow=flow, ret=ret, pipes=pipes)
         self._sync_source_repair(now)  # 0.66.0
 
     def _sync_source_repair(self, now: datetime) -> None:
@@ -1619,11 +1633,12 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
         self._src_shown = show
         issue_id = f"source_problem_{self.config_entry.entry_id}"
         try:
+            hu = str(getattr(self.hass.config, "language", "") or "").startswith("hu")
+            words = SOURCE_WORDS["hu" if hu else "en"]
+            self._circulation_note(show, words, hu)
             if show is None:
                 ir.async_delete_issue(self.hass, DOMAIN, issue_id)
                 return
-            hu = str(getattr(self.hass.config, "language", "") or "").startswith("hu")
-            words = SOURCE_WORDS["hu" if hu else "en"]
             ir.async_create_issue(
                 self.hass, DOMAIN, issue_id, is_fixable=False, is_persistent=False,
                 severity=ir.IssueSeverity.ERROR if show in SOURCE_SEVERE else ir.IssueSeverity.WARNING,
@@ -1633,6 +1648,29 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
         except Exception:  # the Repairs entry is a report – it must never stop the decision
             self._src_shown = "retry"  # 0.92.1 (audit HC-100): tried again next step
             _LOGGER.debug("The Repairs entry could not be updated", exc_info=True)
+
+    def _circulation_note(self, show: str | None, words: dict, hu: bool) -> None:
+        """0.111.0: a circulation warning (flow too hot, no heat output, poor circulation) is also a notification in
+        Home Assistant's bell, beside the Repairs entry; it goes when the warning ends. Nothing is switched."""
+        from homeassistant.components import persistent_notification as pn
+        note_id = f"hc_circulation_{self.config_entry.entry_id}"
+        if show not in CIRCULATION_STATES:
+            if getattr(self, "_circ_noted", False):
+                pn.async_dismiss(self.hass, note_id)
+                self._circ_noted = False
+            return
+        last = (self.health.circulation.attributes().get("last_burn") or {})
+        measured = {k: last[k] for k in ("flow_rise", "return_rise", "delta_t") if last.get(k) is not None}
+        if hu:
+            title = f"{self.config_entry.title}: kazán-keringés"
+            text = (f"{words.get(show, show)}.\n\nMért (utolsó égés): {measured or '–'}.\n\n"
+                    "A HC ettől nem kapcsol semmit – nézd meg a kazánt (víznyomás, szivattyú, szelepek, légtelenítés).")
+        else:
+            title = f"{self.config_entry.title}: boiler circulation"
+            text = (f"{words.get(show, show)}.\n\nMeasured (last burn): {measured or '–'}.\n\n"
+                    "HC switches nothing for this – check the boiler (water pressure, pump, valves, bleeding).")
+        pn.async_create(self.hass, text, title=title, notification_id=note_id)
+        self._circ_noted = True
 
     # --- 0.48.0: measurements ---------------------------------------------------
     def _plain(self, key: str) -> tuple[float | None, str | None, str | None]:

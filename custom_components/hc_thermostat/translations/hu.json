@@ -2289,7 +2289,10 @@
           "heating_fault": "Fűtési hiba",
           "short_cycling": "Taktol",
           "learning": "Kazán szintjeit tanulja",
-          "unwatched": "Nem figyelt (nincs teljesítménymérő / lángjel)"
+          "unwatched": "Nem figyelt (nincs teljesítménymérő / lángjel)",
+          "flow_too_hot": "Túl forró előremenő",
+          "no_circulation": "Nincs hőleadás (keringés?)",
+          "poor_circulation": "Gyenge keringés"
         }
       },
       "shadow_regulator": {

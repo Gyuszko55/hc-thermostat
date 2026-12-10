@@ -30,6 +30,13 @@ jobs:
           ignore: brands
 
   tests:
+    # 12-10: the oldest supported Home Assistant (hacs.json) and the newest release, each pinned – raise the newest
+    # one with each Home Assistant release
+    strategy:
+      fail-fast: false
+      matrix:
+        homeassistant: ["2026.10.0", "2026.12.1"]
+    name: tests (Home Assistant ${{ matrix.homeassistant }})
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4 (0.78.2: pinned)
@@ -39,7 +46,7 @@ jobs:
         with:
           python-version: "3.14"
       - name: Install Home Assistant and pytest
-        run: pip install "homeassistant==2026.10.0" "pytest==9.2.0"  # 0.78.2: pinned
+        run: pip install "homeassistant==${{ matrix.homeassistant }}" "pytest==9.2.0"  # 0.78.2: pinned
       - name: Tests
         run: python -m pytest -q tests
 

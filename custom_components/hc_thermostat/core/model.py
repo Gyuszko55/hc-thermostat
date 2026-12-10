@@ -343,6 +343,17 @@ class HcConfig:
     # only this many minutes of it in an hour count – an electric heater draws nothing with its relay off
     health_uncommanded_min: float = 45.0
     health_uncommanded_electric_min: float = 5.0
+    # 0.111.0: circulation from the flow and return pipe temperatures (core/circulation.py) – warnings only
+    circ_rise_after_min: float = 5.0
+    circ_rise_min_k: float = 4.0  # the flow rises at least this much in the first minutes of a burn (seen: 11–15)
+    circ_poor_after_min: float = 15.0
+    circ_return_rise_min_k: float = 3.0  # the return follows at least this much (seen: 9–10 after 15 minutes)
+    circ_delta_max_k: float = 30.0  # flow minus return at most this much (seen: up to ~20)
+    circ_flow_max_c: float = 85.0
+    circ_flow_hot_clear_k: float = 5.0
+    circ_confirm_burns: int = 2  # heating burns in a row (one hot-water burn of a combi boiler is no fault)
+    circ_no_data_min: float = 30.0
+    circ_dhw_margin_k: float = 0.5  # the return this much above the flow: a hot-water burn, not judged
     # 0.23.0: overheating – this far above the target, still rising, and heating this many of the last 30 minutes
     health_overheat_margin: float = 2.0
     health_overheat_min: float = 20.0

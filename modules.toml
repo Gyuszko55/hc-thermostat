@@ -31,6 +31,7 @@ files = [
   "custom_components/hc_thermostat/core/ac.py",
   "custom_components/hc_thermostat/core/boiler_health.py",
   "custom_components/hc_thermostat/core/buffer.py",
+  "custom_components/hc_thermostat/core/circulation.py",
   "custom_components/hc_thermostat/core/cost.py",
   "custom_components/hc_thermostat/core/curve.py",
   "custom_components/hc_thermostat/core/drives.py",

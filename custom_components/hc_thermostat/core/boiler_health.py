@@ -20,6 +20,8 @@ States, the first that applies:
 - no_flame: the relay is on and the pump runs, but no flame for `health_no_ignition_min` minutes since the
   start, or for `health_flame_lost_min` minutes after it burned (not for electric);
 - heating_fault: the supervisor's heating fault (long heating while the house still cools);
+- flow_too_hot / no_circulation / poor_circulation (0.111.0): from the flow and return pipe temperatures
+  (core/circulation.py; flow_too_hot after overheating, the other two after no_flame) – warnings only;
 - short_cycling: more than `health_max_starts_per_hour` burner starts in the last hour;
 - learning (0.45.0): a burner judged by its power draw whose levels nobody gave yet (no `power_idle_w` /
   `power_burn_w` in the options, none measured by the setup wizard) – the defaults are one boiler's and
@@ -35,8 +37,10 @@ from __future__ import annotations
 from collections import deque
 from datetime import datetime, timedelta
 
+from .circulation import CirculationWatch
+
 STATES = ["ok", "no_data", "uncommanded_burn", "overheating", "no_response", "no_flame", "heating_fault", "short_cycling",
-          "learning", "unwatched"]
+          "learning", "unwatched", "flow_too_hot", "no_circulation", "poor_circulation"]
 QUIET_STATES = ("ok", "learning", "unwatched")  # no problem
 FLAME_SOURCES = ("onoff_boiler", "modulating_boiler")
 
@@ -75,10 +79,12 @@ class BoilerHealth:
         # the last hour: (time, seconds since the previous update, burning, relay off, room temperature)
         self._samples: deque[tuple[datetime, float, bool, bool, float | None]] = deque()
         self._last_t: datetime | None = None
+        self.circulation = CirculationWatch(cfg)  # 0.111.0
 
     def update(self, now: datetime, relay_on: bool | None, power: float | None, flame: bool | None,
                heating_fault: bool, indoor: float | None = None, target: float | None = None, busy: bool = False,
-               watched: bool = True) -> str:
+               watched: bool = True, flow: float | None = None, ret: float | None = None, pipes: bool = False,
+               dhw: bool = False) -> str:
         """busy: a heat pump defrosts or makes hot water – its own work, not a run without command.
         watched (0.62.0): a power reading or a flame sensor is set; without either there is no no_data."""
         cfg = self.cfg
@@ -98,6 +104,9 @@ class BoilerHealth:
         else:
             self._missing_since = None
         burning = mode == "burn"
+        # 0.111.0: circulation from the pipe temperatures (pipes: both are set) – a burner's flame only
+        circ = self.circulation.update(now, relay_on, burning and not busy, flow, ret,
+                                       watched=pipes and self.kind in ("flame", "pellet"), dhw=dhw or busy)
         if relay_on and self._relay_on_at is None:
             self._relay_on_at, self._burned_this_run = now, False  # a new relay run starts
         if burning and not self._flame and not busy:
@@ -143,11 +152,15 @@ class BoilerHealth:
             state = "uncommanded_burn"
         elif overheating:
             state = "overheating"
+        elif circ == "flow_too_hot":
+            state = "flow_too_hot"
         elif judged and not electric and relay_on and self._idle_since and minutes(self._idle_since) >= cfg.health_no_response_min:
             state = "no_response"
         elif judged and not electric and relay_on and self._no_flame_since and minutes(self._no_flame_since) >= (
                 cfg.health_flame_lost_min if self._burned_this_run else cfg.health_no_ignition_min):
             state = "no_flame"
+        elif circ in ("no_circulation", "poor_circulation"):
+            state = circ
         elif heating_fault:
             state = "heating_fault"
         elif len(self.starts) > cfg.health_max_starts_per_hour:
@@ -176,4 +189,5 @@ class BoilerHealth:
             "last_ignition_s": self.last_ignition_s,
             "average_burn_min": round(sum(self.burns) / len(self.burns), 1) if self.burns else None,
             "burn_without_relay_min": round(self.uncommanded_min, 1),
+            "circulation": self.circulation.attributes(),
         }
