@@ -15,6 +15,10 @@ States (one step every 30 s, from the circuit's lasting demand, the pump entity 
 
 A pump reading that is not known (unavailable) keeps the timers running but never reports a problem by itself: the
 state stays the waiting one and `pump_unknown` is set. A missing flow reading likewise.
+
+A run that is already going when the watch first sees the demand, before it has ever seen the pump stand (a restart
+in the middle of a run), is not judged: the flow has long settled, so it cannot move from its first reading, and a PLC
+that keeps its own curve need not be near the given-out target. It counts as ok (`joined_running`); the next start of the pump is judged as usual.
 """
 
 from __future__ import annotations
@@ -36,10 +40,12 @@ class CircuitWatch:
         self.moved = False
         self.problem_at: datetime | None = None
         self.pump_unknown = False
+        self.joined = False  # the pump already ran when the demand was first seen: this run is not judged
+        self.seen_off = False  # the pump was seen standing at least once since this watch was made (since the start)
 
     def _reset(self) -> None:
         self.demand_at = self.pump_at = self.base = self.problem_at = None
-        self.moved = False
+        self.moved = self.joined = False
 
     def step(self, now: datetime, demand: bool, pump: bool | None, flow: float | None, target: float | None,
              has_pump: bool, has_flow: bool) -> str:
@@ -48,15 +54,18 @@ class CircuitWatch:
             self.state = "not_watched"
             return self.state
         self.pump_unknown = has_pump and pump is None
+        if has_pump and pump is False:
+            self.seen_off = True
         if not demand:
             self._reset()
             return self._set(now, "idle")
         if self.demand_at is None:
             self.demand_at = now
+            self.joined = has_pump and pump is True and not self.seen_off
         # without a pump entity the flow is watched from the demand's start
         runs = pump is True if has_pump else True
         if not runs:
-            self.pump_at, self.base, self.moved = None, None, False
+            self.pump_at, self.base, self.moved, self.joined = None, None, False, False
             late = (now - self.demand_at).total_seconds() >= self.pump_s
             return self._set(now, "no_pump" if late and pump is False else "wait_pump")
         if self.pump_at is None:
@@ -68,7 +77,7 @@ class CircuitWatch:
                 self.base = flow
             if abs(flow - self.base) >= self.flow_c or (target is not None and abs(flow - target) <= NEAR_C):
                 self.moved = True
-        if self.moved:
+        if self.moved or self.joined:
             return self._set(now, "ok")
         late = (now - self.pump_at).total_seconds() >= self.flow_s
         return self._set(now, "no_flow" if late and flow is not None else "wait_flow")
@@ -87,4 +96,4 @@ class CircuitWatch:
             return None if t is None else round((now - t).total_seconds() / 60, 1)
         return {"state": self.state, "problem": self.state in PROBLEMS, "demand_min": mins(self.demand_at),
                 "pump_min": mins(self.pump_at), "base": self.base, "problem_since": self.problem_at,
-                "pump_unknown": self.pump_unknown, "pump_s": self.pump_s, "flow_s": self.flow_s, "flow_c": self.flow_c}
+                "pump_unknown": self.pump_unknown, "joined_running": self.joined, "pump_s": self.pump_s, "flow_s": self.flow_s, "flow_c": self.flow_c}

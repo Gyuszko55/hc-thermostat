@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.112.3 – 2026-12-11
+
+- **A restart no longer gives a false "the pump runs but the flow does not move"** for a mixing circuit. After the night's
+  Home Assistant update the radiator circuit of a PLC house was reported faulty: its pump had run for three hours, the
+  flow had settled at the PLC's own curve (32 °C) long before, and the given-out target (39.5 °C) was more than 2 °C
+  away – a freshly started watch could not see the flow move from its first reading. A run the watch joins already
+  going (the pump runs at the first demand it sees and it has not yet seen the pump stand since the start) is not
+  judged; it counts as ok (`joined_running` in the watch details) and the next start of the pump is judged as before.
+  A pump wired to the relay that starts in the same step as the demand is still judged, and a circuit without a pump
+  entity is watched as before.
+
 ## 0.112.2 – 2026-12-10
 
 **Maintenance – nothing that runs changed.** The two clean-ups below (version tags out of the comments, ruff) as a

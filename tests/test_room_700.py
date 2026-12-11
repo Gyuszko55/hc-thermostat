@@ -52,6 +52,7 @@ def test_watch_pump_does_not_start():
 
 def test_watch_flow_does_not_move_and_a_warm_flow_is_fine():
     w = _w()
+    w.step(at(-1), False, False, 25.0, 34.0, True, True)  # seen standing first: a run joined after a restart is not judged
     w.step(at(0), True, True, 25.0, 34.0, True, True)
     assert w.step(at(14), True, True, 25.5, 34.0, True, True) == "wait_flow"
     assert w.step(at(15), True, True, 25.5, 34.0, True, True) == "no_flow"
