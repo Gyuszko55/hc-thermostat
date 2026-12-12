@@ -11,6 +11,12 @@ const HOUSE = import(new URL(`./hc-house-view.js${new URL(import.meta.url).searc
   console.warn("HC info: house view not loaded", e); return null;
 });
 
+// the Energy view (0.113.0): energy against the outdoor temperature – loaded when first opened
+let ENERGY = null;
+const loadEnergy = () => ENERGY || (ENERGY = import(new URL(`./hc-energy-view.js${new URL(import.meta.url).search}`, import.meta.url).href).catch((e) => {
+  console.warn("HC info: energy view not loaded", e); ENERGY = null; return null;
+}));
+
 // the overview, the hydraulic diagram and the heating curve
 // the floor plan and the dollhouse (hc-floorplan.js, with this file's own ?v=)
 let FP = null;
@@ -1670,9 +1676,12 @@ class HcInfoPanel extends HTMLElement {
       // house drawing | overview | hydraulic diagram – the latter two for the whole house
       const all = [this._hd || d, ...(this._hd ? (this._members || []) : [])].filter(Boolean);
       const multi = OV && (all.length > 1 || ["circuit", "buffer", "hp_coord"].includes(d.role));
-      const view = multi ? (this._view || "house") : "house";
+      const hasEnergy = d.role !== "lite";  // 0.113.0: every heat source's energy against the outdoor temperature
+      const tabList = [["house", this._hu ? "Rajz" : "Drawing"], ...(multi ? [["overview", this._hu ? "Áttekintés" : "Overview"], ["schematic", this._hu ? "Rendszerrajz" : "Hydraulic diagram"]] : []),
+        ...(hasEnergy ? [["energy", this._hu ? "Energia" : "Energy"]] : [])];
+      const view = tabList.some(([k]) => k === this._view) ? this._view : "house";
       const L2 = this._hu ? "hu" : "en";
-      const tabs = multi ? `<div class="ovtabs">${[["house", this._hu ? "Rajz" : "Drawing"], ["overview", this._hu ? "Áttekintés" : "Overview"], ["schematic", this._hu ? "Rendszerrajz" : "Hydraulic diagram"]]
+      const tabs = tabList.length > 1 ? `<div class="ovtabs">${tabList
         .map(([k, n]) => `<button data-view="${k}" class="${view === k ? "sel" : ""}">${esc(n)}</button>`).join("")}</div>` : "";
       let pic = dr.house ? `<div class="houseslot"></div>` : `<svg viewBox="0 0 1000 700">${dr.svg}${this._markSvg()}</svg>`, dcards = dr.cards;
       // a home with a floor plan – the cutaway, the plan from above or the dollhouse, with the last hours' replay
@@ -1682,7 +1691,8 @@ class HcInfoPanel extends HTMLElement {
       const hvsw = fpRooms ? `<div class="hvsw">${[...(hasPic ? [["pic", this._hu ? "Kép" : "Picture"]] : []), ["cut", this._hu ? "Metszet" : "Cutaway"], ["plan", this._hu ? "Alaprajz" : "Floor plan"], ["iso", this._hu ? "Babaház" : "Dollhouse"]]
         .map(([k, n]) => `<button data-hview="${k}" class="${hv === k ? "sel" : ""}">${esc(n)}</button>`).join("")}${hv === "iso" ? `<button data-fprot title="${esc(this._hu ? "Forgatás 90°" : "Rotate 90°")}"><ha-icon icon="mdi:rotate-right"></ha-icon></button>` : ""}</div>` : "";
       if (fpRooms && hv !== "cut") { pic = hv === "pic" ? this._picView(fpRooms) : this._fpView(fpRooms, hv); }
-      if (view === "overview") { pic = `<div class="ovwrap">${OV.renderOverview(all, { lang: L2 })}</div>`; dcards = ""; }
+      if (view === "energy") { pic = `<div class="enslot"></div>`; dcards = ""; }
+      else if (view === "overview") { pic = `<div class="ovwrap">${OV.renderOverview(all, { lang: L2 })}</div>`; dcards = ""; }
       else if (view === "schematic") {  // two depths and an info-first part panel beside the drawing
         const depth = this._schDepth(), part = this._schKey && OV.partInfo ? OV.partInfo(all, this._schKey, { lang: L2, depth, reason: (r) => this._reason(r) }) : "";
         if (!part) this._schKey = null;
@@ -1706,6 +1716,18 @@ class HcInfoPanel extends HTMLElement {
       <div class="top"><ha-icon icon="mdi:information-outline"></ha-icon><h1>${t.title}</h1>${this._ver() ? `<span class="ver" title="HC Thermostat">v${esc(this._ver())}</span>` : ""}<div class="picks">${pick}</div><span class="muted">${t.refresh}</span></div>
       <div class="main">${main}</div>${this._aiOpen && (this._hd || this._d)?.ai_report ? this._aiModal((this._hd || this._d).ai_report) : ""}${this._wk ? this._wkModal() : ""}`;
     this._fpBind();
+    const enSlot = this.shadowRoot.querySelector(".enslot");
+    if (enSlot) {  // the Energy view: one element kept across refreshes (it caches its own data)
+      if (!this._energy) {
+        loadEnergy().then((m) => { if (m && !this._energy) { this._energy = document.createElement("hc-energy-view"); this._render(); } });
+        enSlot.textContent = "…";
+      } else {
+        this._energy.lang = this._hu ? "hu" : "en";
+        this._energy.entryId = this._sel;
+        enSlot.appendChild(this._energy);
+        this._energy.hass = this._hass;
+      }
+    }
     const slot = this.shadowRoot.querySelector(".houseslot");
     if (!slot && this._d) this._houseUpdate();  // the plan views read the cutaway's model (room readings)
     if (slot) {  // one element kept across refreshes
@@ -2033,6 +2055,7 @@ table.mx tr.off td { opacity:.38; }
 .aifoot { display:flex; justify-content:space-between; align-items:center; margin-top:12px; gap:8px; }
 .airun { padding:6px 14px; border-radius:16px; border:none; background:var(--primary-color); color:var(--text-primary-color, #fff); font:inherit; cursor:pointer; } .airun[disabled] { opacity:.6; cursor:default; }
 .houseslot { display:block; width:100%; }
+.enslot { display:block; width:100%; padding:4px 8px; box-sizing:border-box; }
 /* 0.96.0: the drawing's own buttons, full screen, the details closed */
 .dleft { display:flex; flex-wrap:wrap; gap:6px 12px; align-items:center; min-width:0; } .dleft .ovtabs { margin:0; }
 .hvsw { display:flex; gap:4px; flex-wrap:wrap; }

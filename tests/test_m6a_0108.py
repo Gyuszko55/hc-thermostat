@@ -37,7 +37,7 @@ def test_the_entry_point_offers_the_checklist_and_registers_the_commands(monkeyp
     assert pv.ask(hass, "static_check") is rd.static_check
     assert pv.ask(hass, "outputs_of") is rd.outputs_of
     assert sorted(registered) == sorted(["ws_info_list", "ws_hp_history", "ws_info", "ws_ai_report_run",
-                                         "ws_week_set", "ws_readiness", "ws_advice"])
+                                         "ws_week_set", "ws_readiness", "ws_advice", "ws_energy_curve"])
 
 
 def test_without_the_offer_going_live_fails_closed():

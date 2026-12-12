@@ -47,6 +47,7 @@ def _setup_shared(hass: HomeAssistant) -> None:
     hass.data[f"{DOMAIN}_shared"] = True
     from homeassistant.components import websocket_api
     from .info import ws_ai_report_run, ws_hp_history, ws_info, ws_info_list, ws_week_set
+    from .energy_curve import ws_energy_curve
     from .providers import offer
     from .readiness import async_check, outputs_of, static_check, ws_readiness
     from .tuning_ha import ws_advice
@@ -55,7 +56,8 @@ def _setup_shared(hass: HomeAssistant) -> None:
     offer(hass, "outputs_of", outputs_of)  # the settings: did a restore change the outputs
     for cmd in (ws_info_list, ws_hp_history, ws_info, ws_ai_report_run, ws_week_set,  # the info page
                 ws_readiness,  # the go-live checklist
-                ws_advice):  # advice from the last days' numbers
+                ws_advice,  # advice from the last days' numbers
+                ws_energy_curve):  # the Energy view: energy against the outdoor temperature
         websocket_api.async_register_command(hass, cmd)
 
 

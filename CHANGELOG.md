@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.113.0 – 2026-12-12
+
+- **New: the Energy view on the info panel.** Beside Drawing (and Overview / Hydraulic diagram) every instance has an
+  **Energy** tab: its daily energy against the day's mean outdoor temperature, one point a day, with a least-squares
+  line through the heating days – how much more a 1 °C colder day takes, where the heating starts (the line's zero),
+  a table at +10 / 0 / −5 / −10 °C and, from the heat line, the house's loss factor (W/K). Read from the recorder's
+  long-term statistics, so a meter's days from before HC was installed count too (90 / 180 / 365 / 730 days).
+  It works for every heat source:
+  - a gas, pellet, oil or LPG boiler: the energy meter's own unit a day (m³, kg, l) and the heat (× the energy factor);
+  - an electric heater or boiler, district heating: the meter's kWh / MJ / GJ as the heat;
+  - an air conditioner or a heat pump run as a thermostat: its electricity (the meter, else the daily mean of its
+    power reading) and an *estimated* heat (× the typed COP, else 3.0) – shown apart, never fitted as a measurement;
+  - the heat pump coordination: its electricity (the counter, else the power reading's mean), the heat of HC's heat
+    meter, the **day's COP** (the day's heat over its electricity) against the outdoor temperature; the wood boiler's
+    days (its thermometer's daily maximum at the wood threshold, or the wood signal) are marked and left out of the
+    heat / electricity lines, since the wood's heat is not measured;
+  - **the house**: the heat of every heat source of one house added up on the days each has a value, beside the house
+    model's line; the estimated share is told, and over a quarter of estimated heat the loss factor comes from the
+    measured heat only.
+  What is missing (no meter, no outdoor thermometer, no heat metering) is said instead of a number. A burner's power
+  reading (its fan and pump) is never taken for its energy. Read only – nothing changes the regulation.
+  New websocket command `hc_thermostat/energy_curve` (admin), new `core/energy_curve.py` (pure) and
+  `www/hc-energy-view.js` (loaded when the tab is first opened).
+
 ## 0.112.4 – 2026-12-12
 
 From a tester's first live report on 0.112.3:

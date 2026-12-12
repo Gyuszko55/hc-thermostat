@@ -104,6 +104,7 @@ files = [
   "custom_components/hc_thermostat/switch.py",
   "custom_components/hc_thermostat/view_ha.py",
   "custom_components/hc_thermostat/www/hc-common.js",
+  "custom_components/hc_thermostat/www/hc-energy-view.js",
   "custom_components/hc_thermostat/www/hc-info-panel.js",
   "custom_components/hc_thermostat/www/hc-overview.js",
   "custom_components/hc_thermostat/www/hc-panel.js",
@@ -120,6 +121,7 @@ allow = ["base", "core", "sources", "emitters"]
 files = [
   "custom_components/hc_thermostat/core/circuit_watch.py",
   "custom_components/hc_thermostat/core/day_report.py",
+  "custom_components/hc_thermostat/core/energy_curve.py",  # 0.113.0: energy against the outdoor temperature
   "custom_components/hc_thermostat/core/energy_rating.py",  # 0.108.0 (M6a): a computed measure
   "custom_components/hc_thermostat/core/hp_phases.py",
   "custom_components/hc_thermostat/core/measures.py",
@@ -133,6 +135,7 @@ allow = ["base", "core", "sources", "emitters", "safety", "io", "diag_calc"]
 files = [
   "custom_components/hc_thermostat/ai_report.py",
   "custom_components/hc_thermostat/diag_ha.py",
+  "custom_components/hc_thermostat/energy_curve.py",  # 0.113.0: the Energy view's statistics
   "custom_components/hc_thermostat/diagnostics.py",
   "custom_components/hc_thermostat/intent.py",
   "custom_components/hc_thermostat/readiness.py",
