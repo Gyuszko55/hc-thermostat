@@ -218,3 +218,60 @@ def test_a_room_of_the_central_system_points_to_the_heat_source():
     assert eh.spec_of(hass, _entry(role="zone", heat_source="external_heat", outdoor_entity="sensor.out"))["missing"] == ["external"]
     view = (ROOT / "www" / "hc-energy-view.js").read_text()
     assert "external:" in view
+
+
+# --- 0.113.1: the averaged curve and the outliers ------------------------------------------------------------------
+def test_an_outlier_day_is_left_out_and_the_line_refitted():
+    rows = _rows(n=20)
+    for i, r in enumerate(rows):
+        r["heat_kwh"] += (1.5 if i % 2 else -1.5)  # ordinary scatter
+    rows[3]["heat_kwh"] = 5.0  # a meter swap day: far too little
+    s = ec.series(rows, "heat_kwh")
+    assert [p["day"] for p in s["other"] if p["why"] == "outlier"] == [rows[3]["day"]]
+    assert s["fit"]["n"] == 19 and abs(s["fit"]["b"] + 3) < 0.2
+
+
+def test_no_outlier_test_on_few_days_or_a_perfect_line():
+    rows = _rows(n=6)
+    rows[2]["heat_kwh"] = 0.5
+    assert not [p for p in ec.series(rows, "heat_kwh")["other"] if p["why"] == "outlier"]
+    assert not [p for p in ec.series(_rows(), "heat_kwh")["other"] if p["why"] == "outlier"]
+
+
+def test_the_bins_average_the_days_in_2_degree_bands():
+    pts = [{"day": "a", "t": -3.0, "v": 10}, {"day": "b", "t": -2.5, "v": 14}, {"day": "c", "t": 0.5, "v": 7}]
+    assert ec.bins(pts) == [{"lo": -4.0, "hi": -2.0, "t": -2.75, "v": 12.0, "n": 2, "min": 10, "max": 14},
+                            {"lo": 0.0, "hi": 2.0, "t": 0.5, "v": 7.0, "n": 1, "min": 7, "max": 7}]
+    rows = _rows()
+    rows[0]["wood"] = True
+    s = ec.series(rows, "heat_kwh")
+    assert sum(b["n"] for b in s["bins"]) == 19 and s["bins_other"]["wood"][0]["n"] == 1
+
+
+def test_an_outlier_of_one_heat_source_is_left_out_of_the_house(monkeypatch):
+    hass = _hass({"sensor.gas": "m³", "sensor.ac": "kWh"})
+    a = _entry("a", "Kazán", heat_source="onoff_boiler", heat_energy_entity="sensor.gas", energy_factor=10.0, outdoor_entity="sensor.out")
+    b = _entry("b", "Klíma", heat_source="air_conditioner", heat_energy_entity="sensor.ac", energy_factor=3.0, outdoor_entity="sensor.out")
+    for e in (a, b):
+        e.runtime_data = None
+    monkeypatch.setattr(eh, "_members", lambda h, en: [a, b])
+    n = 20
+    temps = [-5 + i * 0.8 for i in range(n)]
+    gas = [max(0.0, 6 - 0.3 * t) + (0.15 if i % 2 else -0.15) for i, t in enumerate(temps)]
+    gas[4] = 0.4  # the meter swap day
+    _patch(monkeypatch, {"sensor.out": _day_stats(temps, "mean"), "sensor.gas": _day_stats(gas, "change"),
+                         "sensor.ac": _day_stats([10.0] * n, "change")})
+    import homeassistant.util.dt as dt_util
+    monkeypatch.setattr(dt_util, "start_of_local_day", lambda *a: datetime(2026, 12, 1, tzinfo=timezone(timedelta(hours=1))))
+    out = _run(eh.energy_curve(hass, a, 60))
+    assert [p["day"] for p in out["measures"]["heat_kwh"]["other"] if p["why"] == "outlier"] == ["2026-11-05"]
+    assert [p["day"] for p in out["house"]["other"] if p["why"] == "outlier"] == ["2026-11-05"]
+    assert out["house"]["fit"]["n"] == n - 1 and out["house"]["bins"]
+
+
+def test_residuals_of_two_values_are_no_outliers():
+    rows = _rows(n=20)
+    for i, r in enumerate(rows):
+        r["heat_kwh"] += 1.5 if i % 2 else -1.5
+    rows.append({"day": "2026-11-29", "t_out": 1.0, "heat_kwh": 64.5})  # one more on the high side: the median is +1.5
+    assert not [p for p in ec.series(rows, "heat_kwh")["other"] if p["why"] == "outlier"]

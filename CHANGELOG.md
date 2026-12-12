@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.113.1 – 2026-12-12
+
+The Energy view, after a first look:
+
+- **An averaged curve instead of a point a day.** Each chart now draws the days averaged in 2 °C wide bands of the
+  outdoor temperature – one curve, its dots sized by the days in the band (a band of one day is pale), the band's
+  range and its lowest / highest day in the tooltip. The fitted line stays as a thin dashed line (the numbers come
+  from it); wood days and estimated days have their own dashed curve.
+- **Outlier days are left out.** A day further off the line than 3.5 robust deviations (1.4826 × the median absolute
+  deviation, at least half the standard deviation) – a meter swapped mid-day, a gap in the statistics – is left out
+  of the line and the curve, and the line is fitted again (from 8 heating days on). The days left out are listed
+  under the chart ("Outlier, left out: 12.01. (−4.0 °C, 14.0 kWh)"), never dropped silently; a day that is an
+  outlier at one heat source is left out of the house's sum too. Live: the day the gas meter sensor was swapped
+  (a −4 °C day with a quarter of its gas) was the only one, and the boiler's line went from R² 0.66 to 0.78.
+
 ## 0.113.0 – 2026-12-12
 
 - **New: the Energy view on the info panel.** Beside Drawing (and Overview / Hydraulic diagram) every instance has an

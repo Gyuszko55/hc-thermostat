@@ -16,8 +16,12 @@ Pure: the HA side (energy_curve.py) reads the recorder's daily statistics and ha
 from __future__ import annotations
 
 from dataclasses import dataclass
+import math
 
 MIN_DAYS = 5  # fewer heating days than this: no line
+BIN_K = 2.0  # the averaged curve: days in 2 °C wide bands
+OUTLIER_Z = 3.5  # a day this many robust deviations (1.4826 × MAD) off the line is an outlier (a meter swap, a gap)
+OUTLIER_MIN_DAYS = 8  # fewer fitted days: no outlier test
 TABLE_TEMPS = (10, 0, -5, -10)
 MIN_EL_KWH = 0.5  # a day's COP only above this much electricity
 HEATING_MIN_KWH = 0.2  # a day with less heat than this was no heating day
@@ -91,7 +95,47 @@ def series(rows: list[dict], key: str) -> dict:
         else:
             fit_pts.append(p)
     f = fit_line([(p["t"], p["v"]) for p in fit_pts])
-    return {"points": fit_pts, "other": other, "fit": None if f is None else f.plain(), "_fit": f}
+    if f is not None and len(fit_pts) >= OUTLIER_MIN_DAYS:
+        keep, out = outliers(fit_pts, f)
+        if out:
+            fit_pts = keep
+            other.extend({**p, "why": "outlier"} for p in out)
+            f = fit_line([(p["t"], p["v"]) for p in fit_pts])
+    groups = {"wood": [p for p in other if p["why"] == "wood"], "estimated": [p for p in other if p["why"] == "estimated"]}
+    return {"points": fit_pts, "other": other, "fit": None if f is None else f.plain(), "_fit": f,
+            "bins": bins(fit_pts), "bins_other": {k: bins(v) for k, v in groups.items() if v}}
+
+
+def outliers(points: list[dict], f: Fit) -> tuple[list[dict], list[dict]]:
+    """The days far off the line (a robust z over OUTLIER_Z): one pass, against the line of all the days."""
+    res = [p["v"] - (f.a + f.b * p["t"]) for p in points]
+    # measured from the line itself (a least-squares line's residuals average 0): a median of a lopsided set of
+    # few distinct values (a meter counting in steps) would put half the days at a deviation of nothing
+    dev = sorted(abs(r) for r in res)
+    mid = len(dev) // 2
+    mad = (dev[mid] if len(dev) % 2 else (dev[mid - 1] + dev[mid]) / 2) * 1.4826
+    sd = math.sqrt(sum(r * r for r in res) / len(res))
+    mad = max(mad, 0.5 * sd)  # a floor: most days right on the line leave a MAD of nearly nothing
+    if mad <= 1e-9:
+        return points, []
+    keep, out = [], []
+    for p, r in zip(points, res):
+        (out if abs(r) > OUTLIER_Z * mad else keep).append(p)
+    return keep, out
+
+
+def bins(points: list[dict], width: float = BIN_K) -> list[dict]:
+    """The averaged curve: the days in `width` °C bands, each band's mean temperature and mean value, and its days."""
+    by: dict[int, list[dict]] = {}
+    for p in points:
+        by.setdefault(int(math.floor(p["t"] / width)), []).append(p)
+    out = []
+    for k in sorted(by):
+        ps = by[k]
+        out.append({"lo": k * width, "hi": (k + 1) * width, "t": round(sum(p["t"] for p in ps) / len(ps), 2),
+                    "v": round(sum(p["v"] for p in ps) / len(ps), 3), "n": len(ps),
+                    "min": round(min(p["v"] for p in ps), 3), "max": round(max(p["v"] for p in ps), 3)})
+    return out
 
 
 def table(f: Fit | None, temps=TABLE_TEMPS, floor: float | None = 0.0) -> list[dict]:

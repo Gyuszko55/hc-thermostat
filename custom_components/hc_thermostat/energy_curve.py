@@ -289,7 +289,11 @@ async def energy_curve(hass, entry, days: int = DAYS_DEFAULT) -> dict:
         t_by = {r["day"]: r.get("t_out") for r in rows if r.get("t_out") is not None}
         for r in hr:
             r["t_out"] = r.get("t_out") if r.get("t_out") is not None else t_by.get(r["day"])
-        house = ec.series(hr, "house_kwh")
+        # a day that is an outlier at one heat source (a meter swap) is one of the house's too
+        bad = {p["day"] for mr in per.values() for p in ec.series(mr, "heat_kwh")["other"] if p["why"] == "outlier"}
+        house = ec.series([r for r in hr if r["day"] not in bad], "house_kwh")
+        house["other"] += [{"day": r["day"], "t": round(r["t_out"], 2), "v": round(r["house_kwh"], 3), "why": "outlier"}
+                           for r in hr if r["day"] in bad and r.get("t_out") is not None]
         out["house"] = {**_plain_series(house), "table": ec.table(house["_fit"]), "members": list(per),
                         "est_share": ec.est_share(hr), "estimated_members": estimated,
                         "unmeasured": unmeasured, "model": next((ml for ml in (_model(m) for m in members) if ml), [])}
