@@ -2106,12 +2106,6 @@
         "above_pipe": "Above a supply pipe (estimate)"
       }
     },
-    "room_mode": {
-      "options": {
-        "follow": "Follow the house target (+ offset)",
-        "own": "Own schedule"
-      }
-    },
     "heat_fuel": {
       "options": {
         "auto": "Automatic (by the meter or the heat source)",

@@ -2106,12 +2106,6 @@
         "above_pipe": "Cső fölött (becslés)"
       }
     },
-    "room_mode": {
-      "options": {
-        "follow": "A ház célját követi (+ eltérés)",
-        "own": "Saját menetrend"
-      }
-    },
     "heat_fuel": {
       "options": {
         "auto": "Automatikus (a mérő vagy a hőtermelő szerint)",

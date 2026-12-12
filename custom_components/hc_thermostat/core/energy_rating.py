@@ -137,10 +137,3 @@ def year_of(rows: list[tuple[date, float]], today: date) -> tuple[list[float], i
     return days, measured
 
 
-def daily_means(rows: list[tuple[date, float]]) -> list[float]:
-    """Outdoor daily means in date order (one per day)."""
-    seen: dict[date, float] = {}
-    for d, v in rows:
-        if v is not None:
-            seen[d] = float(v)
-    return [seen[d] for d in sorted(seen)]

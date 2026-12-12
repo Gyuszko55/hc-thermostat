@@ -73,7 +73,6 @@ files = [
   "custom_components/hc_thermostat/core/learning.py",
   "custom_components/hc_thermostat/core/output_guard.py",
   "custom_components/hc_thermostat/core/plausibility.py",
-  "custom_components/hc_thermostat/core/ports.py",
   "custom_components/hc_thermostat/core/pwm.py",
   "custom_components/hc_thermostat/core/regulators.py",
   "custom_components/hc_thermostat/core/response.py",

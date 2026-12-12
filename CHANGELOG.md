@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.113.2 – 2026-12-12
+
+A clean-up, no change in behaviour: code nothing used any more is removed (about 130 lines).
+- `core/ports.py` (Protocols nothing imported – the standalone service is built on `core/inputs.py`).
+- Unused helpers: the coordinator's `trv_sources()`, `_room_sensor_temp()` and `room_target()` (the regulation uses
+  `_room_target()`), `energy_rating.daily_means()`, `week.level_after()`, the AC regulator's `raw_offset`, the
+  radiator watch's `cold_since`, `wizard.panel_title()`, `home_plan.rect_area()`, the floor plan's `autoLayout()` and the
+  overview's `pipeTemps()`.
+- Constants never read (`HVACS`, `IMAGE_KINDS`, `M2_PER_FT2`, `SCHEMA_VERSION`, `TRV_HEAD`, `HM_ENTITIES`) and the
+  `room_mode` selector texts no form uses any more.
+- The `eager_start` fallback for a core older than the minimum Home Assistant version.
+Old-version migrations (settings saved before 0.43 / 0.49 / 0.50) are kept: an old install still upgrades.
+
 ## 0.113.1 – 2026-12-12
 
 The Energy view, after a first look:

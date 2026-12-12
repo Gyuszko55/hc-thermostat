@@ -21,7 +21,7 @@ from .const import (
     CONF_BOILER_POWER, CONF_ENERGY_FACTOR, CONF_FLOW, CONF_HEAT_ENABLE, CONF_FLAME, CONF_WINDOW_DROP, CONF_OTHER_PRICE, CONF_OTHER_PRICE_MANUAL, CONF_EXTERNAL, CONF_EXTRA_FACTOR, CONF_EXTRA_HEAT, CONF_HEAT_ENERGY, CONF_INDOOR, CONF_MODE, CONF_OUTDOOR, CONF_PRESENCE,
     CONF_RATING_OUTDOOR, CONF_REFERENCE, CONF_WINDOWS, CONF_ZONE_DIFF, CONF_ZONE_DOORS, CONF_ZONE_TEMP, DOMAIN, MODE_SHADOW,
     CONF_ASSIST, CONF_ROOMS, CONF_ROOM_TOL, CONF_ROOM_TRVS, EVENT_ROOM_ADVICE, MODE_ACTIVE,
-    CONF_HUMIDITY, CONF_COOL_MODE, CONF_COOL_FLOW, CONF_TRV_OFFSETS, CONF_POWER_AVAILABLE, CONF_DISCHARGE, CONF_FAN, CONF_COIL, CONF_RETURN,
+    CONF_HUMIDITY, CONF_COOL_MODE, CONF_COOL_FLOW, CONF_POWER_AVAILABLE, CONF_DISCHARGE, CONF_FAN, CONF_COIL, CONF_RETURN,
     CONF_HEAT_SOURCE, CONF_ROLE, CONF_FLOOR, CONF_PRESENCE_HOME, CONF_PRESENCE_VACATION, CONF_HP_BUSY, CONF_TARGET_SOURCE, CONF_HP_DEFROST, CONF_HP_DHW,
     CONF_CONTROL, CONF_DEMAND, CONF_PRESSURE, CONF_FLOW_TEMP, CONF_MODULATION, CONF_FAULT_CODE, CONF_HEAT_OUTPUT,
     CONF_FLUE_TEMP, CONF_FUEL_LEVEL, CONF_CORE_TEMP, CONF_SOURCE_STATE, CONF_ZONES, CONF_GUARD_PASSWORD, CONF_GUARD_TOKEN, CONF_GUARD_URL, CONF_SAFETY,
@@ -1255,18 +1255,6 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
 
         return async_track_state_change_event(self.hass, ids, changed)
 
-    def room_target(self, room: str, house: float) -> float:
-        """A TRV room's own target (the house target plus its offset; or its own schedule, presence,
-        a manual target on its climate)."""
-        spec = self._spec(room)
-        if spec is None:
-            offsets = self.conf.get(CONF_TRV_OFFSETS) or {}
-            try:
-                return house + float(offsets.get(room, 0.0))
-            except (TypeError, ValueError):
-                return house
-        return self._room_target(spec, house, dt_util.now(), commit=False).target
-
     def _room_target(self, spec: RoomSpec, house: float, now: datetime, commit: bool = True):
         cfg = self.cfg
         ctl = self._ctl(spec.key)
@@ -1301,10 +1289,6 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
         cfg = getattr(self, "cfg", None)
         lo, hi = (cfg.plaus_indoor_min, cfg.plaus_indoor_max) if cfg is not None else (3.0, 35.0)
         return value if value is not None and lo <= value <= hi else None
-
-    def trv_sources(self) -> dict[str, list[str]]:
-        """Head -> the thermometers its calibration follows ([]: its own sensor)."""
-        return {h: src for s in self.room_specs()[0] for h, src in s.head_sources().items()}
 
     def _fresh_value(self, ids: list[str], now: datetime) -> float | None:
         values = [r.value for e in ids if (r := self._reading(e, now)).fresh(self.cfg.sensor_max_age_s) is not None]
@@ -1344,11 +1328,6 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
                                 heating)
         self.asking_rooms = self.room_demand.update(now, rooms)
         return self.asking_rooms
-
-    def _room_sensor_temp(self, room: str, now: datetime) -> float | None:
-        """The room's own thermometers only (not the heads) – the reference of the legacy calibration."""
-        spec = self._spec(room)
-        return self._fresh_value(spec.sensors, now) if spec is not None else None
 
     async def _apply_trvs(self, decision: Decision) -> None:
         """Every room: its target and state (for its climate); TRV heads get their room's target (+ calibration) –

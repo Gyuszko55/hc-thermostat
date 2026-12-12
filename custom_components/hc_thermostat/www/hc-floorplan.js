@@ -175,26 +175,6 @@ export function renderIso(rooms, opts = {}) {
 
 const DEFS = `<defs><pattern id="fphat" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" class="fp-h1"/><rect width="4" height="8" class="fp-h2"/></pattern></defs>`;
 
-/** A first layout from the floor areas: two 4.4 m deep rows of the larger rooms, the small ones stacked in a column. */
-export function autoLayout(rooms) {
-  const D = 4.4, CW = 1.2, snap = (v) => Math.round(v / 0.05) * 0.05, out = {};
-  const area = (r) => (isNum(r.m2) && r.m2 > 0 ? r.m2 : roomArea(r) || 9);
-  const big = [], small = [];
-  for (const r of rooms) (area(r) / D < CW ? small : big).push(r);
-  big.sort((a, b) => area(b) - area(a));
-  const rows = [[], []], wsum = [0, 0];
-  for (const r of big) { const k = wsum[0] <= wsum[1] ? 0 : 1; rows[k].push(r); wsum[k] += snap(area(r) / D); }
-  rows.forEach((row, k) => { let x = 0; for (const r of row) { const w = Math.max(0.3, snap(area(r) / D)); out[r.key] = [[snap(x), k * D, w, D]]; x += w; } });
-  const k2 = wsum[0] <= wsum[1] ? 0 : 1;
-  let x2 = snap(wsum[k2]), y2 = 0;
-  for (const r of small) {
-    const d = Math.max(0.6, snap(area(r) / CW));
-    if (y2 + d > D + 0.01) { x2 = snap(x2 + CW); y2 = 0; }
-    out[r.key] = [[x2, k2 * D + y2, CW, d]]; y2 = snap(y2 + d);
-  }
-  return out;
-}
-
 /** 0.100.0: lay out rooms whose parts have sizes but no places yet. rooms: [{ key, rects: [[x|null, y|null, w, d]] }];
  * `fixed`: rectangles already placed (nothing goes on them); gap: the wall between two rooms (m).
  * Each room's parts go side by side, top-aligned (the user then drags an L's second part into place); the rooms are

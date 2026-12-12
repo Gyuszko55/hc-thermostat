@@ -14,7 +14,6 @@ NO_SENSOR = ("duty", "off")
 SENSORS = ("bthomesensor", "temperature", "push")  # push = a Wi-Fi H&T sends its reading
 MODES = ("auto", "away", "off")
 SOURCES = ("gas", "hp")  # the heat source – a gas boiler, or a heat pump (which may also cool)
-HVACS = ("heat", "cool")
 PRESETS = ("off", "window", "vacation", "away", "comfort", "sleep", "manual", "schedule")  # as the script reports
 
 

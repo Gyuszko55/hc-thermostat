@@ -104,7 +104,7 @@ def test_rooms_get_their_offset_and_the_head_its_calibration(monkeypatch):
     # bathroom: 21 + 1 = 22 °C, no room thermometer there → no calibration
     assert written == {"climate.halo_fej": 21.0, "climate.furdo_fej": 22.0}
     assert c.trv_info["Hálószoba"]["target"] == 19.0 and c.trv_info["Hálószoba"]["heads"]["climate.halo_fej"]["calibration"] == 2.0
-    assert c.room_target("Fürdő", 18.0) == 19.0  # follows the schedule (night 18 °C)
+    assert c._room_target(c._spec("Fürdő"), 18.0, T0, commit=False).target == 19.0  # follows the schedule (night 18 °C)
 
 
 def test_without_offsets_and_calibration_the_house_target_as_before(monkeypatch):

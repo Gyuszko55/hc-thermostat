@@ -31,7 +31,6 @@ UNCONTROLLED = "uncontrolled"  # a tiled stove, a fireplace: heat HC does not sw
 ROLES = ("temperature", "humidity", "trv", "switch", "floor_temp", "radiator_temp", "power", "window", "presence")
 
 M_PER_FT = 0.3048
-M2_PER_FT2 = M_PER_FT * M_PER_FT
 AREA_LIMITS = (0.5, 1000.0)  # m² of one room
 HEIGHT_LIMITS = (1.8, 10.0)  # m
 DEFAULT_HEIGHT = 2.6
@@ -52,7 +51,6 @@ SILL_LIMITS = (0.0, 3.0)
 # the home's picture – its four corners (the plan's back-left, back-right, front-right, front-left) as
 # fractions of the picture, and the markers on it in plan metres
 MAX_MARKERS = 120
-IMAGE_KINDS = ("webp", "png", "jpeg")
 MARKER_ID = re.compile(r"^(dev:[a-z_]+\.[a-z0-9_]+|rad:[A-Za-z0-9_\-]{1,100}:\d{1,2}|stove:[A-Za-z0-9_\-]{1,100}(:\d{1,2})?"
                        r"|(boiler|acin|acout|hp):\d{1,2})$")  # + boiler, AC indoor / outdoor unit, heat pump
 MARKER_ENTITY = re.compile(r"^[a-z_]+\.[a-z0-9_]+$")
@@ -368,9 +366,6 @@ def parse_rects(raw) -> list[list[float]]:
             break
     return out
 
-
-def rect_area(rects) -> float:
-    return round(sum(q[2] * q[3] for q in rects or []), 2)
 
 
 def step_samples(points, start: float, step_s: float, n: int) -> list:

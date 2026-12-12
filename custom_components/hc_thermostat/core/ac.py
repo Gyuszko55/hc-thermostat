@@ -121,10 +121,6 @@ class AcController:
         its time from here instead of integrating the whole pause at once."""
         self._last = now
 
-    @property
-    def raw_offset(self) -> float:
-        return round((self.offset or 0.0) + self.integral, 2)
-
     def state(self) -> dict:
         return {"offset": self.offset, "integral": self.integral, "sent": self.sent, "mode": self.mode,
                 "target": self.target, "paused": self.paused,

@@ -148,11 +148,6 @@ def async_remove_panels(hass: HomeAssistant) -> None:
             pass
 
 
-def panel_title(hass) -> str:
-    """the sidebar title in Home Assistant's language (it is one text for every user)."""
-    return "HC beállítás" if str(hass.config.language or "").startswith("hu") else "HC setup"
-
-
 def _version() -> str:
     import json
     return json.loads((Path(__file__).parent / "manifest.json").read_text())["version"]

@@ -505,7 +505,6 @@ def _guard_errors(user_input: dict) -> dict:
     return {}
 
 
-HM_ENTITIES = (CONF_HM_OUT, CONF_HM_IN, CONF_HM_FLOW, CONF_HP_POWER, CONF_HP_ENERGY, CONF_HM_COMPRESSOR)
 HM_SCOPES = ("unit", "compressor")
 
 

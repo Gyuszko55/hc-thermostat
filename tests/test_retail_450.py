@@ -222,8 +222,6 @@ def test_flow_texts_take_their_own_language_placeholders():
 
 def test_wizard_texts_follow_the_users_language():
     wizard = importlib.import_module("hc_thermostat.wizard")
-    assert wizard.panel_title(SimpleNamespace(config=SimpleNamespace(language="hu"))) == "HC beállítás"
-    assert wizard.panel_title(SimpleNamespace(config=SimpleNamespace(language="en-GB"))) == "HC setup"
     src = (PKG / "wizard.py").read_text()
     assert 'vol.Optional("language")' in src and 'msg.get("language") or hass.config.language' in src
     js = (PKG / "www" / "hc-wizard-panel.js").read_text()

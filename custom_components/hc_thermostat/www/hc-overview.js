@@ -607,12 +607,6 @@ function trvMark(r, right, y, lang) {
 }
 
 // the measured flow / return temperatures in the source's box, at the pipes' side
-function pipeTemps(i, right, y, lang, T) {
-  const ms = i.measures || {}, fl = num(ms.flow_temp), rt = num(ms.return_temp);
-  return (isNum(fl) ? `<text x="${right}" y="${y + 24}" class="stf" text-anchor="end"><title>${esc(T.flowM)}</title>${esc(`→ ${deg(fl, lang)}`)}</text>` : "")
-    + (isNum(rt) ? `<text x="${right}" y="${y + 42}" class="str" text-anchor="end"><title>${esc(T.returnM)}</title>${esc(`← ${deg(rt, lang)}`)}</text>` : "");
-}
-
 function renderPlainSchematic(m, opts) {
   // drawn with the buffer house's elements (renderSchematic): device boxes with a flame / fan, thermometer
   // labels on the pipes, arrowed flow and return pipes into every room, room cards with icons, legend and control box

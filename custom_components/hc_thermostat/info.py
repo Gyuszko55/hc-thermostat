@@ -338,8 +338,6 @@ def heat_today(hass, entity_id: str, now: datetime | None = None) -> dict | None
         _today_cache[entity_id] = {**(cached or {}), "busy": True, "busy_at": now.timestamp()}
         try:
             hass.async_create_task(_refresh_today(hass, entity_id, now), eager_start=False)
-        except TypeError:  # an older core without eager_start
-            hass.async_create_task(_refresh_today(hass, entity_id, now))
         except Exception:
             _today_cache[entity_id] = {**(cached or {}), "busy": False}
     if cached is None or cached.get("day") != day or cached.get("value") is None:

@@ -366,10 +366,6 @@ class RadiatorWatch:
         self.cold_s = 0.0
         self.last: datetime | None = None
 
-    @property
-    def cold_since(self):  # kept for the info panel and the old tests: "cold" while minutes are counted
-        return self.last if self.cold_s > 0 else None
-
     @staticmethod
     def warm(radiator: float, room: float | None, flow: float | None = None, low_temp: bool = False) -> bool:
         base = room if room is not None else 20.0

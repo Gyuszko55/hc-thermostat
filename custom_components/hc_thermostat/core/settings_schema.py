@@ -21,7 +21,6 @@ from .defaults import default_curve, floor_system, source_defaults
 from .drives import drive
 from .model import HcConfig
 
-SCHEMA_VERSION = 1
 DECISION_KEYS: frozenset[str] = frozenset(f.name for f in fields(HcConfig))
 REDACTED = "**REDACTED**"
 

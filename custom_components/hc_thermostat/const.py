@@ -103,7 +103,6 @@ CONF_ROOM_TRVS = "room_trvs"  # single zone: TRV heads (climate) of the other ro
 CONF_TRV_OFFSETS = "trv_offsets"  # TRV room -> offset to the house target (°C), set per room in the options
 CONF_ROOM_TRV_DEMAND = "room_trv_demand"  # a TRV room far below its target may ask for short burns
 CONF_TRV_SENSORS = "trv_sensors"  # TRV head -> the thermometer its calibration follows (absent head: its own sensor)
-TRV_HEAD = "head"  # the choice "the head's own thermometer" in the options and the wizard
 EVENT_ROOM_ADVICE = "hc_thermostat_room_advice"
 CONF_PUMP = "pump_entity"  # central boiler: optional circulation pump relay (runs on after the boiler)
 CONF_VALVE_FEEDBACK = "valve_feedback_entity"  # zone: end switch or valve position, read by the central boiler

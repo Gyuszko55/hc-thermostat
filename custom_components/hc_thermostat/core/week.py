@@ -116,6 +116,3 @@ def level_end(program: Program, now: datetime) -> datetime | None:
     return next_change(program, now)
 
 
-def level_after(program: Program, now: datetime) -> str | None:
-    at = next_change(program, now)
-    return level_at(program, at) if at is not None else None

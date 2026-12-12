@@ -27,7 +27,7 @@ def test_rects_parsed_and_limited():
     assert hp.parse_rects([[0, 0, 0.1, 4], [-1, 0, 2, 2], [0, 0, 2], "x", [0, 0, "nan", 2]]) == []
     assert len(hp.parse_rects([[0, 0, 1, 1]] * 10)) == hp.MAX_RECTS
     plan = hp.parse_plan({"areas": {"a": "heated"}, "rooms": {"a": {"types": [], "rects": [[0, 0, 2, 3], [2, 0, 1, 1]]}}})
-    assert plan["rooms"]["a"]["rects"] == [[0, 0, 2, 3], [2, 0, 1, 1]] and hp.rect_area(plan["rooms"]["a"]["rects"]) == 7
+    assert plan["rooms"]["a"]["rects"] == [[0, 0, 2, 3], [2, 0, 1, 1]]
 
 
 def test_check_home_rects():
@@ -109,17 +109,15 @@ ROOMS = [{"key": "nappali", "name": "Nappali", "state": "heated", "h": 2.7, "rec
 @needs_node
 def test_plan_and_dollhouse_render():
     js = f"""
-import {{ renderPlan, renderIso, heat, floorsOf, autoLayout, roomArea }} from "{(WWW / 'hc-floorplan.js').as_posix()}";
+import {{ renderPlan, renderIso, heat, floorsOf }} from "{(WWW / 'hc-floorplan.js').as_posix()}";
 const rooms = {json.dumps(ROOMS)};
 const p = renderPlan(rooms, {{ lang: "hu", selected: "wc", caption: "most" }});
 const i = renderIso(rooms, {{ lang: "hu", rot: 1 }});
 console.log(JSON.stringify({{ p, i, h17: heat(17), h25: heat(25), hnull: heat(null), fl: floorsOf(rooms).length }}));
 const two = rooms.slice(0, 2).map((r, k) => ({{ ...r, floor: {{ id: k ? "up" : "gr", name: k ? "Emelet" : "Földszint", level: k }} }}));
 console.log(JSON.stringify({{ fl: floorsOf(two).map((f) => f.name), p2: renderPlan(two, {{ lang: "hu" }}), i2: renderIso(two, {{ lang: "hu" }}) }}));
-const lay = autoLayout([{{ key: "n", m2: 19.77 }}, {{ key: "k", m2: 16 }}, {{ key: "w", m2: 0.94 }}, {{ key: "e", m2: 3.5 }}, {{ key: "x" }}]);
-console.log(JSON.stringify({{ lay, a: Object.fromEntries(Object.entries(lay).map(([k, r]) => [k, roomArea({{ rects: r }})])) }}));
 """
-    a, b, c = _node(js)
+    a, b = _node(js)
     p, i = a["p"], a["i"]
     assert p.count('data-key="room:') == 4 and "Nada" not in p  # a room without rectangles is not drawn
     assert "22,6°" in p and "nincs adat" in p and "nincs hőmérő" in p and "fűtetlen" in p and 'url(#fphat)' in p
@@ -128,10 +126,6 @@ console.log(JSON.stringify({{ lay, a: Object.fromEntries(Object.entries(lay).map
     assert i.count('data-key="room:') == 5 and "fp-wb" in i and "fp-wf" in i  # one group per rectangle, back and front walls
     assert a["h17"] == "rgb(61,127,192)" and a["h25"] == "rgb(201,71,47)" and a["hnull"] is None and a["fl"] == 1
     assert b["fl"] == ["Földszint", "Emelet"] and "EMELET" not in b["p2"] and ">Emelet<" in b["p2"]
-    lay, ar = c["lay"], c["a"]
-    assert ar["n"] == pytest.approx(19.8, abs=0.15) and ar["k"] == pytest.approx(16, abs=0.15)
-    assert lay["w"][0][2] == 1.2 and ar["w"] == pytest.approx(0.94, abs=0.1)  # a small room: a 1.2 m column, not a sliver
-    assert ar["x"] == pytest.approx(9, abs=0.2)  # no floor area: a 9 m² placeholder
 
 
 @needs_node
