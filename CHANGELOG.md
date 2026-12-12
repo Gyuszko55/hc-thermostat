@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.112.4 – 2026-12-12
+
+From a tester's first live report on 0.112.3:
+
+- **An automation turned off is no conflict.** The go-live checklist warned "an automation switches it too" for every
+  automation whose actions name an output – also for the ones turned off (a tester's six old mixing-valve automations,
+  all off for a month). An automation turned off is now an info line ("an automation turned off names it – no conflict
+  with HC now; turned back on, it would fight HC"), not a warning; one turned on and a script (it has no off) warn as
+  before.
+- **hcd not installed is no error.** The diagnostics' hcd comparison showed `hcd not reachable: ClientConnectorDNSError`
+  on every instance of a house without hcd. When hcd does not answer at all (the name does not resolve, the
+  connection is refused, a timeout) the section is left out – hcd is optional. An installed hcd whose answer cannot be
+  read (an HTTP error, a bad reply) is still shown as an error.
+- **The house drawing fits a wide screen.** On a wide monitor the cutaway, sized by the width alone, was taller than the
+  window and the lower floor did not fit (full screen and browser zoom did not help). It is now sized by the width and
+  the window's height (aspect kept, centred), with − / fit / + buttons for a hand zoom (0.5–4×; zoomed in, it scrolls
+  inside its frame). A phone held upright (the sideways-scrolling drawing) and a narrow host are as before; the
+  `no-fit` attribute turns it off.
+
 ## 0.112.3 – 2026-12-11
 
 - **A restart no longer gives a false "the pump runs but the flow does not move"** for a mixing circuit. After the night's

@@ -1635,6 +1635,12 @@ const CSS = `
   --pf:#ff8a80; --pr:#82b1ff; --tsb:#e3e6e8; --tsE:#7d858c; --moonbite:#1b2a48;
 }
 .wrap { position:relative; width:100%; }
+.wrap.zoomed { overflow:auto; -webkit-overflow-scrolling:touch; }
+.zm { position:absolute; bottom:8px; right:8px; display:flex; gap:4px; z-index:2; }
+.zm[hidden] { display:none; }
+.zm button { width:30px; height:30px; border-radius:8px; border:1px solid var(--pillS); background:var(--pill); color:var(--ptext);
+  cursor:pointer; padding:0; display:flex; align-items:center; justify-content:center; box-shadow:0 1px 3px rgba(0,0,0,.18); }
+.zm button:disabled { opacity:.45; cursor:default; }
 :host([scroll]) { overflow-x:auto; -webkit-overflow-scrolling:touch; } :host([scroll]) .wrap { max-width:none; }
 svg.hv { display:block; width:100%; height:auto; border-radius:14px; overflow:hidden; user-select:none; }
 svg.night { --sk1:#08112a; --sk2:#22325a; --gl1:#0f1d3d; --gl2:#2a3f6e; }
@@ -1771,13 +1777,24 @@ svg.narrow .tsv { font-size:15px; } svg.narrow .tst { font-size:11.5px; } svg.na
 // ───────────── custom element ─────────────
 const _Base = typeof HTMLElement !== "undefined" ? HTMLElement : class {};
 class HcHouseView extends _Base {
-  static get observedAttributes() { return ["dark", "lang", "scroll"]; }
+  static get observedAttributes() { return ["dark", "lang", "scroll", "no-fit"]; }
   constructor() {
     super();
     this.attachShadow({ mode: "open" });
-    this.shadowRoot.innerHTML = `<style>${CSS}</style><div class="wrap"></div>`;
+    this.shadowRoot.innerHTML = `<style>${CSS}</style><div class="wrap"></div><div class="zm" hidden>
+      <button type="button" data-z="-"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M19,13H5V11H19V13Z"/></svg></button><button type="button" data-z="0"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M9.5,13.09L10.91,14.5L6.41,19H10V21H3V14H5V17.59L9.5,13.09M10.91,9.5L9.5,10.91L5,6.41V10H3V3H10V5H6.41L10.91,9.5M14.5,13.09L19,17.59V14H21V21H14V19H17.59L13.09,14.5L14.5,13.09M13.09,9.5L17.59,5H14V3H21V10H19V6.41L14.5,10.91L13.09,9.5Z"/></svg></button><button type="button" data-z="+"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M19,13H13V19H11V13H5V11H11V5H13V11H19V13Z"/></svg></button></div>`;
     this._wrap = this.shadowRoot.querySelector(".wrap");
-    this._w = 0; this._bucket = null; this._sig = null;
+    this._zm = this.shadowRoot.querySelector(".zm");
+    this._w = 0; this._bucket = null; this._sig = null; this._zoom = 1;
+    // a wide screen: the drawing fits the window's height too (aspect kept, centred); − / ⤢ / + zoom by hand
+    this._zm.addEventListener("click", (e) => {
+      const z = e.target?.closest?.("button")?.dataset?.z;
+      if (!z) return;
+      e.stopPropagation();
+      this._zoom = z === "0" ? 1 : clamp(this._zoom * (z === "+" ? 1.25 : 0.8), 0.5, 4);
+      this._fit();
+    });
+    this._onWin = () => this._fit();
     this._wrap.addEventListener("click", (e) => this._pick(e));
     this._wrap.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); this._pick(e); } });
     // the element may be created (and given its data) before this module defined it: such values sit on the instance as
@@ -1794,13 +1811,14 @@ class HcHouseView extends _Base {
       });
       this._ro.observe(this);
     }
+    if (typeof window !== "undefined") window.addEventListener("resize", this._onWin);
     this._autoDark();
     this._render();
     // re-attached (the info panel moves the element on each refresh): animations restart, keep their phase
     const el = this._wrap.firstElementChild;
     if (el) el.style.setProperty("--hv-delay", `${-(performance.now() / 1000).toFixed(3)}s`);
   }
-  disconnectedCallback() { this._ro?.disconnect(); this._ro = null; }
+  disconnectedCallback() { this._ro?.disconnect(); this._ro = null; if (typeof window !== "undefined") window.removeEventListener("resize", this._onWin); }
   attributeChangedCallback() { this._sig = null; this._render(); }
   set extras(x) { this._extras = x || {}; if (this._info) this._build(); this._render(); }
   get extras() { return this._extras; }
@@ -1850,7 +1868,7 @@ class HcHouseView extends _Base {
     const narrow = w < 560, Cmax = clamp(Math.floor(w / 185), 2, 5);
     const bucket = `${narrow}|${Cmax}|${natural}`;
     const sig = JSON.stringify(this._vm) + bucket;
-    if (sig === this._sig && this._wrap.firstElementChild) return;
+    if (sig === this._sig && this._wrap.firstElementChild) { this._fit(); return; }
     let svg;
     try { ({ svg } = renderHouse(this._vm, { width: w, narrow, idPrefix: "hv" })); }
     catch (e) { console.warn("HC house view: render", e); this._sig = null; return; }  // the next data retries
@@ -1861,6 +1879,31 @@ class HcHouseView extends _Base {
     const el = this._wrap.firstElementChild;
     if (el) el.style.setProperty("--hv-delay", `${-(performance.now() / 1000).toFixed(3)}s`);
     this._mark();
+    this._fit();
+  }
+  // the drawing's shown size: the host's width, but no taller than the window below its top (a wide monitor: the
+  // whole house in view); then the hand zoom. Not on a phone held upright ([scroll]) or a narrow host, nor [no-fit].
+  _fit() {
+    const svg = this._wrap.firstElementChild;
+    if (!svg || typeof window === "undefined") return;
+    const hostW = this._w || this.getBoundingClientRect().width || 0;
+    const vb = (svg.getAttribute("viewBox") || "").split(/\s+/).map(Number);
+    const off = this.hasAttribute("scroll") || this.hasAttribute("no-fit") || hostW < 560 || !(vb[2] > 0 && vb[3] > 0);
+    this._zm.hidden = off;
+    if (off) { svg.style.width = ""; svg.style.margin = ""; this._wrap.classList.remove("zoomed"); this._wrap.style.maxHeight = ""; return; }
+    const top = clamp(this.getBoundingClientRect().top, 0, window.innerHeight * 0.45);
+    const avail = Math.max(260, window.innerHeight - top - 16);
+    const fitW = Math.min(hostW, avail * vb[2] / vb[3]);
+    const shown = Math.round(fitW * this._zoom);
+    svg.style.width = `${shown}px`;
+    svg.style.margin = shown < hostW ? "0 auto" : "0";
+    const zoomed = shown > hostW + 1 || shown * vb[3] / vb[2] > avail + 1;
+    this._wrap.classList.toggle("zoomed", zoomed);
+    this._wrap.style.maxHeight = zoomed ? `${Math.round(avail)}px` : "";  // zoomed in: it scrolls in the window's height
+    this._zm.style.right = `${Math.max(0, (hostW - shown) / 2) + 8}px`;  // on the drawing's corner
+    this._zm.querySelector('[data-z="0"]').disabled = this._zoom === 1;
+    const hu = this.lang === "hu", T = { "-": hu ? "Kicsinyítés" : "Zoom out", "0": hu ? "Képernyőhöz igazítás" : "Fit to screen", "+": hu ? "Nagyítás" : "Zoom in" };
+    this._zm.querySelectorAll("button").forEach((b) => { b.title = T[b.dataset.z]; b.setAttribute("aria-label", T[b.dataset.z]); });
   }
   _mark() { this._wrap.querySelectorAll(".hs.sel").forEach((n) => n.classList.remove("sel")); if (this._sel) this._wrap.querySelectorAll(`[data-key="${CSS_ESC(this._sel)}"]`).forEach((n) => n.classList.add("sel")); }
   _pick(e) {

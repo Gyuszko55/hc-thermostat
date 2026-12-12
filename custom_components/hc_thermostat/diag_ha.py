@@ -148,7 +148,9 @@ async def _hcd(hass, entry) -> dict | None:
             if r.status != 200:
                 return {"error": f"HTTP {r.status}"}
             st = await r.json()
-    except Exception as err:  # not installed, not reachable, not allowed (web_allow)
+    except (aiohttp.ClientConnectorError, TimeoutError, OSError):
+        return None  # not installed (the name does not resolve) or not running: hcd is optional – nothing to compare
+    except Exception as err:  # installed, but its answer cannot be read
         return {"error": type(err).__name__}
     follows = ((st.get("learned_from") or {}).get("entry"))
     if follows != entry.entry_id:

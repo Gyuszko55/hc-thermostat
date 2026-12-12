@@ -37,6 +37,7 @@ class Facts:
     missing: list[str] = field(default_factory=list)  # required, but not set (keys)
     hc_conflicts: list[tuple[str, str]] = field(default_factory=list)  # (output, the other HC instance)
     automations: list[tuple[str, list[str]]] = field(default_factory=list)  # (output, automations / scripts)
+    automations_off: list[tuple[str, list[str]]] = field(default_factory=list)  # (output, automations turned off)
     static: bool = False  # only the settings (a new instance from the wizard): no run to judge yet
     decided: bool = False  # at least one decision went through
     shadow_h: float | None = None  # hours in shadow mode so far
@@ -93,6 +94,8 @@ def evaluate(f: Facts) -> list[Item]:
         add("hc_conflict", BLOCK, entity=entity, other=other)
     for entity, names in f.automations:
         add("automation_conflict", WARN, entity=entity, names=", ".join(names[:5]) + (" …" if len(names) > 5 else ""))
+    for entity, names in f.automations_off:  # turned off: no conflict now – said, so turning one back on is a choice
+        add("automation_off", INFO, entity=entity, names=", ".join(names[:5]) + (" …" if len(names) > 5 else ""))
 
     # --- the shadow run --------------------------------------------------------------------------------------------
     if not f.static:
@@ -225,6 +228,7 @@ WORDS = {
         "entities_ok": ("Mind a(z) {n} érzékelő és kimenet elérhető", ""),
         "hc_conflict": ("Egy másik HC-példány ({other}) is vezérli: {entity}", "Egy kimenetet csak egy példány vezérelhet"),
         "automation_conflict": ("Automatizálás is kapcsolja: {entity} ({names})", "Kapcsold ki ezeket, vagy győződj meg róla, hogy nem ütköznek a HC-vel"),
+        "automation_off": ("Kikapcsolt automatizálás hivatkozik rá: {entity} ({names})", "Most nem ütközik a HC-vel – ha újra bekapcsolod, ütközne"),
         "no_decision": ("Még nem volt sikeres döntés", "Várj néhány percet, és nézd meg a HC info panelt"),
         "cycle_min_on": ("A minimális futásidő ({value} s) hosszabb a ciklusnál ({rec} s)", "Hosszabbítsd a ciklust, vagy rövidítsd a minimális futásidőt"),
         "short_shadow": ("Csak {hours} órája fut árnyék módban (javasolt: {need} óra)", "Nézd át az árnyék döntéseket a HC info panelen"),
@@ -258,6 +262,7 @@ WORDS = {
         "entities_ok": ("All {n} sensors and outputs are available", ""),
         "hc_conflict": ("Another HC instance ({other}) drives it too: {entity}", "One output, one instance"),
         "automation_conflict": ("An automation switches it too: {entity} ({names})", "Turn them off, or make sure they do not fight HC"),
+        "automation_off": ("An automation turned off names it: {entity} ({names})", "No conflict with HC now – turned back on, it would fight HC"),
         "no_decision": ("No decision has gone through yet", "Wait a few minutes and look at the HC info panel"),
         "cycle_min_on": ("The minimum run ({value} s) is longer than the cycle ({rec} s)", "Lengthen the cycle or shorten the minimum run"),
         "short_shadow": ("In shadow mode for {hours} h only ({need} h suggested)", "Review the shadow decisions in the HC info panel"),

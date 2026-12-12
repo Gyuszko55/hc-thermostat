@@ -173,8 +173,11 @@ def _hc_conflicts(hass, entry_id: str | None, outs: list[tuple[str, str]], conf:
     return found
 
 
-def _automations(hass, outs: list[tuple[str, str]]) -> list[tuple[str, list[str]]]:
-    """The automations / scripts whose actions name an output – a trigger or a condition on it is no conflict."""
+def _automations(hass, outs: list[tuple[str, str]], off: bool = False) -> list[tuple[str, list[str]]]:
+    """The automations / scripts whose actions name an output – a trigger or a condition on it is no conflict.
+
+    `off=False`: the ones that can run (a script, an automation turned on); `off=True`: the automations turned off –
+    no conflict now, but one when turned back on."""
     found: dict[str, list[str]] = {}
     for domain, attr in (("automation", "action_script"), ("script", "script")):
         comp = (getattr(hass, "data", None) or {}).get(domain)
@@ -184,6 +187,8 @@ def _automations(hass, outs: list[tuple[str, str]]) -> list[tuple[str, list[str]
             except Exception:  # a broken automation must not stop the check
                 continue
             st = hass.states.get(ent.entity_id)
+            if (domain == "automation" and st is not None and st.state == "off") != off:
+                continue
             name = (st.attributes.get("friendly_name") if st else None) or ent.entity_id
             for _, e in outs:
                 if e in refs:
@@ -225,7 +230,8 @@ def static_check(hass, conf: dict, lang: str | None = None, entry_id: str | None
     ents += [_entity_fact(hass, k, e, _out_kind(k), now, {}) for k, e in outs]
     facts = Facts(role=conf.get(CONF_ROLE, "standalone"), control=conf.get(CONF_CONTROL), entities=ents,
                   missing=missing_of(hass, conf), hc_conflicts=_hc_conflicts(hass, entry_id, outs, conf),
-                  automations=_automations(hass, outs), static=True)
+                  automations=_automations(hass, outs),
+                  automations_off=_automations(hass, outs, off=True), static=True)
     return render(evaluate(facts), _lang(hass, lang))
 
 
@@ -274,7 +280,8 @@ async def async_check(hass: HomeAssistant, entry, lang: str | None = None, conf:
     targets, night = _targets(c) if role in ("standalone", "zone") else (None, None)
     facts = Facts(role=role, live=live, control=conf.get(CONF_CONTROL), entities=ents,
                   missing=missing_of(hass, conf), hc_conflicts=_hc_conflicts(hass, entry.entry_id, outs, conf),
-                  automations=_automations(hass, outs), decided=getattr(c, "data", None) is not None,
+                  automations=_automations(hass, outs),
+                  automations_off=_automations(hass, outs, off=True), decided=getattr(c, "data", None) is not None,
                   shadow_h=shadow_h, step_errors=int(errors), faults_24h=faults, safety=safety, guard=guard,
                   guard_fits=role in ("standalone", "zone") and bool(conf.get(CONF_ACTUATOR))
                   and conf.get(CONF_CONTROL) != "trv",
