@@ -4,4 +4,4 @@ also published on its own as the `hc-core` package (import name `hc_core`); the 
 it. Its version is the integration's version.
 """
 
-__version__ = "0.113.2"
+__version__ = "0.113.3"

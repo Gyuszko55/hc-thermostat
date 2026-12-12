@@ -49,14 +49,14 @@ def test_small_jitter_is_no_window():
 
 def test_closed_when_it_warms_up_again():
     det = DropDetector(CFG)
-    results = _feed(det, [(0, 22.0), (10, 21.5), (20, 21.3), (30, 21.5), (60, 21.6)])
+    results = _feed(det, [(0, 22.1), (1, 22.0), (10, 21.5), (20, 21.3), (30, 21.5), (60, 21.6)])  # 0: the first value seen (0.113.3)
     assert _first_open(results) == 10
     assert dict(results)[30] is False  # 0.2 °C back above the lowest point
 
 
 def test_closed_when_it_stops_falling_and_waits_before_the_next_one():
     det = DropDetector(CFG)
-    results = _feed(det, [(0, 22.0), (10, 21.5), (66, 21.3), (70, 21.0), (110, 20.5)])
+    results = _feed(det, [(0, 22.1), (1, 22.0), (10, 21.5), (66, 21.3), (70, 21.0), (110, 20.5)])
     closed_at = next(m for m, is_open in results if m > 10 and not is_open)
     assert closed_at == 25  # 15 minutes without a new low
     reopened = next((m for m, is_open in results if m > 25 and is_open), None)
@@ -65,7 +65,7 @@ def test_closed_when_it_stops_falling_and_waits_before_the_next_one():
 
 def test_never_longer_than_the_maximum():
     det = DropDetector(CFG)
-    points = [(0, 22.0)] + [(5 + m, round(21.6 - m * 0.02, 2)) for m in range(0, 60, 5)]
+    points = [(0, 22.1), (1, 22.0)] + [(5 + m, round(21.6 - m * 0.02, 2)) for m in range(0, 60, 5)]
     results = _feed(det, points)
     start = _first_open(results)
     assert start is not None
@@ -76,7 +76,7 @@ def test_supervisor_pauses_and_explains():
     sup = Supervisor(CFG)
     entity = "sensor.bedroom"
     decision = None
-    for minute, value in [(0, 22.0), (10, 22.0), (20, 21.4)]:
+    for minute, value in [(-10, 22.1), (0, 22.0), (10, 22.0), (20, 21.4)]:  # -10: the first value seen (0.113.3)
         decision = sup.step(Inputs(now=T0 + timedelta(minutes=minute), indoor=Reading(21.5), outdoor=Reading(2.0),
                                    drop_temps=((entity, Reading(value)),)))
     assert decision.reason == Reason.WINDOW and decision.output is False

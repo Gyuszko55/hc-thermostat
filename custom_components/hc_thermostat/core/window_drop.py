@@ -11,6 +11,9 @@ Open: a drop of at least `window_drop_min` °C from an earlier report at `window
 Closed again: the reading rose `window_drop_recover` °C above its lowest point, or it has not fallen for
 `window_drop_quiet_min` minutes, or after `window_drop_max_min` minutes at the latest. After that a pause of
 `window_drop_cooldown_min` minutes, so one airing is not counted twice.
+The first value a detector sees is no anchor: at Home Assistant's start (or a reload) a sensor that reports only on a
+change shows its last value from before the restart – after a power cut maybe hours old – until it reports again,
+which can take most of an hour. The watch begins with the sensor's first new report.
 """
 
 from __future__ import annotations
@@ -28,6 +31,7 @@ class DropDetector:
         self.low_at: datetime | None = None
         self.rate: float | None = None  # °C per hour when it was recognised
         self.cooldown_until: datetime | None = None
+        self.stale: float | None = None  # the first value seen – maybe from before a restart – until a new report
 
     @property
     def open(self) -> bool:
@@ -35,6 +39,10 @@ class DropDetector:
 
     def update(self, now: datetime, value: float | None) -> bool:
         cfg = self.cfg
+        if self.stale is None and value is not None:
+            self.stale = value
+        if not self.samples and value == self.stale and not self.open:
+            return False  # maybe the value from before a restart – not yet a reading to compare with
         if value is None:
             # a thermometer that drops out must not hold the pause beyond its longest time
             if self.open and now - self.since >= timedelta(minutes=cfg.window_drop_max_min):

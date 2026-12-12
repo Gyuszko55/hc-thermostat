@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.113.3 – 2026-12-12
+
+Fix: no false open window after Home Assistant's start. At the start a sleeping sensor (e.g. a Wi-Fi H&T) shows its
+last value from before the restart until it reports again – after a two-hour power cut 22.5 °C, while the house had
+cooled to 20.7 °C; Zigbee thermometers that report only on a change kept their old value for up to 50 minutes. The
+fast-drop window watch took that old value as its anchor, read the first new report as a fall of up to 23 °C/h and
+paused the boiler for up to 45 minutes – after the start and again after a reload. Now the first value a detector
+sees is never an anchor: the watch begins with the sensor's first new report (`core/window_drop.py`). A real airing
+after that is recognised as before.
+
 ## 0.113.2 – 2026-12-12
 
 A clean-up, no change in behaviour: code nothing used any more is removed (about 130 lines).
