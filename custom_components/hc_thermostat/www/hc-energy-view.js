@@ -10,7 +10,7 @@ const T = {
     kwhd: "kWh/nap", perday: "/nap", fitted: "fűtési nap", wood: "fás nap (a fa hője nincs mérve – nincs az illesztésben)",
     est: "becsült (beállított COP-pal – nincs az illesztésben)", nohe: "nem fűtött nap", model: "ház-modell", line: "illesztett egyenes",
     tbl: "Várható napi érték", out: "Kint", r2: "R²", n: "nap", curve: "átlag 2 °C-os sávonként", avg: "átlag",
-    outlier: "Kiugró, kizárva:",
+    outlier: "Kiugró, kizárva:", now: "most", nowAt: "kint", h: "óra", perday2: "nap",
     miss: { outdoor: "Nincs kinti hőmérő beállítva.", meter: "Nincs fogyasztásmérő (Hőmérők és ablakok → energia) – így nincs energiaadat.",
       heat_meter: "Nincs hőmennyiség-mérés (előremenő, visszatérő, átfolyás) – leadott hő és COP nélkül.",
       electricity: "Nincs villamos fogyasztásmérő vagy teljesítménymérő – villamos fogyasztás és COP nélkül.", role: "Ennek a szerepnek nincs saját energiája – nézd a hőtermelőt vagy a helyiséget.",
@@ -26,7 +26,7 @@ const T = {
     kwhd: "kWh/day", perday: "/day", fitted: "heating day", wood: "wood day (the wood's heat is not measured – not fitted)",
     est: "estimated (typed COP – not fitted)", nohe: "no heating", model: "house model", line: "fitted line",
     tbl: "Expected daily value", out: "Outdoor", r2: "R²", n: "days", curve: "mean per 2 °C band", avg: "mean",
-    outlier: "Outlier, left out:",
+    outlier: "Outlier, left out:", now: "now", nowAt: "outdoor", h: "h", perday2: "day",
     miss: { outdoor: "No outdoor thermometer set.", meter: "No energy meter (Thermometers and windows → energy) – so no energy data.",
       heat_meter: "No heat metering (flow, return, water flow) – no heat or COP.", electricity: "No electricity meter or power reading – no electricity or COP.",
       role: "This role has no energy of its own – see the heat source or the room.",
@@ -65,7 +65,18 @@ class HcEnergyView extends HTMLElement {
     if (w > 0 && this._d && Math.abs(w - (this._drawnW || 0)) > 4) this._draw();
   }
   disconnectedCallback() { this._ro?.disconnect(); this._ro = null; }
-  set hass(h) { this._hass = h; this._load(); }
+  set hass(h) {
+    this._hass = h; this._load();
+    // 0.113.4: the red line of the outdoor temperature now follows the reading (a redraw only on a real change)
+    const n = this._nowT();
+    if (!this._d || this._d.error || this._nowDrawn === undefined) return;  // nothing drawn with the data yet
+    const o = this._nowDrawn;
+    if ((n == null) !== (o == null) || (n != null && Math.abs(n - o) >= 0.3)) this._draw();
+  }
+  _nowT() {
+    const id = this._d?.entities?.outdoor, st = id && this._hass?.states?.[id], v = st ? parseFloat(st.state) : NaN;
+    return isFinite(v) ? v : null;
+  }
   set entryId(id) { if (id !== this._id) { this._id = id; this._load(); } }
   get entryId() { return this._id; }
   set lang(l) { this._lang = l === "hu" ? "hu" : "en"; this._draw(); }
@@ -100,6 +111,7 @@ class HcEnergyView extends HTMLElement {
     if (!d) { this._root.innerHTML = `${head}<p class="msg">${esc(t.loading)}</p>`; return; }
     if (d.error) { this._root.innerHTML = `${head}<p class="msg err">${esc(t.err)} ${esc(d.error)}</p>`; return; }
     this._drawnW = this._root.clientWidth;  // 0 while not laid out: _refit draws again
+    const now = this._nowDrawn = this._nowT();  // 0.113.4: the outdoor temperature now – a thin red line
     const m = d.measures || {}, s = d.summary || {}, W = Math.max(280, this._root.clientWidth || 600);
     const unit = d.input_unit || "";
     // the charts: the house first, then the heat, the electricity, the used energy (its own unit), the COP
@@ -139,13 +151,13 @@ class HcEnergyView extends HTMLElement {
       notes.push((es > 0.25 ? t.houseEst : t.houseEstLow).replace("{p}", f(es * 100, 0)).replace("{who}", who));
     }
     if (d.input_unit && /m³|m3/.test(d.input_unit)) notes.push(t.meterNote);
-    const body = charts.length ? charts.map(([k, name, se, u, model]) => this._chart(k, name, se, u, model, W, f)).join("") : `<p class="msg">${esc(t.none)}</p>`;
+    const body = charts.length ? charts.map(([k, name, se, u, model]) => this._chart(k, name, se, u, model, W, f, now)).join("") : `<p class="msg">${esc(t.none)}</p>`;
     this._root.innerHTML = `${head}${tiles.length ? `<div class="tiles">${tiles.join("")}</div>` : ""}${body}${tbl ? `<h4>${esc(t.tbl)}</h4>${tbl}` : ""}
       ${notes.length ? `<ul class="notes">${notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>` : ""}
       <div class="foot">${esc(d.start || "")} – ${esc(d.end || "")}</div>`;
   }
 
-  _chart(key, name, se, unit, model, W, f) {
+  _chart(key, name, se, unit, model, W, f, now) {
     // 0.113.1: the days averaged in 2 °C bands – a curve instead of a point a day; the fitted line stays (the numbers)
     const t = this.t, fit = se.fit, B = se.bins || [], BO = se.bins_other || {};
     const curves = [["p", B], ...["wood", "estimated"].filter((k) => BO[k]?.length).map((k) => [k, BO[k]])];
@@ -153,8 +165,9 @@ class HcEnergyView extends HTMLElement {
     const cw = Math.min(W, 720), H = Math.round(Math.max(210, Math.min(300, cw * 0.55))), m = { t: 16, r: 12, b: 28, l: 40 };
     const xs = allB.map((b) => b.t);
     // warm days (summer hot water, an air conditioner cooling) do not stretch the axis: up to 25 °C
-    let x0 = Math.floor(Math.min(...xs, 0) / 5) * 5, x1 = Math.min(25, Math.ceil(Math.max(...B.map((b) => b.t), 15) / 5) * 5);
+    let x0 = Math.floor(Math.min(...xs, 0, now ?? 0) / 5) * 5, x1 = Math.min(25, Math.ceil(Math.max(...B.map((b) => b.t), 15) / 5) * 5);
     if (fit?.zero_at != null && key !== "cop") x1 = Math.max(x1, Math.min(25, Math.ceil(fit.zero_at / 5) * 5));
+    if (now != null) x1 = Math.max(x1, Math.min(25, Math.ceil(now / 5) * 5));
     if (x1 <= x0) x1 = x0 + 5;
     const inX = (p) => p.t >= x0 && p.t <= x1;
     const mv = (model || []).filter(inX).map((p) => p.v);
@@ -173,6 +186,18 @@ class HcEnergyView extends HTMLElement {
       const ya = fit.a + fit.b * x0, yb = fit.a + fit.b * e;
       g.push(`<line x1="${X(x0)}" y1="${Y(Math.max(0, ya))}" x2="${X(e)}" y2="${Y(Math.max(0, yb))}" class="fit"/>`);
     }
+    // the legend names the energy now: the fitted line's daily value at the outdoor temperature now, per hour (÷ 24)
+    const nowIn = now != null && now >= x0 && now <= x1;
+    let nowTxt = `${t.now} ${t.nowAt}: ${f(now, 1)} °C`, nowTip = nowTxt;
+    if (nowIn && fit) {
+      const vd = key === "cop" || fit.zero_at == null || now < fit.zero_at ? Math.max(0, fit.a + fit.b * now) : 0;
+      const u0 = unit.replace(/\/.*$/, "");
+      if (key === "cop") nowTxt = `${t.now}: COP ${f(vd, 2)}`;
+      else nowTxt = `${t.now}: ${f(vd / 24, 2)} ${u0}/${t.h}`;
+      nowTip = key === "cop" ? `${nowTxt} (${t.nowAt} ${f(now, 1)} °C)`
+        : `${nowTxt} = ${f(vd, 1)} ${u0}/${t.perday2} ÷ 24 (${t.nowAt} ${f(now, 1)} °C)`;
+    }
+    if (nowIn) g.push(`<line x1="${X(now).toFixed(1)}" x2="${X(now).toFixed(1)}" y1="${m.t}" y2="${H - m.b}" class="now"><title>${esc(nowTip)}</title></line>`);
     const dig = key === "cop" ? 2 : 1;
     const tip = (b) => `${f(b.lo, 0)}…${f(b.hi, 0)} °C · ${b.n} ${t.n} · ${t.avg} ${f(b.v, dig)}${unit ? ` ${unit}` : ""}${b.n > 1 ? ` (${f(b.min, dig)}–${f(b.max, dig)})` : ""}`;
     for (const [cls, bs] of curves) {
@@ -186,7 +211,8 @@ class HcEnergyView extends HTMLElement {
       fit ? `<span><i class="ln fit"></i>${esc(t.line)}${fit.r2 != null ? `, ${t.r2} ${f(fit.r2, 2)}` : ""}</span>` : "",
       model?.length ? `<span><i class="ln model"></i>${esc(t.model)}</span>` : "",
       BO.wood?.length ? `<span><i class="sw o wood"></i>${esc(t.wood)} (${nOf("wood")})</span>` : "",
-      BO.estimated?.length ? `<span><i class="sw o estimated"></i>${esc(t.est)} (${nOf("estimated")})</span>` : ""].filter(Boolean).join("");
+      BO.estimated?.length ? `<span><i class="sw o estimated"></i>${esc(t.est)} (${nOf("estimated")})</span>` : "",
+      nowIn ? `<span title="${esc(nowTip)}"><i class="ln now"></i>${esc(nowTxt)}</span>` : ""].filter(Boolean).join("");
     const outTxt = outl.length ? `<div class="outl">${esc(t.outlier)} ${outl.map((p) => `${p.day.slice(5).replace("-", ".")}. (${f(p.t, 1)} °C, ${f(p.v, dig)}${unit ? ` ${unit.replace(/\/.*$/, "")}` : ""})`).join(", ")}</div>` : "";
     return `<section class="ch"><h4>${esc(name)}${unit ? ` <small>${esc(unit)}</small>` : ""}${fit && key !== "cop" ? ` <small>· ${f(-fit.b, 2)} ${esc(unit.replace(/\/.*$/, "") || "")}/°C</small>` : ""}</h4>
       <svg viewBox="0 0 ${cw} ${H}" role="img" aria-label="${esc(name)}">${g.join("")}</svg><div class="lg">${legend}</div>${outTxt}</section>`;
@@ -229,6 +255,7 @@ svg text { fill:var(--secondary-text-color); font-size:11px; }
 .sw.p { background:var(--primary-color, #03a9f4); } .sw.o { background:var(--secondary-text-color); opacity:.5; } .sw.o.wood { background:#8d6e63; opacity:1; } .sw.o.estimated { background:#ab47bc; opacity:.8; }
 .ln { display:inline-block; width:18px; height:0; border-top:2px dashed var(--accent-color, #ff9800); margin-right:5px; vertical-align:middle; }
 .ln.model { border-top:2px dotted var(--secondary-text-color); }
+.now { stroke:var(--error-color, #db4437); stroke-width:1.2; } .ln.now { border-top:1.5px solid var(--error-color, #db4437); }
 .tw { overflow-x:auto; max-width:720px; }
 table { border-collapse:collapse; width:100%; font-size:13px; font-variant-numeric:tabular-nums; }
 th, td { padding:4px 8px; text-align:right; border-bottom:1px solid var(--divider-color, rgba(127,127,127,.2)); white-space:nowrap; }

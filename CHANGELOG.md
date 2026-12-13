@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.113.4 – 2026-12-13
+
+Energy view: a thin red vertical line marks the outdoor temperature now (the instance's outdoor thermometer) on every
+chart; the legend names the energy now – the fitted line's daily value at that temperature, per hour (÷ 24), e.g.
+"now: 2.55 kWh/h" (the daily value and the temperature in its tooltip; the COP chart names the COP). The axis widens to
+take the line in (up to 25 °C); it follows the reading, redrawn on a change of 0.3 °C or more
+(`www/hc-energy-view.js`).
+
 ## 0.113.3 – 2026-12-12
 
 Fix: no false open window after Home Assistant's start. At the start a sleeping sensor (e.g. a Wi-Fi H&T) shows its
