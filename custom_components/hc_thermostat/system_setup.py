@@ -29,6 +29,8 @@ import voluptuous as vol
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
 
+from .core import roles as R
+from .roles_ha import require
 from .const import (CONF_ACTUATOR, CONF_BOILER, CONF_BUFFER_BOTTOM, CONF_BUFFER_CHARGE, CONF_BUFFER_LOWER,
                     CONF_BUFFER_TOP, CONF_BUFFER_UPPER, CONF_CIRCUIT_BUFFER, CONF_CIRCUIT_OUTPUT, CONF_CONTROL,
                     CONF_HEAT_SOURCE, CONF_HOME_NAME, CONF_HP_BUFFER, CONF_HP_RUNNING, CONF_HP_SWITCH,
@@ -166,7 +168,7 @@ async def _create(hass, data: dict) -> str | None:
     return getattr(result.get("result"), "entry_id", None)
 
 
-@websocket_api.require_admin
+@require(R.SETTINGS)  # 0.114.0: by HC role (an administrator with no role is the owner)
 @websocket_api.websocket_command({
     vol.Required("type"): "hc_thermostat/wizard/system",
     vol.Optional("home_name"): vol.Any(str, None), vol.Optional("prefix"): vol.Any(str, None),
@@ -306,7 +308,7 @@ def _all(hass) -> tuple[list[dict], dict[str, str]]:
     return entries, climate
 
 
-@websocket_api.require_admin
+@require(R.SETTINGS)  # 0.114.0: by HC role (an administrator with no role is the owner)
 @websocket_api.websocket_command({vol.Required("type"): "hc_thermostat/wizard/system_read", vol.Required("buffer"): str})
 @callback
 def ws_system_read(hass: HomeAssistant, connection, msg) -> None:

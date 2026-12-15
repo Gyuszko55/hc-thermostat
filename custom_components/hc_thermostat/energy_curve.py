@@ -25,6 +25,8 @@ from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
+from .core import roles as R
+from .roles_ha import require
 from .const import CONF_ENERGY_FACTOR, CONF_HEAT_ENERGY, CONF_HEAT_SOURCE, CONF_OUTDOOR, DOMAIN
 from .core import energy_curve as ec
 from .providers import ask
@@ -305,7 +307,7 @@ async def energy_curve(hass, entry, days: int = DAYS_DEFAULT) -> dict:
     return out
 
 
-@websocket_api.require_admin
+@require(R.VIEW)  # 0.114.0: by HC role (an administrator with no role is the owner)
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/energy_curve", vol.Required("entry_id"): str,
                                   vol.Optional("days", default=DAYS_DEFAULT): vol.All(vol.Coerce(int), vol.Range(min=14, max=DAYS_MAX))})
 @websocket_api.async_response

@@ -26,6 +26,8 @@ from homeassistant.components.http import StaticPathConfig
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.util import dt as dt_util
 
+from .core import roles as R
+from .roles_ha import require
 from .core.drives import ONOFF, drive  # M3: the setup asks the heat source driver
 from .const import CONF_HOUSE_LINK, PANEL_URL  # M6a: in const; the house link
 from .const import (
@@ -133,6 +135,13 @@ async def async_register_panels(hass: HomeAssistant) -> None:
         hass, frontend_url_path=INFO_URL, webcomponent_name="hc-info-panel",
         sidebar_title=None, sidebar_icon=None, module_url=f"{STATIC_URL}/hc-info-panel.js?v={version}",
         require_admin=True, config={"version": version})  # shown in the panel's header
+    # 0.114.0: the same HC panel for a service partner or an installer who is not an administrator – off the sidebar
+    # (Home Assistant would show it to every user); what they see and may do is their HC role's (roles_ha.py)
+    from .roles_ha import SERVICE_URL
+    await panel_custom.async_register_panel(
+        hass, frontend_url_path=SERVICE_URL, webcomponent_name="hc-panel",
+        sidebar_title=None, sidebar_icon=None, module_url=f"{STATIC_URL}/hc-panel.js?v={version}",
+        require_admin=False, config={"version": version, "service": True})
 
 
 @callback
@@ -141,7 +150,8 @@ def async_remove_panels(hass: HomeAssistant) -> None:
     if not hass.data.pop(_PANELS, None):
         return
     from homeassistant.components import frontend
-    for url in (HC_URL, PANEL_URL, INFO_URL):
+    from .roles_ha import SERVICE_URL
+    for url in (HC_URL, PANEL_URL, INFO_URL, SERVICE_URL):
         try:
             frontend.async_remove_panel(hass, url)
         except Exception:  # already gone
@@ -228,7 +238,7 @@ def _rooms_of(hass, conf: dict) -> dict:
     return {"rooms": [s.as_dict() for s in specs], "leading_room": leading}
 
 
-@websocket_api.require_admin
+@require(R.SETTINGS)  # 0.114.0: by HC role (an administrator with no role is the owner)
 @websocket_api.websocket_command({vol.Required("type"): "hc_thermostat/wizard/rooms",
                                   vol.Optional("indoor"): vol.Any(vol.Match(wc.ENTITY_ID), None)})
 @callback
@@ -290,7 +300,7 @@ def wizard_rooms(hass, control: str, rooms, leading, indoor: str | None, entry_i
     return rooms_options(clean, leading, indoor)
 
 
-@websocket_api.require_admin
+@require(R.SETTINGS)  # 0.114.0: by HC role (an administrator with no role is the owner)
 @websocket_api.websocket_command({vol.Required("type"): "hc_thermostat/wizard/trv",
                                   vol.Required("heads"): vol.All([vol.Match(wc.ENTITY_ID)], vol.Length(max=wc.MAX_LIST))})
 @callback
@@ -323,7 +333,7 @@ def trv_options(control: str, trv: dict | None) -> dict | None:
             CONF_ROOM_TRV_DEMAND: bool(trv.get(CONF_ROOM_TRV_DEMAND, False)) and bool(heads)}
 
 
-@websocket_api.require_admin
+@require(R.SETTINGS)  # 0.114.0: by HC role (an administrator with no role is the owner)
 @websocket_api.websocket_command({vol.Required("type"): "hc_thermostat/wizard/start"})
 @callback
 def ws_start(hass: HomeAssistant, connection, msg) -> None:
@@ -385,7 +395,7 @@ def _num(v):
         return None
 
 
-@websocket_api.require_admin
+@require(R.SETTINGS)  # 0.114.0: by HC role (an administrator with no role is the owner)
 @websocket_api.websocket_command({
     vol.Required("type"): "hc_thermostat/wizard/derive",
     vol.Required("heat_source"): vol.All(str, vol.Length(max=64)), vol.Required("system"): vol.All(str, vol.Length(max=64)),
@@ -536,7 +546,7 @@ async def ws_derive(hass: HomeAssistant, connection, msg) -> None:
                                        "matrix": {"status": c.status.value, "text": c.text_hu if lang == "hu" else c.text_en}})
 
 
-@websocket_api.require_admin
+@require(R.SETTINGS)  # 0.114.0: by HC role (an administrator with no role is the owner)
 @websocket_api.websocket_command({
     vol.Required("type"): "hc_thermostat/wizard/apply",
     vol.Optional("entry_id"): vol.Any(str, None),

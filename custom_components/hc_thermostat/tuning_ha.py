@@ -13,6 +13,8 @@ from homeassistant.util import dt as dt_util
 import voluptuous as vol
 from homeassistant.components import websocket_api
 
+from .core import roles as R
+from .roles_ha import require
 from .core.drives import drive  # M2b
 from .recorder_read import history as _history, series as _series  # M6a: not from the AI report
 from .const import DOMAIN
@@ -140,7 +142,7 @@ async def async_advice(hass, entry, lang: str) -> dict:
 
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/advice", vol.Required("entry_id"): str,
                                   vol.Optional("language"): str})
-@websocket_api.require_admin
+@require(R.VIEW)  # 0.114.0: by HC role (an administrator with no role is the owner)
 @websocket_api.async_response
 async def ws_advice(hass, connection, msg) -> None:
     """advice from the last days' numbers, for the HC info panel."""

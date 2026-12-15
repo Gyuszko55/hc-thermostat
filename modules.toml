@@ -10,6 +10,8 @@ name_hu = "Közös alap"
 allow = []
 files = [
   "custom_components/hc_thermostat/core/summary_roles.py",
+  "custom_components/hc_thermostat/core/roles.py",  # 0.114.0: owner / installer / service / resident (shared with hcd)
+  "custom_components/hc_thermostat/core/export.py",  # 0.114.0: the .xlsx / CSV writer (shared with hcd)
   "custom_components/hc_thermostat/core/summary.py",
   "custom_components/hc_thermostat/core/matrix.py",  # 0.108.0 (M6a): the shared table of sources, systems, controls
   "custom_components/hc_thermostat/core/__init__.py",
@@ -97,6 +99,8 @@ files = [
   "custom_components/hc_thermostat/button.py",
   "custom_components/hc_thermostat/climate.py",
   "custom_components/hc_thermostat/info.py",
+  "custom_components/hc_thermostat/export_ha.py",  # 0.114.0: the one-click export
+  "custom_components/hc_thermostat/www/hc-access.js",  # 0.114.0: the Export and Access tabs
   "custom_components/hc_thermostat/measure_entities.py",
   "custom_components/hc_thermostat/number.py",
   "custom_components/hc_thermostat/sensor.py",
@@ -189,6 +193,7 @@ files = [
   "custom_components/hc_thermostat/rooms_ha.py",
   "custom_components/hc_thermostat/plain.py",
   "custom_components/hc_thermostat/recorder_read.py",  # 0.108.0 (M6a)
+  "custom_components/hc_thermostat/roles_ha.py",  # 0.114.0: the role table and the command gate
   "custom_components/hc_thermostat/core/adapters.py",
   "custom_components/hc_thermostat/core/lite.py",
   "custom_components/hc_thermostat/buffer_coordinator.py",
@@ -211,6 +216,9 @@ files = [
   "hcd/hcd/engine.py",
   "hcd/hcd/feeds.py",
   "hcd/hcd/web.py",
+  "hcd/hcd/auth.py",  # hcd 0.2.0: logins, roles
+  "hcd/hcd/export.py",  # hcd 0.2.0: the one-click export
+  "hcd/hcd/modbus.py",  # hcd 0.2.0: Modbus TCP / RTU sources, outputs, probe
   "guard/shelly/hc_lite.js",
   "guard/shelly/hc_lite.min.js",
   "guard/shelly/hc_lite_ui.js",

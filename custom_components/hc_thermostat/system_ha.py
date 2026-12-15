@@ -23,6 +23,8 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import entity_registry as er
 
+from .core import roles as R
+from .roles_ha import require
 from .providers import offer
 from .const import CONF_CIRCUIT_BUFFER, CONF_HP_BUFFER, CONF_ZONES, DOMAIN, SYSTEM_MODEL_KEY
 from .core.house import Facts, houses
@@ -127,7 +129,7 @@ def summary(model: SystemModel, entry_id: str) -> dict | None:
             "notes": [n.code for n in h.notes], "plan": h.plan is not None}
 
 
-@websocket_api.require_admin
+@require(R.VIEW)  # 0.114.0: by HC role (an administrator with no role is the owner)
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/system/get"})
 @websocket_api.async_response
 async def ws_system_get(hass: HomeAssistant, connection, msg) -> None:
@@ -269,7 +271,7 @@ def _busy(hass, entry_id: str) -> bool:
     return reason in BUSY or bool(getattr(d, "output", False))
 
 
-@websocket_api.require_admin
+@require(R.SETTINGS)  # 0.114.0: by HC role (an administrator with no role is the owner)
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/system/preview", vol.Required("edits"): _EDITS})
 @websocket_api.async_response
 async def ws_system_preview(hass: HomeAssistant, connection, msg) -> None:
@@ -277,7 +279,7 @@ async def ws_system_preview(hass: HomeAssistant, connection, msg) -> None:
     connection.send_result(msg["id"], out)
 
 
-@websocket_api.require_admin
+@require(R.SETTINGS)  # 0.114.0: by HC role (an administrator with no role is the owner)
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/system/apply", vol.Required("edits"): _EDITS,
                                   vol.Required("token"): str})
 @websocket_api.async_response
@@ -340,7 +342,7 @@ def _thermometer(hass, area: str | None) -> str | None:
     return None
 
 
-@websocket_api.require_admin
+@require(R.SETTINGS)  # 0.114.0: by HC role (an administrator with no role is the owner)
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/system/draft", vol.Required("house"): str,
                                   vol.Required("kind"): vol.In(sd.KINDS), vol.Optional("area"): vol.Any(str, None)})
 @websocket_api.async_response

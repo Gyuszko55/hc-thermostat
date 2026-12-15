@@ -27,6 +27,8 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er
 from homeassistant.helpers.storage import Store
 
+from .core import roles as R
+from .roles_ha import require
 from .const import DOMAIN
 from .core import home_plan as hp
 from .core.energy_rating import DESIGN_OUTDOOR
@@ -386,7 +388,7 @@ def _members_climates(entry) -> set[str]:
     return out
 
 
-@websocket_api.require_admin
+@require(R.SETTINGS)  # 0.114.0: by HC role (an administrator with no role is the owner)
 @websocket_api.websocket_command({vol.Required("type"): "hc_thermostat/home/scan",
                                   vol.Optional("home_id"): vol.Any(vol.Match(_ID), None),
                                   vol.Optional("host"): vol.Any(vol.Match(_ID), None)})
@@ -401,7 +403,7 @@ async def ws_home_scan(hass: HomeAssistant, connection, msg) -> None:
         connection.send_error(msg["id"], "scan_failed", str(err))
 
 
-@websocket_api.require_admin
+@require(R.SETTINGS)  # 0.114.0: by HC role (an administrator with no role is the owner)
 @websocket_api.websocket_command({vol.Required("type"): "hc_thermostat/home/save",
                                   vol.Optional("home_id"): vol.Any(vol.Match(_ID), None),
                                   vol.Required("plan"): dict})
@@ -454,7 +456,7 @@ async def ws_home_save(hass: HomeAssistant, connection, msg) -> None:
     connection.send_result(msg["id"], {"id": new_id, "floor_area_m2": hp.floor_area(plan)})
 
 
-@websocket_api.require_admin
+@require(R.SETTINGS)  # 0.114.0: by HC role (an administrator with no role is the owner)
 @websocket_api.websocket_command({vol.Required("type"): "hc_thermostat/home/delete", vol.Required("home_id"): vol.Match(_ID)})
 @websocket_api.async_response
 async def ws_home_delete(hass: HomeAssistant, connection, msg) -> None:
@@ -465,7 +467,7 @@ async def ws_home_delete(hass: HomeAssistant, connection, msg) -> None:
     connection.send_result(msg["id"], {"deleted": found})
 
 
-@websocket_api.require_admin
+@require(R.VIEW)  # 0.114.0: by HC role (an administrator with no role is the owner)
 @websocket_api.websocket_command({vol.Required("type"): "hc_thermostat/home/list"})
 @websocket_api.async_response
 async def ws_home_list(hass: HomeAssistant, connection, msg) -> None:
@@ -536,7 +538,7 @@ def _read_image(hass, name: str) -> str | None:
     return f"data:image/{kind};base64," + base64.b64encode(data).decode()
 
 
-@websocket_api.require_admin
+@require(R.VIEW)  # 0.114.0: by HC role (an administrator with no role is the owner)
 @websocket_api.websocket_command({vol.Required("type"): "hc_thermostat/home/image", vol.Optional("home_id"): vol.Any(vol.Match(_ID), None),
                                   vol.Optional("host"): vol.Any(vol.Match(_ID), None)})
 @websocket_api.async_response
@@ -602,7 +604,7 @@ def replay_ids(hass, plan: dict, members) -> tuple[dict[str, list[str]], str | N
     return by_area, outdoor
 
 
-@websocket_api.require_admin
+@require(R.VIEW)  # 0.114.0: by HC role (an administrator with no role is the owner)
 @websocket_api.websocket_command({vol.Required("type"): "hc_thermostat/home/history", vol.Required("host"): vol.Match(_ID),
                                   vol.Optional("hours", default=24): vol.All(int, vol.Range(min=1, max=48))})
 @websocket_api.async_response
@@ -740,7 +742,7 @@ async def _ai_bytes(hass, resp: dict) -> bytes | None:
 _RECTS = vol.All(list, vol.Length(min=1, max=hp.MAX_RECTS))
 
 
-@websocket_api.require_admin
+@require(R.SETTINGS)  # 0.114.0: by HC role (an administrator with no role is the owner)
 @websocket_api.websocket_command({
     vol.Required("type"): "hc_thermostat/home/ai_image",
     vol.Optional("home_id"): vol.Any(vol.Match(_ID), None),

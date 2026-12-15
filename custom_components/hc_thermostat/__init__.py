@@ -31,6 +31,10 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     """The setup wizard panel ("HC setup" in the sidebar), available at any time."""
     note_ha_start(hass)  # the restart protection counts from here
     _setup_shared(hass)  # M6a: before the wizard, which asks for the go-live checklist
+    from .roles_ha import async_setup_roles  # 0.114.0: roles, before any command or panel is used
+    await async_setup_roles(hass)
+    from .export_ha import async_setup_export  # 0.114.0: the one-click export
+    async_setup_export(hass)
     await async_setup_wizard(hass)
     from .diag_ha import async_setup_diag  # M5: the Diagnostics tab's data
     async_setup_diag(hass)

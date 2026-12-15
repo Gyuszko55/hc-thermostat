@@ -352,7 +352,7 @@ a csőkígyó hője felér. A kettő egymás mellett látszik; egy beállítás 
 
 ### A HC panel (0.106.0)
 
-Egy oldalmenü-bejegyzés, **HC** (adminoknak), öt füllel – a cím megőrzi a fület (`/hc#rooms`, …):
+Egy oldalmenü-bejegyzés, **HC** (adminoknak), hét füllel – a cím megőrzi a fület (`/hc#rooms`, …):
 
 - **Otthon** – a ház, a példányai, a rajz és az áttekintés (a lenti HC info panel);
 - **Helyiségek** – minden ház minden helyisége: most, cél, melyik példány fűti – élőben;
@@ -365,6 +365,20 @@ Egy oldalmenü-bejegyzés, **HC** (adminoknak), öt füllel – a cím megőrzi 
 
 A régi `/hc-info` és `/hc-wizard` cím továbbra is megnyitja a régi oldalt (könyvjelző, a tárcsakártya hivatkozása),
 az oldalmenüben már nem látszanak.
+
+**Hozzáférés és export (0.114.0).** Két új fül:
+
+- **Export** – egy kattintással: egy példány vagy az egész ház (minden hőforrás) egy időszakra (utolsó 7/30 nap,
+  ez vagy az előző hónap, 12 hónap, tetszőleges dátumok) **Excel-munkafüzetként** (.xlsx) vagy **CSV-fájlokként**
+  ZIP-ben. Lapok: Összefoglaló, Részletes (minden szám és be/ki 1–15 perces rácson a recorder állapotaiból, 31 napig),
+  Óránként (hosszú távú statisztika, egy évre vissza), Napi (átlag/min/max, mérők napi változása), Események (a döntés,
+  a mód és a hőforrás állapotának minden váltása).
+- **Hozzáférés** – szerepkörök: **Tulajdonos** (minden, a hozzáférést is ő osztja), **Szerelő** (minden beállítás és
+  kézi eszköz-próba), **Szerviz** (mindent lát, exportál, de semmit nem változtat), **Lakó** (csak a célhőmérsékletek,
+  panel nélkül). A szerepkörnek lehet lejárata (pl. a szerviznek egy hétre). Szerepkör nélkül a HA-adminisztrátor a
+  tulajdonos – egy meglévő telepítésen semmi nem változik; nem adminisztrátor felhasználó csak szerepkörrel éri el a
+  panelt, a **`/hc-service`** címen (az oldalmenüben nem látszik: a tulajdonos küldi el a linket). A HA saját
+  beállítási ablakai (integráció-opciók) továbbra is adminisztrátort kérnek.
 
 ### Otthon-terv és házrajz (0.95.0–0.102.0)
 

@@ -372,7 +372,9 @@ def test_big_attributes_are_not_recorded():
 
 def test_info_commands_are_admin_only():
     src = (PKG / "info.py").read_text()
-    assert src.count("@websocket_api.require_admin") == 5  # 0.64.0: + hp_history; 0.71.0: + ai_report_run; 0.72.0: + week_set
+    # 0.114.0: by HC role in place of Home Assistant's admin flag (an administrator with no role is the owner)
+    assert src.count("@websocket_api.require_admin") == 0
+    assert src.count("@require(R.VIEW)") == 3 and src.count("@require(R.SETTINGS)") == 2
 
 
 # --- 17. boiler health without known power levels ---------------------------------------------------------------
@@ -434,9 +436,9 @@ def test_panels_go_with_the_last_instance_and_come_back():
     try:
         hass = SimpleNamespace(data={"hc_thermostat_panels": True})
         wizard.async_remove_panels(hass)
-        assert removed == ["hc", "hc-wizard", "hc-info"] and "hc_thermostat_panels" not in hass.data
+        assert removed == ["hc", "hc-wizard", "hc-info", "hc-service"] and "hc_thermostat_panels" not in hass.data
         wizard.async_remove_panels(hass)  # twice: nothing more
-        assert removed == ["hc", "hc-wizard", "hc-info"]
+        assert removed == ["hc", "hc-wizard", "hc-info", "hc-service"]
     finally:
         frontend.async_remove_panel = orig
     init = (PKG / "__init__.py").read_text()

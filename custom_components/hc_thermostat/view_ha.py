@@ -19,6 +19,8 @@ from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 
+from .core import roles as R
+from .roles_ha import require
 from .const import DOMAIN
 from .core.messages import explain
 from .core.model import Decision
@@ -79,7 +81,7 @@ def instance_view(hass, entry, links: dict) -> dict[str, Any]:
             "thermostat": _thermostat(hass, _own_climate(hass, entry)), "rooms": rooms}
 
 
-@websocket_api.require_admin
+@require(R.VIEW)  # 0.114.0: by HC role (an administrator with no role is the owner)
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/view"})
 @callback
 def ws_view(hass: HomeAssistant, connection, msg) -> None:
@@ -87,7 +89,7 @@ def ws_view(hass: HomeAssistant, connection, msg) -> None:
     connection.send_result(msg["id"], jsonable({"instances": [instance_view(hass, e, links) for e in _loaded(hass)]}))
 
 
-@websocket_api.require_admin
+@require(R.VIEW)  # 0.114.0: by HC role (an administrator with no role is the owner)
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/view/subscribe"})
 @callback
 def ws_view_subscribe(hass: HomeAssistant, connection, msg) -> None:

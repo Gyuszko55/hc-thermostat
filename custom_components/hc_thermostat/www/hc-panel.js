@@ -4,6 +4,10 @@
 //   System      – the system model, read only
 //   Setup       – new instances, the home, the buffer system (the HC setup page, as it was)
 //   Diagnostics – per instance: why it heats or not, and the go-live checklist
+//   Export      – 0.114.0: one click, Excel or CSV (hc-access.js)
+//   Access      – 0.114.0: who may see, export and change HC; the tabs shown are the ones the user's HC role allows
+//                 (the server checks every command anyway). /hc-service opens this same panel for users who are not
+//                 administrators (a service partner, an installer).
 // The tab is in the address (#rooms …), so a link or a bookmark opens it. The old addresses /hc-info and /hc-wizard
 // still open the old pages (hidden from the sidebar). Read the code of the tabs in their own files.
 
@@ -13,12 +17,15 @@ const C = await load("hc-common.js");
 const { esc, pick, COMMON_CSS } = C;
 
 const TXT = {
-  hu: { title: "HC", tabs: { home: "Otthon", rooms: "Helyiségek", system: "Rendszer", setup: "Beállítás", diag: "Diagnosztika" } },
-  en: { title: "HC", tabs: { home: "Home", rooms: "Rooms", system: "System", setup: "Setup", diag: "Diagnostics" } },
+  hu: { title: "HC", tabs: { home: "Otthon", rooms: "Helyiségek", system: "Rendszer", setup: "Beállítás", diag: "Diagnosztika", export: "Export", access: "Hozzáférés" },
+    denied: "Ehhez a HC-panelhez nincs hozzáférésed. A tulajdonos adhat szerepkört (HC → Hozzáférés)." },
+  en: { title: "HC", tabs: { home: "Home", rooms: "Rooms", system: "System", setup: "Setup", diag: "Diagnostics", export: "Export", access: "Access" },
+    denied: "You have no access to this HC panel. The owner can give you a role (HC → Access)." },
 };
-const TABS = ["home", "rooms", "system", "setup", "diag"];
-const TAB_ELEMENT = { home: "hc-info-panel", rooms: "hc-rooms-view", system: "hc-system-tab", setup: "hc-wizard-panel", diag: "hc-diag-view" };
-const TAB_FILE = { home: "hc-info-panel.js", rooms: "hc-views.js", system: "hc-views.js", setup: "hc-wizard-panel.js", diag: "hc-views.js" };
+const TABS = ["home", "rooms", "system", "setup", "diag", "export", "access"];
+const NEEDS = { setup: "settings", export: "export" };  // the rest: "view"
+const TAB_ELEMENT = { home: "hc-info-panel", rooms: "hc-rooms-view", system: "hc-system-tab", setup: "hc-wizard-panel", diag: "hc-diag-view", export: "hc-export-view", access: "hc-access-view" };
+const TAB_FILE = { home: "hc-info-panel.js", rooms: "hc-views.js", system: "hc-views.js", setup: "hc-wizard-panel.js", diag: "hc-views.js", export: "hc-access.js", access: "hc-access.js" };
 
 class HcPanel extends HTMLElement {
   constructor() { super(); this.attachShadow({ mode: "open" }); this._els = {}; }
@@ -46,10 +53,13 @@ class HcPanel extends HTMLElement {
     if (this._hass && !this._drawn) this._draw();
   }
   disconnectedCallback() { window.removeEventListener("hashchange", this._onHash); }
-  _tabFromHash() { const t = (location.hash || "").replace("#", ""); return TABS.includes(t) ? t : "home"; }
+  _tabs() { const can = this._can || []; return TABS.filter((t) => can.includes(NEEDS[t] || "view")); }
+  _tabFromHash() { const t = (location.hash || "").replace("#", ""); return this._tabs().includes(t) ? t : "home"; }
 
-  _draw() {
+  async _draw() {
     this._drawn = true;
+    try { this._can = (await this._hass.callWS({ type: "hc_thermostat/roles/me" })).can || []; }
+    catch (e) { this._can = this._hass?.user?.is_admin ? ["view", "export", "settings", "manage"] : []; }  // an older server
     this.shadowRoot.innerHTML = `<style>
       :host { display:block; height:100%; background: var(--primary-background-color); }
       .top { position: sticky; top: 0; z-index: 4; background: var(--app-header-background-color, var(--primary-color));
@@ -64,6 +74,10 @@ class HcPanel extends HTMLElement {
       ${COMMON_CSS}
     </style><div class="top"><div class="bar"><ha-menu-button></ha-menu-button><span></span></div><nav></nav></div><div class="body"></div>`;
     this._bar();
+    if (!this._can.includes("view")) {
+      this.shadowRoot.querySelector(".body").innerHTML = `<div class="hc-card" style="margin:16px">${esc(pick(TXT, this._hass).denied)}</div>`;
+      return;
+    }
     this._show(this._tabFromHash());
   }
   _bar() {
@@ -71,7 +85,7 @@ class HcPanel extends HTMLElement {
     const T = pick(TXT, this._hass);
     r.querySelector(".bar span").textContent = T.title;
     const mb = r.querySelector("ha-menu-button"); if (mb) { mb.hass = this._hass; mb.narrow = this._narrow; }
-    r.querySelector("nav").innerHTML = TABS.map((k) => `<button data-tab="${k}" class="${k === this._tab ? "on" : ""}">${esc(T.tabs[k])}</button>`).join("");
+    r.querySelector("nav").innerHTML = (this._can ? this._tabs() : []).map((k) => `<button data-tab="${k}" class="${k === this._tab ? "on" : ""}">${esc(T.tabs[k])}</button>`).join("");
     r.querySelectorAll("nav button").forEach((b) => b.addEventListener("click", () => {
       if (location.hash !== `#${b.dataset.tab}`) history.replaceState(null, "", `${location.pathname}${location.search}#${b.dataset.tab}`);
       this._show(b.dataset.tab);

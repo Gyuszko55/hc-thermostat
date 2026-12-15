@@ -1,7 +1,9 @@
-"""hcd service: `python -m hcd --config /share/hcd/hcd.yaml`.
+"""hcd service: `python -m hcd --config /share/hcd/hcd.yaml`; a password hash for `users:`:
+`python -m hcd hash-password`.
 
 Every `step_s` seconds: poll Home Assistant and the Shelly relays, take the Zigbee2MQTT messages that came in, decide,
-compare with the integration (shadow), save. A web page on `web_port`.
+compare with the integration (shadow), save; in `mode: live` the relay output follows the decision. Modbus sources
+are polled on their own (`poll_s`), the PLC watchdog ticks on its own (`every_s`). A web page on `web_port`.
 """
 
 from __future__ import annotations
@@ -24,10 +26,13 @@ from hc_core.inputs import SampleTable
 from hc_core.messages import explain
 
 from . import __version__
+from .auth import Auth, hash_password
 from .compare import Comparison, ha_side
 from .config import load
 from .engine import Engine
+from . import export as export_
 from .feeds import HaFeed, ShellyRpcFeed, Z2mFeed
+from .modbus import ModbusFeed, ModbusHub, Outputs, Probe
 from .web import make_app
 
 _LOGGER = logging.getLogger("hcd")
@@ -75,6 +80,14 @@ async def serve(config_path: str, web_host: str | None = None, web_allow: str | 
         shelly = ShellyRpcFeed(cfg, table, session)
         z2m = Z2mFeed(cfg, table) if "z2m" in cfg.kinds() else None
         tasks = [asyncio.create_task(z2m.run())] if z2m else []
+        hub = ModbusHub(cfg.modbus) if cfg.modbus else None
+        mb_feed = ModbusFeed(cfg, table, hub) if hub else None
+        outputs = Outputs(cfg, hub)
+        probe = Probe(hub, cfg.modbus_probe_write) if hub else None
+        if mb_feed:
+            tasks.append(asyncio.create_task(mb_feed.run()))
+        if outputs.watchdog:
+            tasks.append(asyncio.create_task(outputs.run_watchdog()))
         learned = {"at": None, "ok": None, "error": None, "regulator": None}
         settings = {"at": None, "ok": None, "error": None, "changed": [], "changed_at": None}
 
@@ -109,9 +122,10 @@ async def serve(config_path: str, web_host: str | None = None, web_allow: str | 
             d = engine.last
             local_day = datetime.now(tz).date().isoformat()
             out = {
-                "name": cfg.name, "version": __version__, "core": hc_core.__version__, "mode": "shadow",
+                "name": cfg.name, "version": __version__, "core": hc_core.__version__, "mode": cfg.mode,
                 "started": started.isoformat(), "unsupported": engine.unsupported, "missing_sources": missing,
-                "feeds": {"Home Assistant": bool(ha and ha.ok), **({"Zigbee2MQTT": z2m.connected} if z2m else {})},
+                "feeds": {"Home Assistant": bool(ha and ha.ok), **({"Zigbee2MQTT": z2m.connected} if z2m else {}),
+                          **({f"Modbus {n}": st["connected"] for n, st in hub.status().items()} if hub else {})},
                 "learned_from": ({"entry": cfg.learned_from, "every_s": cfg.learned_every_s, **learned}
                                  if cfg.learned_from else None),
                 "settings_from": ({"entry": cfg.learned_from, "keep": list(cfg.settings_keep), **settings}
@@ -121,6 +135,11 @@ async def serve(config_path: str, web_host: str | None = None, web_allow: str | 
                     "indoor": d.indoor, "outdoor": d.outdoor, "text_hu": explain(d, "hu"), "text_en": explain(d, "en"),
                     "at": d.now.isoformat()},
             }
+            if hub or cfg.outputs:
+                out["modbus"] = {"connections": hub.status() if hub else {},
+                                 "values": mb_feed.values() if mb_feed else [], "outputs": outputs.status(),
+                                 "probe_write": cfg.modbus_probe_write,
+                                 "probe_writes": list(reversed(probe.writes)) if probe else []}
             if comparison:
                 out["today"] = comparison.day_summary(local_day, cfg.step_s)
                 out["recent"] = comparison.recent(60)
@@ -134,11 +153,22 @@ async def serve(config_path: str, web_host: str | None = None, web_allow: str | 
                 return []
             return comparison.disagreements(day or datetime.now(tz).date().isoformat(), 2000)
 
-        runner = web.AppRunner(make_app(status, disagreements, cfg.web_allow))
+        def export(start: str | None, end: str | None, fmt: str, me) -> tuple[bytes, str, str]:
+            first, last = export_.period(start, end, datetime.now(tz).date())
+            return export_.build(fmt, first, last, f"hcd_{cfg.name}", tz, name=cfg.name, version=__version__,
+                                 core=hc_core.__version__, mode=cfg.mode, user=f"{me.name} ({me.role_name()})",
+                                 comparison=comparison, step_s=cfg.step_s,
+                                 modbus_values=mb_feed.values() if mb_feed else None,
+                                 modbus_status=hub.status() if hub else None)
+
+        auth = Auth(cfg.users)
+        runner = web.AppRunner(make_app(status, disagreements, cfg.web_allow, auth=auth, export=export, probe=probe))
         await runner.setup()
         await web.TCPSite(runner, cfg.web_host, cfg.web_port).start()  # 127.0.0.1 unless told otherwise
-        _LOGGER.info("hcd %s (hc-core %s) – %s, shadow, page on %s:%d%s", __version__, hc_core.__version__,
-                      cfg.name, cfg.web_host, cfg.web_port, f" (only {', '.join(cfg.web_allow)})" if cfg.web_allow else "")
+        _LOGGER.info("hcd %s (hc-core %s) – %s, %s, page on %s:%d%s%s", __version__, hc_core.__version__,
+                     cfg.name, cfg.mode, cfg.web_host, cfg.web_port,
+                     f" (only {', '.join(cfg.web_allow)})" if cfg.web_allow else "",
+                     f", {len(cfg.users)} user(s) log in" if cfg.users else "")
 
         stop = asyncio.Event()
         loop = asyncio.get_running_loop()
@@ -166,6 +196,7 @@ async def serve(config_path: str, web_host: str | None = None, web_allow: str | 
             else:
                 if comparison and ha_now:
                     comparison.record(now.astimezone(timezone.utc), now.date().isoformat(), decision, ha_now)
+                await outputs.follow(bool(decision.output))  # live: the relay; shadow: listed only
             try:
                 await asyncio.wait_for(stop.wait(), timeout=cfg.step_s)
             except asyncio.TimeoutError:
@@ -173,10 +204,36 @@ async def serve(config_path: str, web_host: str | None = None, web_allow: str | 
         engine.save()
         for t in tasks:
             t.cancel()
+        if hub:
+            hub.close()
         await runner.cleanup()
 
 
+def hash_password_cli(stdin=None, out=None) -> int:
+    """`python -m hcd hash-password`: the password from the terminal (asked twice) or one line of stdin; prints only
+    the hash."""
+    import getpass
+    import sys
+    stdin = stdin or sys.stdin
+    out = out or sys.stdout
+    if stdin.isatty():
+        pw = getpass.getpass("Password: ")
+        if pw != getpass.getpass("Again: "):
+            print("the two differ", file=sys.stderr)
+            return 1
+    else:
+        pw = stdin.readline().rstrip("\r\n")
+    if len(pw) < 8:
+        print("at least 8 characters", file=sys.stderr)
+        return 1
+    print(hash_password(pw), file=out)
+    return 0
+
+
 def main() -> None:
+    import sys
+    if sys.argv[1:2] == ["hash-password"]:
+        raise SystemExit(hash_password_cli())
     ap = argparse.ArgumentParser(prog="hcd")
     ap.add_argument("--config", required=True)
     ap.add_argument("--log-level", default="INFO")

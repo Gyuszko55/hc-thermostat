@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.114.0 – 2026-12-15
+
+Roles and the one-click export – for a house an installer commissions and a service partner looks after.
+
+- **Roles** (`core/roles.py`, `roles_ha.py`): owner (everything, also who has access), installer (every setting and
+  manual device tests), service (sees everything and exports, changes nothing), resident (only the targets, no panel).
+  An assignment may end on a date (a service partner's access for a week). With no assignment a Home Assistant
+  administrator is the owner – nothing changes for an existing install; a user who is not an administrator reaches
+  the panel only with a role. Every HC websocket command asks the role now (in place of Home Assistant's admin flag);
+  the server refuses a role that would leave the house without an owner, and keeps a log of who changed what.
+  The new **Access** tab lists the users; the owner sets role, end date and a note. Users who are not administrators
+  open the same panel at **`/hc-service`** (off the sidebar – Home Assistant shows panels by the admin flag only),
+  and see only the tabs their role allows. Home Assistant's own settings dialogs (integration options) still need an
+  administrator.
+- **One-click export** (`core/export.py`, `export_ha.py`, new **Export** tab): an instance – or the whole house, every
+  heat source – for a period (last 7/30 days, this or last month, 12 months, or any dates) as an **Excel workbook**
+  (.xlsx) or **CSV files** in a ZIP (UTF-8 with BOM, `;`). Sheets: Summary, Detailed (every listed number and on/off
+  on a 1–15-minute grid from the recorder's states, up to 31 days), Hourly (long-term statistics, a year back), Daily
+  (mean / min / max, a meter's change of the day), Events (every change of the decision, the preset, the heat
+  source's state). No extra package: the workbook is written by HC. `GET /api/hc_thermostat/export` for scripts.
+- hcd 0.2.0 (the standalone service, see `hcd/addon/README.md`): direct Modbus (TCP and RTU), login with the same
+  roles, and the same export from its own data.
+
 ## 0.113.4 – 2026-12-13
 
 Energy view: a thin red vertical line marks the outdoor temperature now (the instance's outdoor thermometer) on every

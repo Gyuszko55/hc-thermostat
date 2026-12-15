@@ -1,6 +1,7 @@
-# hcd as a local Home Assistant add-on (F2: shadow mode – it decides and compares, it switches nothing)
+# hcd as a local Home Assistant add-on (F2: shadow mode – it decides and compares, it switches nothing;
+# 0.2.0: Modbus TCP / RTU sources and outputs, `mode: live` switches through Modbus, logins with roles, export)
 name: HC daemon (hcd)
-version: "0.1.8"
+version: "0.2.0"
 slug: hcd
 description: HC Thermostat without Home Assistant's core – shadow comparison with the HC integration
 url: https://github.com/Gyuszko55/hc-thermostat
@@ -10,6 +11,7 @@ arch:
 init: false
 startup: application
 boot: auto
+uart: true  # 0.2.0: Modbus RTU through a USB–RS485 adapter (/dev/ttyUSB0, /dev/serial/by-id/…)
 homeassistant_api: true  # reads states over REST (the Supervisor offers no read-only scope)
 services:
   - mqtt:need

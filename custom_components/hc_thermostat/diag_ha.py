@@ -24,6 +24,8 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.util import dt as dt_util
 
+from .core import roles as R
+from .roles_ha import require
 from .const import DOMAIN
 from .core.messages import explain
 from .core.model import Decision
@@ -186,7 +188,7 @@ async def async_diag(hass, entry) -> dict:
     return out
 
 
-@websocket_api.require_admin
+@require(R.VIEW)  # 0.114.0: by HC role (an administrator with no role is the owner)
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/diag", vol.Required("entry_id"): str})
 @websocket_api.async_response
 async def ws_diag(hass: HomeAssistant, connection, msg) -> None:

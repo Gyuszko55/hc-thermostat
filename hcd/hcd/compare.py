@@ -97,3 +97,14 @@ class Comparison:
                               " order by ts desc limit ?", (day, limit))
         cols = [c[0] for c in cur.description]
         return [dict(zip(cols, r)) for r in cur.fetchall()]
+
+    # --- 0.2.0: the export ----------------------------------------------------------------------------------------
+    def steps_between(self, first_day: str, last_day: str) -> list[dict[str, Any]]:
+        """every step of the local days first_day..last_day (inclusive), oldest first"""
+        cur = self.db.execute("select * from steps where day between ? and ? order by ts", (first_day, last_day))
+        cols = [c[0] for c in cur.description]
+        return [dict(zip(cols, r)) for r in cur.fetchall()]
+
+    def days_between(self, first_day: str, last_day: str) -> list[str]:
+        return [r[0] for r in self.db.execute("select distinct day from steps where day between ? and ? order by day",
+                                              (first_day, last_day))]

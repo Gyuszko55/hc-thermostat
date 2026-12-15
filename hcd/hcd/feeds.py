@@ -170,3 +170,7 @@ class ShellyRpcFeed:
             except Exception as exc:
                 _LOGGER.debug("Shelly %s: %s", s.host, exc)
                 self.table.put(s.entity_id, "unavailable", now)
+
+
+# --- Modbus (0.2.0) ---------------------------------------------------------------------------------------------------
+from .modbus import ModbusFeed  # noqa: E402,F401 – TCP / RTU sources (pymodbus), in their own module

@@ -17,6 +17,8 @@ from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
+from .core import roles as R
+from .roles_ha import require
 from .core.emitter_profiles import floor_limit_of  # M2c
 from .core.drives import drive  # M2b
 from .const import (CONF_ACTUATOR, CONF_BOILER, CONF_BUFFER_BOTTOM, CONF_BUFFER_LOWER, CONF_BUFFER_TOP,
@@ -292,7 +294,7 @@ async def async_check(hass: HomeAssistant, entry, lang: str | None = None, conf:
 
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/readiness", vol.Required("entry_id"): str,
                                   vol.Optional("language"): str})
-@websocket_api.require_admin
+@require(R.VIEW)  # 0.114.0: by HC role (an administrator with no role is the owner)
 @websocket_api.async_response
 async def ws_readiness(hass: HomeAssistant, connection, msg) -> None:
     entry = hass.config_entries.async_get_entry(msg["entry_id"])

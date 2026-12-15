@@ -18,6 +18,8 @@ from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.util import dt as dt_util
 
+from .core import roles as R
+from .roles_ha import require
 from .providers import ask  # M4a
 from .core.emitter_profiles import floor_limit_from, floor_limit_of, temper_offset_of  # M2c
 from .core.drives import drive  # M2b
@@ -521,7 +523,7 @@ def _house_brief(links: dict, entry_id: str) -> dict:
     return {"house": None, "house_members": list(link.members)}
 
 
-@websocket_api.require_admin  # the HC info panel is admins only, so is its data
+@require(R.VIEW)  # 0.114.0: by HC role (an administrator with no role is the owner)
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/info_list"})
 @callback
 def ws_info_list(hass: HomeAssistant, connection, msg) -> None:
@@ -549,7 +551,7 @@ def _rooms_brief(hass, entry) -> list[dict]:
         return []
 
 
-@websocket_api.require_admin  # the HC info panel is admins only, so is its data
+@require(R.VIEW)  # 0.114.0: by HC role (an administrator with no role is the owner)
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/info", vol.Optional("entry_id"): str,
                                   vol.Optional("entity_id"): str, vol.Optional("room"): str})
 @callback
@@ -587,7 +589,7 @@ def ws_info(hass: HomeAssistant, connection, msg) -> None:
     connection.send_result(msg["id"], result)
 
 
-@websocket_api.require_admin
+@require(R.SETTINGS)  # 0.114.0: by HC role (an administrator with no role is the owner)
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/ai_report_run", vol.Required("entry_id"): str})
 @websocket_api.async_response
 async def ws_ai_report_run(hass: HomeAssistant, connection, msg) -> None:
@@ -655,7 +657,7 @@ def week_options(options: dict, conf: dict, room: str | None, program, targets: 
     return out
 
 
-@websocket_api.require_admin
+@require(R.SETTINGS)  # 0.114.0: by HC role (an administrator with no role is the owner)
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/week_set", vol.Required("entry_id"): str,
                                   vol.Optional("room"): vol.Any(str, None), vol.Optional("program"): vol.Any(dict, None),
                                   vol.Optional("targets"): vol.Any(dict, None)})
@@ -718,7 +720,7 @@ def hp_series(states: dict, ids: dict) -> dict:
             "cop": pts(ids.get("cop"), state_v) if ids.get("cop") else []}
 
 
-@websocket_api.require_admin
+@require(R.VIEW)  # 0.114.0: by HC role (an administrator with no role is the owner)
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/hp_history", vol.Required("entry_id"): str,
                                   vol.Optional("hours", default=24): vol.All(vol.Coerce(float), vol.Range(min=1, max=HP_HISTORY_MAX_H))})
 @websocket_api.async_response

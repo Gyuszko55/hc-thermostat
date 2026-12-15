@@ -301,7 +301,7 @@ are shown side by side; a setting picks the one that drives (classic by default)
 
 ### The HC panel (0.106.0)
 
-One sidebar entry, **HC** (administrators), with five tabs – the address keeps the tab (`/hc#rooms`, …):
+One sidebar entry, **HC** (administrators), with seven tabs – the address keeps the tab (`/hc#rooms`, …):
 
 - **Home** – the house, its instances, the drawing and the overview (the HC info panel below);
 - **Rooms** – every room of every house: now, target, which instance heats it – live;
@@ -313,6 +313,20 @@ One sidebar entry, **HC** (administrators), with five tabs – the address keeps
 
 The older addresses `/hc-info` and `/hc-wizard` still open their pages (bookmarks, the dial card's link), off the
 sidebar.
+
+**Access and export (0.114.0).** Two new tabs:
+
+- **Export** – one click: an instance or the whole house (every heat source) for a period (last 7/30 days, this or
+  last month, 12 months, any dates) as an **Excel workbook** (.xlsx) or **CSV files** in a ZIP. Sheets: Summary,
+  Detailed (every number and on/off on a 1–15-minute grid from the recorder's states, up to 31 days), Hourly
+  (long-term statistics, a year back), Daily (mean/min/max, a meter's change of the day), Events (every change of the
+  decision, the preset and the heat source's state).
+- **Access** – roles: **Owner** (everything, also who has access), **Installer** (every setting and manual device
+  tests), **Service** (sees everything, exports, changes nothing), **Resident** (only the targets, no panel). A role
+  may end on a date (a service partner for a week). With no role a Home Assistant administrator is the owner – an
+  existing install does not change; a user who is not an administrator reaches the panel only with a role, at
+  **`/hc-service`** (off the sidebar: the owner sends the link). Home Assistant's own settings dialogs (integration
+  options) still need an administrator.
 
 ### Home plan and house drawing (0.95.0–0.102.0)
 
