@@ -31,7 +31,7 @@ from .core.guard import GuardLink
 from .guard_client import GuardSender, settings_from
 from .core.boiler_health import QUIET_STATES, BoilerHealth, health_kind, power_levels_known
 from .core.sensor_drift import DriftWatch
-from .const import CONF_HEAT_SOURCE, CONF_HP_POWER, CONF_INDOOR_CHECK
+from .const import CONF_HEAT_SOURCE, CONF_HP_POWER, CONF_INDOOR_CHECK, CONF_PRICE_CURVE, CONF_SURPLUS
 from .core import measures as ms
 from .core.heat_energy import HeatEnergy
 from .core import energy_rating as er_
@@ -41,6 +41,7 @@ from .core.defaults import ROOM_SOURCES  # M3: defaults out of the matrix
 from .core.drives import AC, drive  # M2b: what the control can do
 from .core.settings_schema import build_config  # M3
 from .core.target_source import ModeWatch, TargetFollower
+from .core.price_follow import PRICE_FOLLOW_SOURCES, curve_points, price_shift
 from .core.adapters import adapter_for
 from .core.model import Reason
 from .core.rooms import RoomMonitor, room_text
@@ -517,6 +518,7 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
             drop_temps=tuple((e, self._reading(e, now)) for e in conf.get(CONF_WINDOW_DROP) or []),
             room_demand=tuple(self._room_demand(now)),
             yield_margin=self.cfg.yield_margin if self.cost.advice == "other" else 0.0,
+            **self._price_follow(now),
             assist_target=self._assist_target(),
             floor=floor,
             hp_mode=self._hp_mode(),
@@ -530,6 +532,32 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
             safety_stop=stop, safety=tuple(stop_by),
             **self._unit_inputs(),
         )
+
+    def _price_follow(self, now: datetime) -> dict:
+        """0.116: the price-following preheat's shift – only when switched on, for electric heat (heat pump, air
+        conditioner, direct electric) and with a price curve; anything missing or broken is no shift."""
+        cfg, conf = self.cfg, self.conf
+        if not cfg.price_follow or not conf.get(CONF_PRICE_CURVE) or conf.get(CONF_HEAT_SOURCE) not in PRICE_FOLLOW_SOURCES:
+            return {}
+        try:
+            state = self.hass.states.get(conf[CONF_PRICE_CURVE])
+            points = curve_points(state.attributes.get("pontok") if state is not None else None,
+                                  lambda t: dt_util.as_local(dt_util.parse_datetime(t)))
+            surplus = price = buy = None
+            if conf.get(CONF_SURPLUS) and (sp := self.hass.states.get(conf[CONF_SURPLUS])) is not None:
+                try:
+                    surplus = float(sp.state)
+                except (TypeError, ValueError):
+                    surplus = None
+                price, buy = sp.attributes.get("betap_ar"), sp.attributes.get("vetel_ar")
+            shift, why = price_shift(points, dt_util.as_local(now), up=cfg.price_up, down=cfg.price_down,
+                                     hold_h=cfg.price_hold_h, surplus_kw=surplus,
+                                     surplus_price=None if price is None else float(price),
+                                     buy_price=None if buy is None else float(buy))
+        except Exception:  # noqa: BLE001 – a broken curve never touches the heating
+            _LOGGER.debug("price curve unreadable", exc_info=True)
+            return {"price_why": "no_curve"}
+        return {"price_shift": shift, "price_why": why}
 
     def _indoor_confirmed(self, now: datetime) -> bool:
         """after a restart a sleeping thermometer's value is often the one restored from before the restart,

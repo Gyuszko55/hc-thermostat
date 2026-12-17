@@ -1066,7 +1066,13 @@
               "other_allowance_entity": "Másik hőforrás hátralévő kedvezményes kerete",
               "cop_high": "A másik hőforrás COP-ja +7 °C-nál",
               "cop_low": "A másik hőforrás COP-ja -7 °C-nál",
-              "gas_heating_value": "Földgáz fűtőértéke"
+              "gas_heating_value": "Földgáz fűtőértéke",
+              "price_follow": "Árkövető előfűtés",
+              "price_curve_entity": "Árgörbe (negyedórás ár)",
+              "solar_surplus_entity": "Napelem-többlet (kW)",
+              "price_up": "Előfűtés olcsó órában",
+              "price_down": "Visszaengedés drága órában",
+              "price_hold_h": "Előfűtés, ha ennyin belül jön drága óra"
             },
             "data_description": {
               "heat_fuel": "Automatikus: a mérő mértékegységéből (m³ gáz, kWh, MJ, GJ), mérő nélkül a hőtermelőből. Egyéni: a lenti szám marad. Hőszivattyúnál az Egyéni a jó.",
@@ -1082,7 +1088,13 @@
               "boiler_allowance_entity": "A rezsicsökkentett keret maradéka – keret fölött drágább.",
               "other_allowance_entity": "Mint fent.",
               "cop_high": "Enyhe időben (+7 °C) ennyi hőt ad 1 kWh áramból.",
-              "cop_low": "Hidegben (−7 °C) ennyi hőt ad 1 kWh áramból."
+              "cop_low": "Hidegben (−7 °C) ennyi hőt ad 1 kWh áramból.",
+              "price_follow": "Csak áramos hőnél (hőszivattyú, klíma, villanyfűtés). Az árgörbe olcsó negyedóráiban kicsit többre fűt, a drágákban kicsit visszaenged; az eco cél alá soha. Egyenletes árnál (A1) nem tesz semmit. Alapból ki.",
+              "price_curve_entity": "Pl. a Rezsikövető Árgörbe szenzora (pontok attribútum).",
+              "solar_surplus_entity": "Pl. a Rezsikövető Napelem-többlet szenzora: ha a betáplált áram kevesebbet ér, mint a vásárolt, a többletből előfűt.",
+              "price_up": "Ennyivel fűt a cél fölé az olcsó negyedórákban.",
+              "price_down": "Ennyivel enged a cél alá a drága negyedórákban (az eco cél alá nem).",
+              "price_hold_h": "Csak akkor fűt elő, ha ennyi órán belül drága negyedóra jön – a ház ennyi ideig tartja a hőt."
             }
           },
           "adjoining": {

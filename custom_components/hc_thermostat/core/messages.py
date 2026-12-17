@@ -217,6 +217,15 @@ def explain(decision: Decision, language: str = "en", room: bool = False) -> str
         m = _num(details.get("yield"), lang)
         text += (f" Az olcsóbb klíma fűt, a kazán {m} °C-kal a cél alatt tart (tartalék)." if lang == "hu"
                  else f" The cheaper heat pump leads, the boiler holds {m} °C below the target as a backup.")
+    pf = details.get("price_follow") or {}
+    if pf.get("shift"):
+        m = _num(abs(pf["shift"]), lang)
+        if pf["shift"] > 0:
+            why = {"surplus": ("napelem-többlet van", "there is a solar surplus")}.get(pf.get("why"),
+                                                                                      ("olcsó az áram, drága óra jön", "power is cheap, a dear hour is coming"))
+            text += (f" Előfűt: {why[0]}, {m} °C-kal a cél fölé." if lang == "hu" else f" Preheating: {why[1]}, {m} °C above the target.")
+        else:
+            text += (f" Drága az áram: {m} °C-kal a cél alatt tart." if lang == "hu" else f" Power is dear: holding {m} °C below the target.")
     if details.get("hp_mode") in ("defrost", "dhw"):
         what = {"defrost": ("leolvaszt", "defrosts"), "dhw": ("használati melegvizet készít", "makes hot water")}[details["hp_mode"]]
         text += (f" A hőszivattyú most {what[0]}: a ház fűtése addig szünetel, ez nem hiba." if lang == "hu"

@@ -144,4 +144,6 @@ CONF_RATING_OUTDOOR = "rating_outdoor_entity"  # the outdoor sensor whose year t
 CONF_PRESENCE_HOME = "presence_home_states"
 CONF_PRESENCE_VACATION = "presence_vacation_states"
 CONF_HP_BUSY = "hp_busy_states"
+CONF_PRICE_CURVE = "price_curve_entity"  # 0.116: quarter-hourly price curve (attribute `pontok`: [{t, ar}])
+CONF_SURPLUS = "solar_surplus_entity"  # 0.116: solar surplus in kW (attributes betap_ar, vetel_ar)
 CONF_GAS_VALUE = "gas_heating_value"  # kWh/m³ of the natural gas (lower heating value)

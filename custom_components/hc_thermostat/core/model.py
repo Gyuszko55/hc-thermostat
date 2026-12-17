@@ -77,6 +77,8 @@ class Inputs:
     unit_min: float | None = None
     unit_max: float | None = None
     yield_margin: float = 0.0  # house: the other (cheaper) source leads, regulate this much below the target
+    price_shift: float = 0.0  # 0.116: price-following preheat, °C added to the regulated target (negative: dear hour)
+    price_why: str | None = None  # surplus | cheap | dear | flat | normal | no_curve
     assist_target: float | None = None  # air conditioner: help the house up to this target (cheaper and coupled)
     room_demand: tuple = ()  # TRV rooms asking for heat (single zone, optional); never above the main target
     floor: Reading = Reading()  # floor temperature (floor heating; limit and, for an electric floor, a safety input)
@@ -134,6 +136,10 @@ class HcConfig:
     tpi_coef_int: float = 0.6
     tpi_coef_ext: float = 0.01
     yield_margin: float = 0.0  # house: °C below the target while a cheaper source heats the coupled zone; 0 = off
+    price_follow: bool = False  # 0.116: price-following preheat (electric heat only), off unless switched on
+    price_up: float = 0.5  # °C above the target in a cheap quarter-hour (or on a solar surplus)
+    price_down: float = 0.5  # °C below the target in a dear quarter-hour – never below the eco target
+    price_hold_h: float = 3.0  # preheat only when a dear quarter-hour comes within this many hours
     target_cool: float = 26.0  # air conditioner: cooling target in summer (season off)
     ac_ki_per_hour: float = 0.5  # air conditioner: slow setpoint correction, °C per °C error per hour
     ac_min_change_s: float = 600.0  # air conditioner: at most one setpoint change per this many seconds

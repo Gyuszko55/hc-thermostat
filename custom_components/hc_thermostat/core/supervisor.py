@@ -1225,6 +1225,12 @@ class Supervisor:
         yielding = inputs.yield_margin > 0 and self.drive.pwm_cycle
         if yielding:
             target = target - inputs.yield_margin
+        price_delta = 0.0
+        if inputs.price_shift and target > cfg.frost_temp + 0.5:
+            # 0.116: price-following preheat – never below the eco target (or the target itself, if that is lower)
+            shifted = round(max(target + inputs.price_shift, min(target, cfg.target_eco)), 2)
+            price_delta, target = round(shifted - target, 2), shifted
+        shifting = abs(price_delta) > 0.001
         window = self._window_active_flag = self._window_active(inputs)
         if self._update_drops(inputs):
             window = True
@@ -1233,7 +1239,7 @@ class Supervisor:
         need = self.heat_need.need_kw(shown, outdoor) if outdoor is not None else None  # shown: what the user set
         # audit HC-059: the regulation (feed-forward, the sensor-lost model) asks for the heat of the target it
         # really runs to – lower while a cheaper source leads
-        need_ctl = self.heat_need.need_kw(target, outdoor) if outdoor is not None and yielding else need
+        need_ctl = self.heat_need.need_kw(target, outdoor) if outdoor is not None and (yielding or shifting) else need
         if self.drive.relay:
             # τ from the quiet stretches (no burn, window closed, no other source counted)
             self.tau.update(now, bool(heating), not window and not inputs.window_open and inputs.other_heat_kw < 0.05
@@ -1411,6 +1417,9 @@ class Supervisor:
             details = {"window_source": "drop", "drop_entity": self.drop_open[0], "drop_rate": self.drop_open[1]}
         if yielding and reason in (Reason.REGULATING, Reason.AT_TARGET, Reason.BOOST, Reason.AFTERHEAT):
             details = {**details, "yield": inputs.yield_margin}
+        if inputs.price_why is not None and reason in (Reason.REGULATING, Reason.AT_TARGET, Reason.BOOST, Reason.AFTERHEAT):
+            details = {**details, "price_follow": {"why": inputs.price_why,
+                                                   "shift": price_delta}}
         if floor_details:
             details = {**details, **floor_details}
         if catchup is not None and reason == Reason.REGULATING:

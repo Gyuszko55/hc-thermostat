@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.116.0 – 2026-12-17
+
+Price-following preheat for electric heat – off unless switched on.
+
+- **Price-following preheat** (`core/price_follow.py`; Settings → Energy and cost, heat pump, air conditioner and
+  electric heating only): with a quarter-hourly price curve (e.g. Rezsikövető 2.6.0+'s price curve sensor, attribute
+  `pontok`) the regulation runs `price_up` (0.5 °C) above the target in a cheap quarter-hour – the lower quarter of the
+  next 24 hours – when a dear one comes within `price_hold_h` (3 h), and `price_down` (0.5 °C) below it in a dear
+  quarter-hour. Never below the eco target, never on the frost guard; a flat price (single-rate tariff) changes
+  nothing. A broken or missing curve is no shift.
+- **Solar surplus to heat:** with a surplus sensor (e.g. Rezsikövető 2.7.0+'s solar surplus, attributes `betap_ar`,
+  `vetel_ar`) a surplus of at least 0.5 kW that earns less exported than it costs to buy counts as cheap.
+- The decision's details carry `price_follow` (`why`: surplus | cheap | dear | flat | normal | no_curve, `shift` in °C);
+  "Why is it heating?" says when it preheats or holds back.
+- The boiler's rules and the local guard are untouched: the shift only moves the regulated target of an electric
+  heat source.
+
 ## 0.115.0 – 2026-12-17
 
 What the heating used and what it cost – for the household bill (Rezsikövető 2.7.0 can take the heating's share).

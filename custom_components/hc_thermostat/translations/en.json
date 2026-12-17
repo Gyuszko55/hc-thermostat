@@ -1066,7 +1066,13 @@
               "other_allowance_entity": "Other source discounted allowance left",
               "cop_high": "COP of the other source at +7 °C",
               "cop_low": "COP of the other source at -7 °C",
-              "gas_heating_value": "Natural gas heating value"
+              "gas_heating_value": "Natural gas heating value",
+              "price_follow": "Price-following preheat",
+              "price_curve_entity": "Price curve (quarter-hourly)",
+              "solar_surplus_entity": "Solar surplus (kW)",
+              "price_up": "Preheat in cheap hours",
+              "price_down": "Let down in dear hours",
+              "price_hold_h": "Preheat when a dear hour comes within"
             },
             "data_description": {
               "heat_fuel": "Automatic: from the meter's unit (m³ gas, kWh, MJ, GJ), without a meter from the heat source. Custom: the number below is kept. For a heat pump, Custom is right.",
@@ -1082,7 +1088,13 @@
               "boiler_allowance_entity": "What is left of the discounted allowance – above it, it costs more.",
               "other_allowance_entity": "As above.",
               "cop_high": "Heat per 1 kWh of electricity in mild weather (+7 °C).",
-              "cop_low": "Heat per 1 kWh of electricity in the cold (−7 °C)."
+              "cop_low": "Heat per 1 kWh of electricity in the cold (−7 °C).",
+              "price_follow": "Electric heat only (heat pump, air conditioner, electric heating). Runs a little above the target in the curve's cheap quarter-hours and a little below in the dear ones; never below the eco target. A flat price changes nothing. Off by default.",
+              "price_curve_entity": "E.g. Rezsikövető's price curve sensor (attribute pontok).",
+              "solar_surplus_entity": "E.g. Rezsikövető's solar surplus sensor: when exported power earns less than bought power costs, the surplus preheats.",
+              "price_up": "°C above the target in cheap quarter-hours.",
+              "price_down": "°C below the target in dear quarter-hours (not below the eco target).",
+              "price_hold_h": "Preheat only when a dear quarter-hour comes within this many hours – how long the house holds its heat."
             }
           },
           "adjoining": {

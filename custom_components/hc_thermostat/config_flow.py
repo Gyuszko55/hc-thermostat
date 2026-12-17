@@ -20,8 +20,11 @@ from homeassistant.helpers.selector import (
 
 from .core.drives import ONOFF, drive  # M3: the setup asks the heat source driver
 from .validate import cross_errors, taken_central_outputs
+from .core.price_follow import PRICE_FOLLOW_SOURCES
 from .const import (
     CONF_INDOOR_CHECK,
+    CONF_PRICE_CURVE,
+    CONF_SURPLUS,
     CONF_ACTUATOR, CONF_KEEP_ALIVE_SCRIPT, CONF_GUARD_URL, CONF_GUARD_TOKEN, CONF_GUARD_PASSWORD, CONF_GUARD_PUSH, CONF_SAFETY, CONF_BOILER_LIMIT, CONF_BOILER_PRICE, CONF_BOILER_PRICE_MANUAL, CONF_COP_HIGH, CONF_COP_LOW,
     CONF_OTHER_LIMIT, CONF_OTHER_PRICE, CONF_OTHER_PRICE_MANUAL, CONF_CONFIRM, CONF_CONTROL, CONF_ENERGY_FACTOR, CONF_EXTERNAL, CONF_EXTRA_FACTOR, CONF_EXTRA_HEAT, CONF_HEAT_ENERGY, CONF_HEAT_SOURCE, CONF_INDOOR, CONF_MODE,
     CONF_OUTDOOR, CONF_PRESENCE, CONF_RATING_OUTDOOR, CONF_REFERENCE, CONF_SYSTEM, CONF_WINDOWS, CONF_FLAME, CONF_WINDOW_DROP, CONF_BOILER_POWER, CONF_FLOW, CONF_HEAT_ENABLE, CONF_ZONE_DIFF, CONF_ZONE_DOORS, CONF_ZONE_TEMP, CONF_ROLE, ROLES, CONF_ZONES, CONF_BOILER, CONF_PUMP, CONF_VALVE_FEEDBACK, CONF_HUMIDITY, CONF_COOL_MODE, CONF_COOL_FLOW, CONF_POWER_AVAILABLE, CONF_DISCHARGE, CONF_FAN, CONF_COIL, CONF_RETURN, CONF_BUFFER_TOP, CONF_BUFFER_BOTTOM, CONF_BUFFER_UPPER, CONF_BUFFER_LOWER, CONF_BUFFER_CHARGE, CONF_CIRCUIT_BUFFER, CONF_HP_BUFFER, CONF_HP_RUNNING, CONF_WOOD, CONF_WOOD_TEMP, CONF_CIRCUIT_OUTPUT, CONF_HP_SWITCH, CONF_HP_TARGET_OUT, CONF_HP_DEMAND_OUT, CONF_HP_SUMMER_OUT, CONF_HP_EXERCISE_OUT, CONF_HP_TARGET_ROUND, CONF_HP_WATER_TEMP, CONF_HM_OUT, CONF_HM_IN, CONF_HM_FLOW, CONF_HP_POWER, CONF_HP_ENERGY, CONF_HM_COMPRESSOR, CONF_WRITE_KEEPALIVE, CONF_WRITE_CONFIRM, CONF_WRITE_RESTORE, CONF_WRITE_RESTORE_TRIES, WRITE_CONFIRM_DEFAULT, CONF_TRIAL_HOURS, DOMAIN, EXPIRY, MODE_ACTIVE, MODE_SHADOW, PRESETS, TIMED_PRESETS,
@@ -888,7 +891,8 @@ SETTINGS_SECTIONS: dict[str, tuple[str, ...]] = {
                 CONF_HP_DEFROST, CONF_HP_DHW, CONF_HP_BUSY, CONF_POWER_AVAILABLE, CONF_DISCHARGE, CONF_FAN, CONF_COIL),
     "energy": (CONF_HEAT_ENERGY, CONF_HEAT_FUEL, CONF_HEAT_EFFICIENCY, CONF_GAS_VALUE, CONF_ENERGY_FACTOR, CONF_EXTRA_FACTOR,
                CONF_BOILER_PRICE, CONF_OTHER_PRICE, CONF_BOILER_PRICE_MANUAL, CONF_OTHER_PRICE_MANUAL,
-               CONF_BOILER_LIMIT, CONF_OTHER_LIMIT, CONF_COP_HIGH, CONF_COP_LOW),
+               CONF_BOILER_LIMIT, CONF_OTHER_LIMIT, CONF_COP_HIGH, CONF_COP_LOW,
+               "price_follow", CONF_PRICE_CURVE, CONF_SURPLUS, "price_up", "price_down", "price_hold_h"),
     "adjoining": (CONF_ZONE_TEMP, CONF_ZONE_DOORS, CONF_ZONE_DIFF, CONF_HOUSE_LINK, CONF_HOME_NAME),
     "guard": (CONF_GUARD_URL, CONF_GUARD_TOKEN, CONF_GUARD_PASSWORD, CONF_GUARD_PUSH, "guard_sp", "guard_hyst", "guard_no_sensor",
               "guard_duty_on_s", "guard_duty_off_s", "guard_max_on_s", "guard_every_s", "guard_ttl_s"),
@@ -1915,6 +1919,14 @@ class HcOptionsFlow(OptionsFlow):
             vol.Optional(CONF_OTHER_LIMIT, description={"suggested_value": current.get(CONF_OTHER_LIMIT)}): _entity("sensor"),
             vol.Required(CONF_COP_HIGH, default=current.get(CONF_COP_HIGH, 4.0)): _number(1, 8, 0.1),
             vol.Required(CONF_COP_LOW, default=current.get(CONF_COP_LOW, 2.4)): _number(1, 8, 0.1),
+            # 0.116: price-following preheat – electric heat only, off unless switched on
+            **({vol.Required("price_follow", default=cfg.price_follow): BooleanSelector(),
+                vol.Optional(CONF_PRICE_CURVE, description={"suggested_value": current.get(CONF_PRICE_CURVE)}): _entity("sensor"),
+                vol.Optional(CONF_SURPLUS, description={"suggested_value": current.get(CONF_SURPLUS)}): _entity("sensor"),
+                vol.Required("price_up", default=cfg.price_up): _number(0, 2, 0.1, "°C"),
+                vol.Required("price_down", default=cfg.price_down): _number(0, 2, 0.1, "°C"),
+                vol.Required("price_hold_h", default=cfg.price_hold_h): _number(0.5, 12, 0.5, "h")}
+               if current.get(CONF_HEAT_SOURCE) in PRICE_FOLLOW_SOURCES else {}),
         }
         fields[vol.Required(CONF_HOUSE_LINK, default=_house_value(self, current))] = _house_select(self, current)
         if current.get(CONF_ROLE) == "zone":  # a zone has no rooms step – its house name is set here
