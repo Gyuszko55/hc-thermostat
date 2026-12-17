@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.115.0 – 2026-12-17
+
+What the heating used and what it cost – for the household bill (Rezsikövető 2.7.0 can take the heating's share).
+
+- **Heating consumption, Heating heat energy, Heating cost today** (`core/heat_energy.py`): running totals that survive
+  a restart. The consumption is in the unit the heat source is paid in (m³ of gas, kWh…; `total_increasing`, fits the
+  Energy dashboard), the heat in kWh, the cost in the currency of the price, today (the month and the total in the
+  attributes). Where the numbers come from, best first: the instance's energy meter; the heat source's own power
+  reading (an electric heater, an air conditioner, a heat pump); the run time × the rated output (`boiler_power_kw`),
+  the fuel = that heat ÷ the energy factor. The `how` attribute says which. The cost is booked at the price of the
+  moment, so an allowance used up or a time-of-day tariff is followed. A gap over 10 minutes (a restart) is not
+  counted. A heat pump or air conditioner without a meter or power reading gets no counter (a COP is not guessed from
+  run time); a buffer, a mixing circuit, a HC Lite neither.
+- **The advice once the allowance is used up** (Cheaper heat source sensor, new attributes): with a price sensor that
+  gives the market price and the expected date the allowance runs out (Rezsikövető 2.5.0+: `piaci_ar`,
+  `varhato_keretatlepes`, `keret_felett`): `allowance_ends`, `allowance_used_up`, `boiler_price_after_allowance`,
+  `boiler_cost_after_allowance`, `advice_after_allowance`. Advice only – the regulation does not use it.
+
 ## 0.114.0 – 2026-12-15
 
 Roles and the one-click export – for a house an installer commissions and a service partner looks after.

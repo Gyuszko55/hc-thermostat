@@ -127,6 +127,7 @@ files = [
   "custom_components/hc_thermostat/core/energy_curve.py",  # 0.113.0: energy against the outdoor temperature
   "custom_components/hc_thermostat/core/energy_rating.py",  # 0.108.0 (M6a): a computed measure
   "custom_components/hc_thermostat/core/hp_phases.py",
+  "custom_components/hc_thermostat/core/heat_energy.py",  # 0.115: the heating's use, heat and cost
   "custom_components/hc_thermostat/core/measures.py",
   "custom_components/hc_thermostat/core/readiness.py",
 ]

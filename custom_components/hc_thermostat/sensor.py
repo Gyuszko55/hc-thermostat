@@ -272,6 +272,7 @@ class HcSourceAdvice(HcEntity, SensorEntity):
             "boiler_allowance_unit": boiler_unit,
             "other_allowance_left": other_left,
             "other_allowance_unit": other_unit,
+            **c.cost_ahead(),  # 0.115: once the allowance is used up
         }
 
 

@@ -2492,6 +2492,15 @@
       },
       "hp_spf": {
         "name": "Heat pump SPF (season)"
+      },
+      "heat_fuel": {
+        "name": "Heating consumption"
+      },
+      "heat_energy": {
+        "name": "Heating heat energy"
+      },
+      "heat_cost_today": {
+        "name": "Heating cost today"
       }
     },
     "binary_sensor": {

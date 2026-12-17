@@ -31,8 +31,9 @@ from .core.guard import GuardLink
 from .guard_client import GuardSender, settings_from
 from .core.boiler_health import QUIET_STATES, BoilerHealth, health_kind, power_levels_known
 from .core.sensor_drift import DriftWatch
-from .const import CONF_INDOOR_CHECK
+from .const import CONF_HEAT_SOURCE, CONF_HP_POWER, CONF_INDOOR_CHECK
 from .core import measures as ms
+from .core.heat_energy import HeatEnergy
 from .core import energy_rating as er_
 from .core import states as st_
 from .core.plausibility import Plausibility
@@ -258,6 +259,7 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
         self.runs = ms.RunCounter()
         self.switch_log = ms.SwitchLog()  # every output change with what it was decided on
         self.energy_days = ms.EnergyDays()
+        self.heat_energy = HeatEnergy()  # 0.115: what the heating used and cost
         self._humid: dict[str, ms.Humidity] = {}
         self._radiators: dict[str, ms.RadiatorWatch] = {}
         self.measures: dict = {}
@@ -304,6 +306,7 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
         self.runs.restore(m.get("runs") or {})
         self.switch_log.restore(m.get("switch_log") or {})
         self.energy_days.restore(m.get("energy") or {})
+        self.heat_energy.restore(m.get("heat_energy") or {})
         for key, hours in (m.get("humidity") or {}).items():
             if isinstance(hours, dict):
                 self._humid.setdefault(key, ms.Humidity()).restore(hours)
@@ -369,7 +372,8 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
             "trv_cal_src": dict(self.trv_cal.source),
             "room_ctl": {k: c.state() for k, c in self._ctls().items()},
             "last_extra": self._last_extra,
-            "measures": {"runs": self.runs.state(), "energy": self.energy_days.state(), "switch_log": self.switch_log.state(),
+            "measures": {"runs": self.runs.state(), "energy": self.energy_days.state(),
+                         "heat_energy": self.heat_energy.state(), "switch_log": self.switch_log.state(),
                          "humidity": {k: h.state() for k, h in self._humid.items()}},
             **({"managed_off": self.managed_off, "paused": self.paused, "paused_unit": self._paused_unit,
                 "adopted": self.adopted} if self.managed else {}),
@@ -881,6 +885,26 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
             float(conf.get(CONF_COP_HIGH, 4.0)), float(conf.get(CONF_COP_LOW, 2.4)), decision.heat_need_kw,
             self.zone.get("coupled", False) or not self.zone.get("configured", False),
         )
+
+    def cost_ahead(self) -> dict:
+        """0.115: the advice once the boiler's allowance is used up – advice only, it switches nothing. Read from the
+        price sensor's attributes (Rezsikövető 2.5.0+: piaci_ar, varhato_keretatlepes, keret_felett); {} without them."""
+        st = self.hass.states.get(self.conf.get(CONF_BOILER_PRICE) or "")
+        if st is None:
+            return {}
+        a = st.attributes
+        market = finite(a.get("piaci_ar"))
+        if not market or a.get("keretes") is False:
+            return {}
+        d = self.data
+        after = compare(market, float(self.conf.get(CONF_ENERGY_FACTOR, 1.0)),
+                        self._price(CONF_OTHER_PRICE, CONF_OTHER_PRICE_MANUAL), d.outdoor if d else None,
+                        float(self.conf.get(CONF_COP_HIGH, 4.0)), float(self.conf.get(CONF_COP_LOW, 2.4)),
+                        d.heat_need_kw if d else None,
+                        self.zone.get("coupled", False) or not self.zone.get("configured", False))
+        return {"allowance_used_up": bool(a.get("keret_felett")), "allowance_ends": a.get("varhato_keretatlepes"),
+                "boiler_price_after_allowance": market, "boiler_cost_after_allowance": after.boiler_cost,
+                "advice_after_allowance": after.advice}
 
     def allowance(self, key: str) -> tuple[float | None, str | None]:
         state = self.hass.states.get(self.conf.get(key)) if self.conf.get(key) else None
@@ -1738,6 +1762,64 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
         self._circ_noted = True
 
     # --- measurements ---------------------------------------------------
+    def heat_energy_way(self) -> str | None:
+        """0.115: how this instance's heating energy is counted – meter, power, estimated – or None (cannot be)."""
+        from .core.heat_energy import COP_TYPED, ELECTRIC
+        conf, src = self.conf, self.conf.get(CONF_HEAT_SOURCE)
+        if conf.get("role", "standalone") not in ("standalone", "zone", "central"):
+            return None
+        if conf.get(CONF_HEAT_ENERGY):
+            return "meter"
+        if (src in ELECTRIC or src in COP_TYPED) and (conf.get(CONF_BOILER_POWER) or conf.get(CONF_HP_POWER)):
+            return "power"
+        if src in COP_TYPED or src in ("external_heat", "district_heating"):
+            return None  # the heat of a COP or of the central system cannot be had from the run time alone
+        if float(self.cfg.boiler_power_kw or 0) > 0 and drive(self.cfg.control).own_demand:
+            return "estimated"
+        return None
+
+    def heat_energy_unit(self) -> str | None:
+        """the unit of the fuel counter: the meter's, else kWh (electric) or m³ (a gas burner), else none."""
+        from .core.heat_energy import COP_TYPED, ELECTRIC
+        src = self.conf.get(CONF_HEAT_SOURCE)
+        if self.conf.get(CONF_HEAT_ENERGY):
+            st = self.hass.states.get(self.conf[CONF_HEAT_ENERGY])
+            u = st.attributes.get("unit_of_measurement") if st is not None else None
+            return "kWh" if str(u or "").lower() in ("wh", "kwh", "mwh") else u
+        if src in ELECTRIC or src in COP_TYPED:
+            return "kWh"
+        from .core.fuel import _BURNERS
+        fuel = self.conf.get("heat_fuel")
+        if fuel in (None, "auto", "custom"):
+            fuel = _BURNERS.get(src)
+        return {"gas_m3": "m³", "lpg_kg": "kg", "pellet_kg": "kg", "oil_l": "L", "electric_kwh": "kWh"}.get(fuel)
+
+    def _count_heat(self, way: str, heating, now: datetime) -> None:
+        from .core.heat_energy import COP_DEFAULT, COP_RANGE, COP_TYPED, ELECTRIC
+        conf, src = self.conf, self.conf.get(CONF_HEAT_SOURCE)
+        factor = float(conf.get(CONF_ENERGY_FACTOR, 1.0) or 0)
+        electric = src in ELECTRIC or src in COP_TYPED
+        if src in COP_TYPED:  # the heat is the electricity × a COP
+            factor = factor if COP_RANGE[0] <= factor <= COP_RANGE[1] else COP_DEFAULT
+        elif src in ELECTRIC:
+            factor = 1.0
+        price = self._price(CONF_BOILER_PRICE, CONF_BOILER_PRICE_MANUAL)
+        if price is None and electric:
+            price = self._price(CONF_OTHER_PRICE, CONF_OTHER_PRICE_MANUAL)
+        he = self.heat_energy
+        if way == "meter":
+            v, unit, _ = self._plain(CONF_HEAT_ENERGY)
+            if v is not None and str(unit or "").lower() in ("wh", "mwh"):
+                v = ms.to_kwh(v, unit)
+            he.meter(now, v, factor, price)
+        elif way == "power":
+            key = CONF_HP_POWER if conf.get(CONF_HP_POWER) else CONF_BOILER_POWER
+            v, unit, _ = self._plain(key)
+            kw = None if v is None else (v if str(unit or "").lower() == "kw" else v / 1000.0)
+            he.power(now, kw, factor, price)
+        else:
+            he.run(now, heating, float(self.cfg.boiler_power_kw), factor, price, src in ELECTRIC)
+
     def _plain(self, key: str) -> tuple[float | None, str | None, str | None]:
         """(number, unit, raw state) of an option's entity; a stale or missing one gives None."""
         entity = self.conf.get(key)
@@ -1823,6 +1905,12 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
             self.energy_days.update(now, ms.to_kwh(h, hu),
                                     ms.to_kwh(ev, e.attributes.get("unit_of_measurement") if e is not None else None))
             values["cop"] = self.energy_days.summary(now)
+        if (way := self.heat_energy_way()) is not None:
+            try:
+                self._count_heat(way, heating, now)
+                values["heat_energy"] = self.heat_energy.summary(now)
+            except Exception:  # a report – it must never stop the regulation
+                _LOGGER.debug("Heat energy not counted", exc_info=True)
         problems = ms.source_problems(values, limits, self.runs.starts_last_hour(now) if counted else 0, counted)
         # rooms: radiators and humidity
         rooms: dict = {}

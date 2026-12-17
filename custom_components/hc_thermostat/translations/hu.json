@@ -2492,6 +2492,15 @@
       },
       "hp_spf": {
         "name": "Hőszivattyú SPF (szezon)"
+      },
+      "heat_fuel": {
+        "name": "Fűtés fogyasztása"
+      },
+      "heat_energy": {
+        "name": "Fűtés hőenergiája"
+      },
+      "heat_cost_today": {
+        "name": "Fűtés költsége ma"
       }
     },
     "binary_sensor": {

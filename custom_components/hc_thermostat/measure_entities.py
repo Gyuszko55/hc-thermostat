@@ -9,7 +9,7 @@ it has one already, and the HC info panel shows it.
 from __future__ import annotations
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
-from homeassistant.const import UnitOfTime
+from homeassistant.const import UnitOfEnergy, UnitOfTime
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
@@ -34,6 +34,10 @@ def measure_sensors(hass, entry, c) -> list:
         out += [HcStartsToday(c), HcRunHoursToday(c)]
     if c.conf.get(CONF_HEAT_OUTPUT) and c.conf.get(CONF_HEAT_ENERGY):
         out.append(HcCop(c))
+    if c.heat_energy_way() is not None:  # 0.115: the heating's use, heat and cost
+        out += [HcHeatFuel(c), HcHeatEnergy(c)]
+        if any(c.conf.get(k) for k in ("boiler_price_entity", "other_price_entity", "boiler_price", "other_price")):
+            out.append(HcHeatCostToday(c))
     if c.conf.get(CONF_FLOW_TEMP) and c.conf.get(CONF_RETURN):
         out.append(HcDeltaT(c))
     risks: list = []
@@ -205,3 +209,87 @@ class RoomMouldRisk(CoordinatorEntity, SensorEntity):
 def _surface_attrs(h: dict) -> dict:
     """the coldest surface – its temperature and humidity, and the highest room humidity without mould."""
     return {k: h.get(k) for k in ("surface_temp", "surface_rh", "rh_limit", "frsi")}
+
+
+# --- 0.115: what the heating used and cost (core/heat_energy.py) -------------------------------------------------------
+
+def _he(c) -> dict:
+    return _m(c).get("heat_energy") or {}
+
+
+_HOW = ("how",)
+
+
+class HcHeatFuel(HcEntity, SensorEntity):
+    """the heat source's use since HC counts it, in the unit it is paid in (m³ of gas, kWh…): a meter for the
+    Energy dashboard and for Rezsikövető (the heating's share of the bill)."""
+
+    _attr_state_class = SensorStateClass.TOTAL_INCREASING
+    _attr_suggested_display_precision = 2
+    _attr_icon = "mdi:fire"
+
+    def __init__(self, coordinator) -> None:
+        super().__init__(coordinator, "heat_fuel")
+        unit = coordinator.heat_energy_unit()
+        self._attr_native_unit_of_measurement = unit
+        self._attr_device_class = {"m³": SensorDeviceClass.GAS, "kWh": SensorDeviceClass.ENERGY}.get(unit)
+        if unit == "m³":
+            from homeassistant.const import UnitOfVolume
+            self._attr_native_unit_of_measurement = UnitOfVolume.CUBIC_METERS
+
+    @property
+    def native_value(self):
+        he = _he(self.coordinator)
+        return he.get("fuel_total") if he else None
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        he = _he(self.coordinator)
+        return {k: he[k] for k in ("fuel_today", "fuel_month", "how") if k in he}
+
+
+class HcHeatEnergy(HcEntity, SensorEntity):
+    """the heat the heating gave (kWh) since HC counts it – the use × the energy factor (or the COP)."""
+
+    _attr_device_class = SensorDeviceClass.ENERGY
+    _attr_native_unit_of_measurement = UnitOfEnergy.KILO_WATT_HOUR
+    _attr_state_class = SensorStateClass.TOTAL_INCREASING
+    _attr_suggested_display_precision = 1
+    _attr_icon = "mdi:radiator"
+
+    def __init__(self, coordinator) -> None:
+        super().__init__(coordinator, "heat_energy")
+
+    @property
+    def native_value(self):
+        he = _he(self.coordinator)
+        return he.get("heat_total_kwh") if he else None
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        he = _he(self.coordinator)
+        return {k: he[k] for k in ("heat_today_kwh", "heat_month_kwh", "how") if k in he}
+
+
+class HcHeatCostToday(HcEntity, SensorEntity):
+    """what the heating cost today, at the price of each moment (an allowance used up shows at once); the month and
+    the total in the attributes. Starts from zero every day."""
+
+    _attr_device_class = SensorDeviceClass.MONETARY
+    _attr_state_class = SensorStateClass.TOTAL
+    _attr_suggested_display_precision = 0
+    _attr_icon = "mdi:cash"
+
+    def __init__(self, coordinator) -> None:
+        super().__init__(coordinator, "heat_cost_today")
+        self._attr_native_unit_of_measurement = coordinator.hass.config.currency
+
+    @property
+    def native_value(self):
+        he = _he(self.coordinator)
+        return he.get("cost_today") if he else None
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        he = _he(self.coordinator)
+        return {"month": he.get("cost_month"), "total": he.get("cost_total"), "how": he.get("how")} if he else {}
