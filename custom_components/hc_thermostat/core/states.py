@@ -33,17 +33,22 @@ def chosen(values: Iterable | str | None) -> frozenset[str]:
     return frozenset(str(v).strip().lower() for v in values if str(v).strip())
 
 
-def presence(states: Iterable[tuple[str, str]], home: Iterable | str | None = None,
-             vacation: Iterable | str | None = None) -> tuple[Presence, list[tuple[str, str]]]:
+def presence(states: Iterable[tuple[str, str | None]], home: Iterable | str | None = None,
+             vacation: Iterable | str | None = None,
+             held: Presence | None = None) -> tuple[Presence, list[tuple[str, str]]]:
     """The household presence from (entity_id, state) pairs, and the word-source values nothing knows.
 
     Home when any source says home (or there is no readable source), vacation when any says vacation, else away.
+    held: the last known presence – sources set but none readable (a restart: a template sensor not created yet,
+    or unknown / unavailable) hold it instead of counting as home. Before 0.116.1 every restart during a vacation
+    took the schedule's home / night target for one step, and its 4–5 °C jump started a boost.
     A value is unknown only when the source is a word source, nothing was chosen for it in the settings and it is
     neither a built-in home, vacation nor away word."""
     own_home, own_vacation = chosen(home), chosen(vacation)
     home_words, vacation_words = HOME | own_home, VACATION | own_vacation
     values: list[str] = []
     unknown: list[tuple[str, str]] = []
+    states = list(states)
     for entity_id, state in states:
         value = str(state or "").strip().lower()
         if value in NO_STATE:
@@ -52,6 +57,8 @@ def presence(states: Iterable[tuple[str, str]], home: Iterable | str | None = No
         word_source = str(entity_id).split(".", 1)[0] in WORD_DOMAINS
         if word_source and not (own_home or own_vacation) and value not in home_words | vacation_words | AWAY:
             unknown.append((entity_id, state))
+    if not values and held is not None and states:
+        return held, unknown
     if not values or any(v in home_words for v in values):
         return Presence.HOME, unknown
     return (Presence.VACATION if any(v in vacation_words for v in values) else Presence.AWAY), unknown

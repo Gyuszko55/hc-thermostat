@@ -180,8 +180,11 @@ class Engine:
         return main if group is None else group
 
     def _presence(self):
-        pairs = [(e, s.state) for e in self.conf.get("presence_entities") or [] if (s := self.table.get(e)) is not None]
-        result, _unknown = st_.presence(pairs, self.conf.get("presence_home"), self.conf.get("presence_vacation"))
+        # a source not read yet (just started) is unreadable: the last presence holds (as the integration, 0.116.1)
+        pairs = [(e, s.state if (s := self.table.get(e)) is not None else None)
+                 for e in self.conf.get("presence_entities") or []]
+        result, _unknown = st_.presence(pairs, self.conf.get("presence_home"), self.conf.get("presence_vacation"),
+                                        held=self.sup.last_presence)
         return result
 
     def _cumulative(self, entity_id: str | None) -> float | None:

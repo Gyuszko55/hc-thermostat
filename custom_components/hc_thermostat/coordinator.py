@@ -392,9 +392,11 @@ class HcCoordinator(DataUpdateCoordinator[Decision]):
         pairs = []
         for entity_id in self.conf.get(CONF_PRESENCE) or []:
             state = self.hass.states.get(entity_id)
-            if state is not None:
-                pairs.append((entity_id, state.state))
-        result, unknown = st_.presence(pairs, self.conf.get(CONF_PRESENCE_HOME), self.conf.get(CONF_PRESENCE_VACATION))
+            # a source not created yet (a template sensor after a restart) is unreadable: the last presence holds
+            pairs.append((entity_id, state.state if state is not None else None))
+        held = getattr(getattr(self, "supervisor", None), "last_presence", None)
+        result, unknown = st_.presence(pairs, self.conf.get(CONF_PRESENCE_HOME), self.conf.get(CONF_PRESENCE_VACATION),
+                                       held=held)
         warned = self.__dict__.setdefault("_warned_states", set())
         for entity_id, value in unknown:
             if (entity_id, value) not in warned:

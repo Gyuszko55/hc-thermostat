@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.116.1 – 2026-12-23
+
+The household presence holds over a restart.
+
+- **No home target for a moment after a restart:** a presence source that is set but cannot be read yet – a template
+  sensor created only after HC's first step, or one that is `unknown` / `unavailable` – used to count as home. During
+  a vacation or while away, every Home Assistant restart therefore took the schedule's home / night target for one
+  step (30 s); the 4–5 °C jump started a boost and the boiler ran for about 5 minutes. Unreadable sources now hold the
+  last known presence, and that presence is kept with the rest of the state, so the first step after a restart
+  already knows it. A readable source always decides; with no presence source set, or on a fresh install with nothing
+  to hold, it is home as before.
+- The same in `hcd` (the standalone controller).
+- Every recorded decision of the golden replay is unchanged; only the saved state gained the `presence` field.
+
 ## 0.116.0 – 2026-12-17
 
 Price-following preheat for electric heat – off unless switched on.

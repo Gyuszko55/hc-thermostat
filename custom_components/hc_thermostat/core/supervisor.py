@@ -153,6 +153,7 @@ class Supervisor:
             "preset": self.preset,
             "preset_until": self.preset_until.isoformat() if self.preset_until else None,
             "preset_until_home": self.preset_until_home,
+            "presence": self._last_presence.value if self._last_presence else None,
             "base_target": self._base_target,
             "season_on": self.season_on,
             "fault": self.fault,
@@ -228,6 +229,10 @@ class Supervisor:
                 self._early = {**early, "until": until, "since": parse_dt(early.get("since"))}
         self.learner.restore(data.get("learner", {}))
         self.response.restore(data.get("response") or {})
+        try:  # 0.116.1: the last household presence – unreadable sources after a restart hold it
+            self._last_presence = Presence(data["presence"]) if data.get("presence") else None
+        except (TypeError, ValueError):
+            self._last_presence = None
         catchup = data.get("catchup") or {}
         try:
             self._catchup_since = parse_dt(catchup.get("since"))
@@ -297,6 +302,11 @@ class Supervisor:
             until, home = self._preset_end(preset, now)
             out[preset] = until.isoformat() if until else "home" if home else None
         return out
+
+    @property
+    def last_presence(self) -> Presence | None:
+        """The household presence of the last step (kept over a restart): unreadable sources hold it."""
+        return self._last_presence
 
     @property
     def boosting(self) -> bool:
