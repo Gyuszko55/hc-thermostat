@@ -988,6 +988,10 @@ a céltól 1 °C-on belüli értéket nem ítéli meg (`frozen_band`) – szabá
 érték akár 17 óráig, teljes teljesítményű felfűtésnél akár 5 óráig is állhat. A kézzel megadott érték továbbra is
 elsőbbséget élvez.
 
+## Kapcsolat más bővítményekkel
+
+Hogyan kapcsolódik a HC a [Rezsikövetőhöz](https://github.com/Gyuszko55/ha-energia-elszamolas-hu) (árak, keret, árgörbe, a fűtés részszámlája), az [Energia-ütemezőhöz](https://github.com/Gyuszko55/hu-energia-utemezo) és a Ház és rezsi kártyához, valamint a [HC hőfoktárcsához](https://github.com/Gyuszko55/hc-dial-card): [docs/KAPCSOLATOK.md](docs/KAPCSOLATOK.md), ábrával.
+
 ## Verziótörténet
 
 Mi melyik verzióban változott: [CHANGELOG.md](CHANGELOG.md).

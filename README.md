@@ -1000,6 +1000,10 @@ the boost on all three.
 within 1 °C of the target (`frozen_band`) – a regulated room on a slab shows one 0.1 °C value for up to 17 h, and
 warming up at full power for up to 5 h. A setting given by hand still wins.
 
+## Related integrations
+
+How HC works together with [Rezsikövető](https://github.com/Gyuszko55/ha-energia-elszamolas-hu) (prices, allowance, price curve, the heating's share of the bill), [Energia-ütemező](https://github.com/Gyuszko55/hu-energia-utemezo) with its Ház és rezsi card, and [HC Dial Card](https://github.com/Gyuszko55/hc-dial-card): [docs/KAPCSOLATOK.md](docs/KAPCSOLATOK.md) (in Hungarian, with a diagram).
+
 ## Version history
 
 What changed in which version: [CHANGELOG.md](CHANGELOG.md).
