@@ -190,8 +190,10 @@ ROUND_MODES = ("device", "half_up", "whole_up")  # how a flow target is rounded 
 
 
 def round_target(value: float, step: float, mode: str = "device") -> float:
-    """a flow target on the output's grid. `device`: the entity's own step, to the nearest (as before);
-    `half_up` / `whole_up`: up to 0.5 / 1 (a unit that mishandles decimals gets 36.1 → 37; HC keeps its decimals)."""
+    """a flow target on the output's grid. `device`: the entity's own step, to the nearest – a value exactly halfway
+    goes up (0.117.0: Python's round() went to the even step, so 32.5 → 32 but 31.5 → 32 on a 1 °C step; a heating
+    target must not land colder than asked for a tie); `half_up` / `whole_up`: up to 0.5 / 1 (a unit that mishandles
+    decimals gets 36.1 → 37; HC keeps its decimals)."""
     if mode == "whole_up":
         step = max(float(step or 0), 1.0)
     elif mode == "half_up":
@@ -200,7 +202,7 @@ def round_target(value: float, step: float, mode: str = "device") -> float:
         return value
     if mode in ("half_up", "whole_up"):
         return round(math.ceil(round(value / step, 6)) * step, 3)
-    return round(round(value / step) * step, 3)
+    return round(math.floor(round(value / step, 6) + 0.5) * step, 3)
 
 
 def snap_number(attrs: dict, value: float) -> float:

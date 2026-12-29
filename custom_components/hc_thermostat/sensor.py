@@ -548,6 +548,9 @@ class HcCircuitTarget(HcEntity, SensorEntity):
                 "pump_enable": d.demand, "room_from": d.details.get("room_from"),
                 # the tank cap – demanded (to the heat pump), given to the mixer, the tank's limit, shortfall
                 "demand_target": d.demand_target, "tank_cap": d.cap, "cap_state": d.cap_state,
+                # 0.117.0: what lands on the output (its step, its min / max), the flow the tank must give, the ranges
+                "landed_target": d.details.get("landed"), "need_target": d.details.get("need_target"),
+                "output_range": d.details.get("output_range"),
                 "shortfall": d.shortfall, "tank_cap_on": cfg.circuit_tank_cap, "margin": cfg.circuit_margin,
                 **({"buffer": c.usable} if c.usable else {}), **_summary_attrs(self.coordinator)}
 

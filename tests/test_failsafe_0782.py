@@ -162,7 +162,7 @@ def test_circuit_gets_its_lowest_flow(issues):
 
     c.async_save = save
     c.write = SimpleNamespace(tick=tick, writing=lambda now: True, note_conflict=lambda out: None)
-    c.out = SimpleNamespace(apply=apply)
+    c.out = SimpleNamespace(apply=apply, landed_c=lambda v: None, range_c=lambda: (None, None))
     c.failsafe = fs.StepFailsafe(hass, c.config_entry)
     d = _fail_three(c._async_update_data)
     assert d.reason == "failsafe" and d.demand is False and written == [cfg.circuit_flow_min] and c.usable == {}

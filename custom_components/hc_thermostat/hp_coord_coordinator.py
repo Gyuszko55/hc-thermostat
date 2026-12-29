@@ -370,8 +370,10 @@ class HpCoordCoordinator(DataUpdateCoordinator[HpDecision]):
                 if d is not None:
                     asked = [t for t in cc.circuit.last_ask.values() if (now - t).total_seconds() <= _ASK_FRESH_S]
                     circuits.append(CircuitNeed(e.title, d.demand,
-                                                    # the demanded target, never the tank-capped one
-                                                    d.demand_target if d.demand_target is not None else d.target,
+                                                    # the demanded target, never the tank-capped one – 0.117.0: or
+                                                    # what lands on the mixer when its step rounds it up
+                                                    getattr(cc, "need_target", None) if getattr(cc, "need_target", None) is not None
+                                                    else d.demand_target if d.demand_target is not None else d.target,
                                                     cc.circuit.cfg.circuit_margin, bool(asked)))
             if not circuits:  # no circuit linked: the buffer's own zones say whether heat is wanted
                 zones_asking = bool(asking_zones(self.hass, list(buf.conf.get(CONF_ZONES) or []), live=self.mode != "shadow"))

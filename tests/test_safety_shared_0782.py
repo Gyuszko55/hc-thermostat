@@ -132,7 +132,7 @@ def test_circuit_lowest_flow_forced():
 
     c.async_save = save
     c.write = SimpleNamespace(tick=tick, writing=lambda now: False, note_conflict=lambda out: None)
-    c.out = SimpleNamespace(apply=apply)
+    c.out = SimpleNamespace(apply=apply, landed_c=lambda v: None, range_c=lambda: (None, None))
     c.failsafe = fs.StepFailsafe(hass, c.config_entry)
     d = asyncio.run(c._async_update_data())
     assert d.reason == "safety_stop" and written == [(cfg.circuit_flow_min, True)]

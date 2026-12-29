@@ -1571,6 +1571,13 @@ class HcInfoPanel extends HTMLElement {
     cards.push(this._card(20, 20, `${hu ? "Keverőkör" : "Mixing circuit"} (${kind})`, [
       ...this._writeRows(d),
       [hu ? "Keverőnek kiadott cél" : "Target given to the mixer", this._deg(dec.target), true],
+      // 0.117.0: the output's step / limits move it – the internal and the landed target are two values
+      ...(det.landed != null && dec.target != null && Math.abs(det.landed - dec.target) > 0.01
+        ? [[hu ? "Kimenetre kerül (lépésköz, határ)" : "Lands on the output (step, limit)", this._deg(det.landed)]] : []),
+      ...(det.need_target != null && dec.demand_target != null && Math.abs(det.need_target - dec.demand_target) > 0.01
+        ? [[hu ? "Pufferigény alapja" : "Tank need from", `${this._deg(det.need_target)} (${hu ? "a kimenetre kerülő cél" : "the landed target"})`]] : []),
+      ...(det.output_range?.issue ? [[hu ? "Kimenet tartománya" : "Output range",
+        `${hu ? "ELTÉR" : "DIFFERS"}: ${hu ? "kör" : "circuit"} ${this._num(cfg.circuit_flow_min, 1)}–${this._num(cfg.circuit_flow_max, 1)} °C, ${hu ? "kimenet" : "output"} ${det.output_range.min != null ? this._num(det.output_range.min, 1) : "–"}–${det.output_range.max != null ? this._num(det.output_range.max, 1) : "–"} °C`, true]] : []),
       // the tank cap – the demanded target goes to the heat pump, the mixer gets at most top − margin
       [hu ? "Igényelt előremenő" : "Demanded flow", dec.demand_target != null ? this._deg(dec.demand_target) : null],
       [hu ? "Puffer-korlát" : "Tank cap", dec.cap != null ? `${this._deg(dec.cap)} (${hu ? "teteje" : "top"} − ${this._num(cfg.circuit_margin, 1)} °C)` : null],

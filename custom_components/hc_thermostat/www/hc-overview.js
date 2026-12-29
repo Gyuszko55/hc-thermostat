@@ -32,7 +32,7 @@ export const OV_TXT = {
     shadow: "árnyék", trial: "felügyelt próba", active: "aktív", permanent: "aktív (írás)", off: "ki",
     wood: "Fatüzelés", hp: "Hőszivattyú", active_: "aktív", inactive: "inaktív", runs: "fut", stands: "áll", unknown: "nem ismert",
     request: "HC kérés", on: "ON", offv: "OFF", demand: "hőigény", yes: "igen", no: "nem", reason: "ok", power: "teljesítmény",
-    age: "mérés kora", target: "cél", flowTarget: "előremenő cél", flowM: "előremenő", returnM: "visszatérő", raw: "számított", curve: "görbe szerint", plc: "PLC célja most",
+    age: "mérés kora", target: "cél", flowTarget: "előremenő cél", landed: "kimenetre kerül (lépésköz, határ)", flowM: "előremenő", returnM: "visszatérő", raw: "számított", curve: "görbe szerint", plc: "PLC célja most",
     written: "kiírás", lasting: "tartós igény", asking: "kér most", usable: "a pufferből", charge: "töltöttség (meglévő érzékelő)",
     stored: "becsült tárolt hő (rétegekből)", trend: "trend", charging: "töltődik", emptying: "merül", steady: "állandó",
     top: "teteje", bottom: "alja", meas: "mért", tgt: "cél", ask: "kér", cmd: "HC parancs", relay: "valódi relé",
@@ -68,7 +68,7 @@ export const OV_TXT = {
     shadow: "shadow", trial: "supervised trial", active: "active", permanent: "active (writing)", off: "off",
     wood: "Wood", hp: "Heat pump", active_: "active", inactive: "inactive", runs: "runs", stands: "stands", unknown: "not known",
     request: "HC request", on: "ON", offv: "OFF", demand: "heat demand", yes: "yes", no: "no", reason: "reason", power: "power",
-    age: "reading age", target: "target", flowTarget: "flow target", flowM: "flow", returnM: "return", raw: "worked out", curve: "by the curve", plc: "PLC target now",
+    age: "reading age", target: "target", flowTarget: "flow target", landed: "lands on the output (step, limit)", flowM: "flow", returnM: "return", raw: "worked out", curve: "by the curve", plc: "PLC target now",
     written: "writing", lasting: "lasting demand", asking: "asking now", usable: "from the tank", charge: "charge (existing sensor)",
     stored: "estimated stored heat (layers)", trend: "trend", charging: "charging", emptying: "emptying", steady: "steady",
     top: "top", bottom: "bottom", meas: "measured", tgt: "target", ask: "asks", cmd: "HC command", relay: "real relay",
@@ -237,6 +237,8 @@ export function renderOverview(all, opts = {}) {
     cards.push(card(short(c.title), row(T.flowTarget, `<b class="big">${deg(d.target, lang)}</b>`)
       // the tank cap – what the circuit demands (the heat pump's need) when the mixer gets less
       + (isNum(num(d.demand_target)) && num(d.demand_target) !== num(d.target) ? row(T.demanded, `${deg(num(d.demand_target), lang)} · ${T.capSt[d.cap_state] || d.cap_state || ""}`) : "")
+      // 0.117.0: the output's step / limits move it – shown when the landed target differs from HC's
+      + (isNum(num(det.landed)) && isNum(num(d.target)) && Math.abs(num(det.landed) - num(d.target)) > 0.01 ? row(T.landed, deg(num(det.landed), lang)) : "")
       + row(T.raw, deg(num(d.raw), lang)) + row(T.curve, deg(num(det.curve), lang))
       + row(T.plc, oe ? `${esc(oe.state)} ${esc(oe.unit || "")}` : "–")
       + row(T.written, esc(`${modeTxt(c, T)}${w.status && w.status !== "shadow" ? ` · ${T.wst[w.status] || w.status}` : ""}`))

@@ -89,6 +89,38 @@ class OutputWriter:
             value = min(float(hi), value)
         return value
 
+    def _usable_state(self):
+        """the output's state when it is a readable number / climate target (None: no output, ON/OFF, unavailable)."""
+        if not self.entity_id or self.onoff:
+            return None
+        state = self.hass.states.get(self.entity_id)
+        if state is None or state.state in ("unavailable", "unknown"):
+            return None
+        return state
+
+    def landed_c(self, value_c: float | None) -> float | None:
+        """0.117.0: a target as it will land on the output, in °C – on its step, within its own min / max (the same
+        value apply() writes and compares). None: no value, no readable output."""
+        state = self._usable_state() if value_c is not None else None
+        if state is None:
+            return None
+        if self.domain == "climate":
+            return climate_temp_c(self.hass, {"t": self._climate_value(state, value_c)}, "t")
+        return to_c(self._number_value(state, value_c), state.attributes.get("unit_of_measurement"))
+
+    def range_c(self) -> tuple[float | None, float | None]:
+        """0.117.0: the output's own min / max in °C ((None, None) when it has none or cannot be read)."""
+        state = self._usable_state()
+        if state is None:
+            return None, None
+        attrs = state.attributes
+        if self.domain == "climate":
+            return climate_temp_c(self.hass, attrs, "min_temp"), climate_temp_c(self.hass, attrs, "max_temp")
+        unit = attrs.get("unit_of_measurement")
+        lo, hi = attrs.get("min"), attrs.get("max")
+        return (to_c(lo, unit) if isinstance(lo, (int, float)) else None,
+                to_c(hi, unit) if isinstance(hi, (int, float)) else None)
+
     @staticmethod
     def _heat_mode(state) -> str | None:
         """the mode an ON request switches a climate to – heat, else heat_cool, else auto; never cool / dry /

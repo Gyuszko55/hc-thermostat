@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.117.0 – 2026-12-29
+
+Mixing circuits: the target on the output, the tank's need, the output's range (from a tester's two-circuit snapshot).
+
+- **A tie on the output's step went to the even value:** the `device` rounding used Python's `round()`, which takes a
+  value exactly halfway to the even step – on a 1 °C number 32.5 °C landed as 32 (down) but 31.5 °C as 32 (up). A tie
+  now always goes up, so a heating target never lands colder than asked for a tie. It holds for every rounded target
+  written with the device's step (circuit numbers, climate targets on a 0.5 °C step: 21.25 → 21.5).
+- **The tank's need follows what lands on the mixer:** a circuit's usable heat and the heat pump coordination's need
+  used the internal (demanded) target; when the output's step rounds it up (31.5 → 32), the mixer asks for warmer
+  water than that. The need is now the higher of the two – never below the demanded target, so a tank cap does not
+  lower it.
+- **A circuit range reaching outside its output's is reported:** a floor circuit set to 27–35 °C on a 28–38 °C number
+  had a 27 °C request cut to 28 without a word, while the confirmation still matched. Such ranges now make an entry in
+  Repairs (it clears itself when they fit), and the diagnostics show the output's range.
+- The circuit's details and its target sensor gained `landed_target`, `need_target` and `output_range`; the info panel
+  and the overview show the landed target on a row of its own when it differs from HC's target.
+
 ## 0.116.1 – 2026-12-23
 
 The household presence holds over a restart.

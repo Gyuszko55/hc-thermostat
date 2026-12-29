@@ -2647,6 +2647,10 @@
       "title": "HC – {name}: hőforrás-probléma",
       "description": "A(z) **{name}** hőforrása {since} óta hibát mutat: **{problem}**.\n\nNézd meg a kazánt (hibakód, gáz, láng, relé). A HC ettől függetlenül tovább szabályoz, ahogy tud. A bejegyzés magától eltűnik, amint a hőforrás rendben van. Értesítést a mellékelt blueprinttel kérhetsz."
     },
+    "circuit_output_range": {
+      "title": "HC – {name}: a keverőkör tartománya kilóg a kimenetéből",
+      "description": "A(z) **{name}** keverőkör előremenő-tartománya kilóg a kimenet (`{output}`) saját tartományából: {ranges}.\n\nA kimenet ilyenkor szó nélkül a saját határára vágja a célt (pl. 27 °C-os kérésből 28 lesz), és a visszaigazolás mégis egyezést mutat. Állítsd a kör minimumát / maximumát a kimenet tartományán belülre (a kör beállításaiban), vagy bővítsd a kimenet tartományát a PLC-n.\n\nA jelzés magától eltűnik, ha a két tartomány illeszkedik."
+    },
     "circuit_problem": {
       "title": "HC – {name}: keverőkör-felügyelet",
       "description": "A(z) **{name}** keverőkörnél {since} óta: **{problem}**.\n\nA HC ebbe nem avatkozik bele, csak jelzi. Nézd meg a PLC-t (szivattyú-engedélyezés, indulási késleltetés), a keverőszelepet és annak vezérlőjét (például az ESP-t), valamint a puffer hőmérsékletét. A bejegyzés magától eltűnik, amint a kör rendben működik. A várakozási időket a keverőkör beállításainál állíthatod, a felügyeletet ott ki is kapcsolhatod."

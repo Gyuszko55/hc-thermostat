@@ -330,3 +330,23 @@ class MixingCircuit:
                 self.last_ask[k] = datetime.fromisoformat(v)
             except (TypeError, ValueError):
                 continue
+
+
+def tank_need_flow(demanded: float | None, landed: float | None) -> float | None:
+    """0.117.0: the flow the tank must be able to give for this circuit – the demanded (uncapped) target, or what
+    really lands on the mixer when its step rounds it up (31.5 °C demanded, the 1 °C step writes 32: the mixer asks
+    for 32 °C water). Never below the demanded one: a tank cap lowering the given-out target does not lower the need."""
+    if demanded is None:
+        return None
+    return demanded if landed is None else max(demanded, landed)
+
+
+def output_range_issue(flow_min: float, flow_max: float, out_min: float | None, out_max: float | None) -> dict | None:
+    """0.117.0: where the circuit's own flow range reaches outside the output's (a number's min / max): the output
+    then cuts the target silently (27 °C asked, a 28–38 number holds 28). None: the circuit's range fits."""
+    found = {}
+    if out_min is not None and flow_min < out_min - 1e-9:
+        found["low"] = {"circuit": flow_min, "output": out_min}
+    if out_max is not None and flow_max > out_max + 1e-9:
+        found["high"] = {"circuit": flow_max, "output": out_max}
+    return found or None

@@ -2647,6 +2647,10 @@
       "title": "HC – {name}: heat source problem",
       "description": "The heat source of **{name}** shows a problem since {since}: **{problem}**.\n\nCheck the boiler (error code, gas, flame, relay). HC goes on regulating as well as it can. This entry clears itself as soon as the source is fine. For a notification use the blueprint that comes with HC."
     },
+    "circuit_output_range": {
+      "title": "HC – {name}: the mixing circuit's range reaches outside its output's",
+      "description": "The **{name}** mixing circuit's flow range reaches outside the output's (`{output}`) own range: {ranges}.\n\nThe output then cuts the target to its own limit without a word (a 27 °C request lands as 28), while the confirmation still shows a match. Set the circuit's minimum / maximum within the output's range (in the circuit's settings), or widen the output's range on the PLC.\n\nThis entry clears itself when the two ranges fit."
+    },
     "circuit_problem": {
       "title": "HC – {name}: mixing circuit watch",
       "description": "The **{name}** mixing circuit, since {since}: **{problem}**.\n\nHC does not act on this, it only reports it. Check the PLC (pump enable, start delay), the mixing valve and its controller (an ESP, for example), and the tank's temperature. The entry clears itself once the circuit works again. The waiting times can be set in the circuit's settings, where the watch can also be switched off."

@@ -25,7 +25,8 @@ from homeassistant.util import dt as dt_util
 
 from .const import (CONF_CIRCUIT_BUFFER, CONF_CIRCUIT_FLOW, CONF_CIRCUIT_OUTPUT, CONF_CIRCUIT_PUMP, CONF_OUTDOOR, CONF_WRITE_CONFIRM, CONF_WRITE_KEEPALIVE, CONF_ZONES,
                     DOMAIN, WRITE_CONFIRM_DEFAULT)
-from .core.circuit import CircuitConfig, CircuitDecision, MixingCircuit, ZoneReading
+from .core.circuit import (CircuitConfig, CircuitDecision, MixingCircuit, ZoneReading, output_range_issue,
+                           tank_need_flow)
 from .core.circuit_watch import CircuitWatch
 from .failsafe import StepFailsafe
 from .safety_hub import stop_held
@@ -106,6 +107,8 @@ class CircuitCoordinator(DataUpdateCoordinator[CircuitDecision]):
         self.circuit = MixingCircuit(CircuitConfig.from_conf(data))
         self.zones: list[ZoneReading] = []
         self.usable: dict = {}
+        self.need_target: float | None = None  # 0.117.0: the flow the tank must give (see tank_need_flow)
+        self._range_shown: str | None = None
         self._cap_state = "off"
         cfg = self.circuit.cfg
         self.watch = CircuitWatch(cfg.circuit_watch_pump_s, cfg.circuit_watch_flow_s, cfg.circuit_watch_flow_c,
@@ -165,9 +168,19 @@ class CircuitCoordinator(DataUpdateCoordinator[CircuitDecision]):
             # security review M3: the house's life-safety stop – the lowest flow, forced (also in shadow)
             decision = CircuitDecision(now, cfg.circuit_flow_min, decision.raw, "safety_stop", False,
                                        details={**(decision.details or {}), "safety_stop": by})
-        # what the tank can give the demanded (uncapped) target
-        self.usable = buf.stock.usable(decision.demand_target, cfg.circuit_dt, cfg.circuit_margin) \
-            if buf is not None and decision.demand_target is not None else {}
+        # 0.117.0: what lands on the output (its step and min / max) – the tank must give that when it is warmer than
+        # the demanded target (the step rounded it up); and whether the circuit's range reaches outside the output's
+        landed = self.out.landed_c(decision.target)
+        self.need_target = tank_need_flow(decision.demand_target, landed)
+        out_min, out_max = self.out.range_c()
+        range_issue = output_range_issue(cfg.circuit_flow_min, cfg.circuit_flow_max, out_min, out_max)
+        decision.details["landed"] = landed
+        decision.details["need_target"] = self.need_target
+        decision.details["output_range"] = {"min": out_min, "max": out_max, "issue": range_issue}
+        self._sync_range_repair(range_issue)
+        # what the tank can give the circuit's need (the demanded, uncapped target – or the landed one when warmer)
+        self.usable = buf.stock.usable(self.need_target, cfg.circuit_dt, cfg.circuit_margin) \
+            if buf is not None and self.need_target is not None else {}
         # audit HC-046: the output first, the state saved after it – a save never delays a stop
         save = decision.details.get("changed") or decision.cap_state != self._cap_state \
             or now - self._last_save >= _SAVE_EVERY
@@ -194,6 +207,29 @@ class CircuitCoordinator(DataUpdateCoordinator[CircuitDecision]):
                         bool(pump_id), bool(flow_id))
         decision.details["watch"] = {**self.watch.info(now), "flow": flow}
         self._sync_watch_repair()
+
+    def _sync_range_repair(self, issue: dict | None) -> None:
+        """0.117.0: the circuit's flow range reaching outside the output's own min / max is an entry in Repairs (the
+        output would cut the target without a word); it clears itself when the ranges fit."""
+        key = None if not issue else repr(sorted((k, v["circuit"], v["output"]) for k, v in issue.items()))
+        if key == getattr(self, "_range_shown", None):  # a coordinator built without __init__ (tests) has none yet
+            return
+        self._range_shown = key
+        issue_id = f"circuit_output_range_{self.config_entry.entry_id}"
+        try:
+            if not issue:
+                ir.async_delete_issue(self.hass, DOMAIN, issue_id)
+                return
+            sign = {"low": "<", "high": ">"}
+            parts = [f"{'minimum' if k == 'low' else 'maximum'} {v['circuit']:g} °C {sign[k]} {v['output']:g} °C"
+                     for k, v in sorted(issue.items(), key=lambda kv: kv[0] != "low")]
+            ir.async_create_issue(
+                self.hass, DOMAIN, issue_id, is_fixable=False, is_persistent=False,
+                severity=ir.IssueSeverity.WARNING, translation_key="circuit_output_range",
+                translation_placeholders={"name": self.config_entry.title, "output": str(self.out.entity_id or ""),
+                                          "ranges": ", ".join(parts)})
+        except Exception:  # a report only – never stops the step
+            _LOGGER.debug("The output range repair could not be updated", exc_info=True)
 
     def _sync_watch_repair(self) -> None:
         """A broken chain is also an entry in Repairs; it clears itself when the circuit works again."""
